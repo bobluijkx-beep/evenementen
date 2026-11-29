@@ -5,6 +5,5 @@
  * flaggschip-/homepagina overneemt. */
 export const HOME_EVENT_SLUG = "feest";
 
-/** Pad (onder apps/web/public) van het blauw-gele Lions-logo voor de neutrale clubpagina's;
- * null zolang het bestand er nog niet is, dan staat alleen de clubnaam er. */
-export const CLUB_LOGO_SRC: string | null = null;
+/** Pad (onder apps/web/public) van het blauw-gele Lions-logo voor de neutrale clubpagina's. */
+export const CLUB_LOGO_SRC = "/brand/lions-voorschoten.jpg";

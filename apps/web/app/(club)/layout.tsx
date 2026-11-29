@@ -17,10 +17,8 @@ export default function ClubLayout({ children }: { children: React.ReactNode }) 
       <header className="border-b border-border">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-4 py-3">
           <Link href="/" className="flex items-center gap-3 font-heading text-lg font-bold text-primary">
-            {CLUB_LOGO_SRC && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={CLUB_LOGO_SRC} alt="" className="h-14 w-auto" />
-            )}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={CLUB_LOGO_SRC} alt="" className="h-14 w-auto" />
             Lionsclub Voorschoten
           </Link>
           <Link href="/contact" className="text-sm font-medium text-primary hover:underline">
