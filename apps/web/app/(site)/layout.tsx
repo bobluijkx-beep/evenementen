@@ -14,7 +14,7 @@ import { StorefrontHeader } from "../[eventSlug]/storefront-header";
 // server-rendered on demand, nooit statisch.
 export const dynamic = "force-dynamic";
 
-/** Layout voor de "(site)"-routegroep: de niet-event-gebonden pagina's (/, /contact,
+/** Layout voor de "(site)"-routegroep: de niet-event-gebonden pagina's (/contact,
  * /afmelden). Een routegroep-map (haakjes) telt niet mee in de URL. Deze pagina's horen
  * bij geen eigen event, maar HOME_EVENT_SLUG (lib/site-config.ts) fungeert in de praktijk
  * als "de" homepage van de site — dus krijgen deze pagina's exact dezelfde huisstijl +
