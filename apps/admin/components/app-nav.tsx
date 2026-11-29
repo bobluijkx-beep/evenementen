@@ -6,9 +6,9 @@ import { cn } from "@lions/ui";
 import type { UserRole } from "@lions/db";
 import { NAV_ITEMS } from "@/lib/nav-items";
 
-export function AppNav({ role }: { role: UserRole }) {
+export function AppNav({ role, showTicketItems }: { role: UserRole; showTicketItems: boolean }) {
   const pathname = usePathname();
-  const items = NAV_ITEMS.filter((item) => item.roles.includes(role));
+  const items = NAV_ITEMS.filter((item) => item.roles.includes(role) && (showTicketItems || !item.ticketsOnly));
 
   return (
     <nav className="flex flex-col gap-1">

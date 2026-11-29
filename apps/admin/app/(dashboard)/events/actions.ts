@@ -111,6 +111,7 @@ export async function createEvent(_prevState: EventActionState, formData: FormDa
   }
 
   revalidatePath("/events");
+  revalidatePath("/", "layout"); // menu-items hangen af van welke events zichtbaar zijn
   return { success: true };
 }
 
@@ -162,5 +163,6 @@ export async function updateEvent(_prevState: EventActionState, formData: FormDa
   }
 
   revalidatePath("/events");
+  revalidatePath("/", "layout"); // menu-items hangen af van welke events zichtbaar zijn
   return { success: true };
 }
