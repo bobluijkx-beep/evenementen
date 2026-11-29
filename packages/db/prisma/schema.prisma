@@ -135,6 +135,11 @@ model Event {
   organizationId String
   organization   Organization    @relation(fields: [organizationId], references: [id])
   slug           String          @unique
+  // Eigen domein van dit evenement (bv. "www.oliebollenlions.nl"), zonder https:// of pad. Bezoekers
+  // op dat domein zien alleen dit evenement (apps/web/middleware.ts), en links in e-mails en de
+  // terugkeer na betalen gebruiken het (getEventBaseUrl). Leeg = het hoofddomein
+  // (NEXT_PUBLIC_WEB_URL) met /<slug>. Pas invullen als het domein in Vercel op "Valid" staat.
+  domain         String?         @unique
   name           String
   description    String?
   venue          String?

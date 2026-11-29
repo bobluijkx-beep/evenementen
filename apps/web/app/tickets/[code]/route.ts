@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { prisma, getWebBaseUrl, readEventThemeAssets } from "@lions/core";
+import { prisma, getEventBaseUrl, getWebBaseUrl, readEventThemeAssets } from "@lions/core";
 import { stripHtml } from "@/lib/strip-html";
 
 const REF_COOKIE_NAME = "feest_ref";
@@ -33,13 +33,15 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
   const campaign = await prisma.emailCampaign.findUnique({
     where: { shortCode: code },
-    select: { id: true, event: { select: { slug: true, name: true, description: true, theme: true } } },
+    select: {
+      id: true,
+      event: { select: { slug: true, name: true, description: true, theme: true, domain: true } },
+    },
   });
 
-  const baseUrl = getWebBaseUrl();
-  if (!campaign) return NextResponse.redirect(new URL("/", baseUrl));
+  if (!campaign) return NextResponse.redirect(new URL("/", getWebBaseUrl()));
 
-  const destination = new URL(`/${campaign.event.slug}/producten`, baseUrl);
+  const destination = new URL(`/${campaign.event.slug}/producten`, getEventBaseUrl(campaign.event));
 
   const userAgent = request.headers.get("user-agent") ?? "";
   if (CRAWLER_UA_PATTERN.test(userAgent)) {

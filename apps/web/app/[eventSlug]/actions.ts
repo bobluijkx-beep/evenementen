@@ -2,7 +2,7 @@
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { createOrder, EventCancelledError, InsufficientStockError, prisma, getWebBaseUrl } from "@lions/core";
+import { createOrder, EventCancelledError, InsufficientStockError, prisma, getEventBaseUrl, getWebBaseUrl } from "@lions/core";
 
 export async function startCheckout(formData: FormData): Promise<void> {
   const eventId = String(formData.get("eventId") ?? "");
@@ -50,7 +50,12 @@ export async function startCheckout(formData: FormData): Promise<void> {
     await prisma.emailOptOut.upsert({ where: { email: buyerEmail }, create: { email: buyerEmail }, update: {} });
   }
 
-  const baseUrl = getWebBaseUrl();
+  // Terug na betalen naar het domein van het evenement; de webhook (server-tot-server) blijft op het
+  // hoofddomein, dat altijd werkt.
+  const redirectBaseUrl = getEventBaseUrl(
+    await prisma.event.findUnique({ where: { id: eventId }, select: { domain: true } }),
+  );
+  const webhookBaseUrl = getWebBaseUrl();
   const mailingCampaignId = (await cookies()).get("feest_ref")?.value;
   let checkoutUrl: string | null = null;
 
@@ -61,8 +66,8 @@ export async function startCheckout(formData: FormData): Promise<void> {
       buyerEmail,
       items,
       bundleItems,
-      redirectBaseUrl: baseUrl,
-      webhookBaseUrl: baseUrl,
+      redirectBaseUrl,
+      webhookBaseUrl,
       mailingCampaignId,
     });
     checkoutUrl = result.checkoutUrl;

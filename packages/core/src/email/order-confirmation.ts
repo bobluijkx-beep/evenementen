@@ -8,6 +8,7 @@ import { eventBrandingVars } from "./event-branding";
 import { getCustomPlaceholderVars } from "./custom-placeholders";
 import { getSystemPlaceholderTemplates, renderSystemPlaceholder } from "./system-placeholder-overrides";
 import { buildUnsubscribeLinkHtml } from "./unsubscribe";
+import { getEventBaseUrl } from "../utils/base-url";
 import { buildSongRequestUrl } from "../song-requests/token";
 import { getEmailLayoutHtml } from "./get-layout";
 import { getDefaultEmailTemplate } from "./default-templates";
@@ -21,7 +22,14 @@ type OrderWithRelations = {
   buyerEmail: string;
   eventId: string;
   totalCents: number;
-  event: { organizationId: string; name: string; venue: string | null; startsAt: Date; theme: unknown };
+  event: {
+    organizationId: string;
+    name: string;
+    venue: string | null;
+    startsAt: Date;
+    theme: unknown;
+    domain: string | null;
+  };
   tickets: { qrToken: string }[];
   items: { productId: string; quantity: number; unitPriceCents: number; product: { name: string; kind: string } }[];
 };
@@ -123,7 +131,7 @@ async function renderOrderEmail(order: OrderWithRelations, type: EmailTemplateTy
       tickets_sectie: ticketsSection,
       merchandise: merchandiseSection,
       songverzoek: songRequestSection,
-      afmeldlink: buildUnsubscribeLinkHtml(order.buyerEmail),
+      afmeldlink: buildUnsubscribeLinkHtml(order.buyerEmail, getEventBaseUrl(order.event)),
     },
   });
 }

@@ -26,9 +26,9 @@ export function signUnsubscribeToken(email: string): string {
  * een bestuurslid 'm zelf in een template of de gedeelde EmailLayout kan plaatsen, i.p.v.
  * dat afmelden alleen via de vaste, automatisch aangeplakte voettekst van een bulkmailing
  * kan (bulk-campaign.ts's unsubscribeFooter, die deze functie ook hergebruikt). */
-export function buildUnsubscribeLinkHtml(email: string): string {
+export function buildUnsubscribeLinkHtml(email: string, baseUrl: string = getWebBaseUrl()): string {
   const token = signUnsubscribeToken(email);
-  return `<a href="${getWebBaseUrl()}/afmelden?token=${token}">Afmelden</a>`;
+  return `<a href="${baseUrl}/afmelden?token=${token}">Afmelden</a>`;
 }
 
 export function verifyUnsubscribeToken(token: string): { email: string } | null {

@@ -9,7 +9,7 @@ import { getEmailLayoutHtml } from "../email/get-layout";
 import { eventBrandingVars } from "../email/event-branding";
 import { getCustomPlaceholderVars } from "../email/custom-placeholders";
 import { defaultEmailTemplates } from "../email/default-templates";
-import { getWebBaseUrl } from "../utils/base-url";
+import { getEventBaseUrl } from "../utils/base-url";
 import type { SegmentRecipient } from "../email/segment";
 
 const TOKEN_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
@@ -349,9 +349,9 @@ export async function attachCancellationLinks(
 
   const event = await prisma.event.findUniqueOrThrow({
     where: { id: eventId },
-    select: { slug: true, cancellationDeadline: true },
+    select: { slug: true, cancellationDeadline: true, domain: true },
   });
-  const base = getWebBaseUrl();
+  const base = getEventBaseUrl(event);
   const tokenByEmail = new Map(notices.map((n) => [n.email.toLowerCase(), n.token]));
   const deadline = event.cancellationDeadline
     ? formatDeadline(event.cancellationDeadline)

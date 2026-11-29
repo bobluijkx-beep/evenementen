@@ -2,7 +2,14 @@
 
 import { revalidatePath } from "next/cache";
 import { Prisma } from "@lions/db";
-import { prisma, logAudit, parseAmsterdamDatetimeLocal, uploadEventHeroImage, uploadEventLogoImage } from "@lions/core";
+import {
+  prisma,
+  logAudit,
+  normalizeEventDomain,
+  parseAmsterdamDatetimeLocal,
+  uploadEventHeroImage,
+  uploadEventLogoImage,
+} from "@lions/core";
 import type { EventStatus } from "@lions/db";
 import { requireStaffRole } from "@/lib/require-role";
 
@@ -17,6 +24,7 @@ const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 interface ParsedEventForm {
   name: string;
   slug: string;
+  domain: string | null;
   description: string | null;
   venue: string | null;
   startsAt: Date;
@@ -29,6 +37,8 @@ interface ParsedEventForm {
 function parseEventForm(formData: FormData): ParsedEventForm | { error: string } {
   const name = String(formData.get("name") ?? "").trim();
   const slug = String(formData.get("slug") ?? "").trim();
+  const domainRaw = String(formData.get("domain") ?? "").trim();
+  const domain = domainRaw ? normalizeEventDomain(domainRaw) : null;
   const description = String(formData.get("description") ?? "").trim();
   const venue = String(formData.get("venue") ?? "").trim();
   const startsAtRaw = String(formData.get("startsAt") ?? "");
@@ -48,12 +58,14 @@ function parseEventForm(formData: FormData): ParsedEventForm | { error: string }
   if (!SLUG_PATTERN.test(slug)) {
     return { error: "Slug mag alleen kleine letters, cijfers en koppeltekens bevatten (bv. 'oliebollen-2026')." };
   }
+  if (domainRaw && !domain) return { error: "Ongeldig domein — vul alleen de naam in, bv. 'www.oliebollenlions.nl'." };
   if (!startsAtRaw) return { error: "Vul een startdatum/-tijd in." };
   if (!VALID_STATUSES.includes(status)) return { error: "Ongeldige status." };
 
   return {
     name,
     slug,
+    domain,
     description: description || null,
     venue: venue || null,
     startsAt: parseAmsterdamDatetimeLocal(startsAtRaw),
@@ -105,7 +117,7 @@ export async function createEvent(_prevState: EventActionState, formData: FormDa
     });
   } catch (err) {
     if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
-      return { error: `Er bestaat al een event met slug '${parsed.slug}'.` };
+      return { error: `Er bestaat al een event met slug '${parsed.slug}' of domein '${parsed.domain ?? ""}'.` };
     }
     throw err;
   }
@@ -157,7 +169,7 @@ export async function updateEvent(_prevState: EventActionState, formData: FormDa
     });
   } catch (err) {
     if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
-      return { error: `Er bestaat al een event met slug '${parsed.slug}'.` };
+      return { error: `Er bestaat al een event met slug '${parsed.slug}' of domein '${parsed.domain ?? ""}'.` };
     }
     throw err;
   }

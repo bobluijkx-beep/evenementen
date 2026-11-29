@@ -32,6 +32,7 @@ export default async function EventsPage() {
               id: event.id,
               name: event.name,
               slug: event.slug,
+              domain: event.domain ?? "",
               description: event.description ?? "",
               venue: event.venue ?? "",
               startsAt: toAmsterdamDatetimeLocalValue(event.startsAt),

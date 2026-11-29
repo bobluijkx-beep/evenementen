@@ -11,7 +11,7 @@ import { getEmailLayoutHtml } from "./get-layout";
 import { buildUnsubscribeLinkHtml } from "./unsubscribe";
 import { buildShareLinks } from "./share-links";
 import { getWhatsappShareMessageTemplate } from "../settings/settings";
-import { getWebBaseUrl } from "../utils/base-url";
+import { getEventBaseUrl, getWebBaseUrl } from "../utils/base-url";
 import { isServiceSegment, type CampaignSegment, type SegmentRecipient } from "./segment";
 
 const BATCH_SIZE = 20;
@@ -88,7 +88,6 @@ export async function createBulkCampaign(params: {
   // (/tickets/<code>); de lange, interne `id` blijft uit de URL.
   const id = randomUUID();
   const shortCode = randomAlphanumeric(8);
-  const ticketlink = `${getWebBaseUrl()}/tickets/${shortCode}`;
 
   // {{whatsapp_share_link}}/{{facebook_share_link}}: kant-en-klare "deel dit met vrienden"-
   // links die de ontvanger's eigen WhatsApp/Facebook openen met dezelfde ticketlink erin —
@@ -97,9 +96,12 @@ export async function createBulkCampaign(params: {
   // zelf is door het bestuur aan te passen via /settings (getWhatsappShareMessageTemplate) —
   // Facebook's sharer.php staat geen vooraf ingevulde tekst toe, zie share-links.ts.
   const [event, whatsappMessageTemplate] = await Promise.all([
-    prisma.event.findUniqueOrThrow({ where: { id: params.eventId }, select: { name: true } }),
+    prisma.event.findUniqueOrThrow({ where: { id: params.eventId }, select: { name: true, domain: true } }),
     getWhatsappShareMessageTemplate(params.actor.organizationId),
   ]);
+  // Op het eigen domein van het evenement (als dat er is), zodat de link er voor de ontvanger
+  // uitziet als die van dit evenement.
+  const ticketlink = `${getEventBaseUrl(event)}/tickets/${shortCode}`;
   const shareLinks = buildShareLinks({ messageTemplate: whatsappMessageTemplate, eventName: event.name, url: ticketlink });
 
   // {{whatsapp_icon_url}}/{{facebook_icon_url}}: vaste, niet-campagnespecifieke afbeeldings-
@@ -170,17 +172,19 @@ export async function createBulkCampaign(params: {
   return { id: campaign.id, totalRecipients: recipients.length };
 }
 
-function unsubscribeFooter(email: string): string {
-  return `<hr /><p style="font-size:12px;color:#888;">Wil je geen e-mails meer ontvangen? ${buildUnsubscribeLinkHtml(email)}.</p>`;
+function unsubscribeFooter(email: string, baseUrl: string): string {
+  return `<hr /><p style="font-size:12px;color:#888;">Wil je geen e-mails meer ontvangen? ${buildUnsubscribeLinkHtml(email, baseUrl)}.</p>`;
 }
 
 /** Voettekst van een servicebericht (annulering): geen "afmelden voor deze mail", want die gaat
  * over de eigen bestelling en wordt altijd verstuurd; wel duidelijk waarom afgemelden hem ook
  * krijgen. Wie niet is afgemeld krijgt nog wel de gewone afmeldlink voor wervende mailings. */
-function serviceFooter(email: string, optedOut: boolean): string {
+function serviceFooter(email: string, optedOut: boolean, baseUrl: string): string {
   const note =
     "Dit is een servicebericht over je bestelling voor een evenement dat niet doorgaat. Je ontvangt het ook als je je hebt afgemeld voor wervende e-mails; die sturen we je niet meer.";
-  const unsubscribe = optedOut ? "" : ` Wil je geen wervende e-mails meer ontvangen? ${buildUnsubscribeLinkHtml(email)}.`;
+  const unsubscribe = optedOut
+    ? ""
+    : ` Wil je geen wervende e-mails meer ontvangen? ${buildUnsubscribeLinkHtml(email, baseUrl)}.`;
   return `<hr /><p style="font-size:12px;color:#888;">${note}${unsubscribe}</p>`;
 }
 
@@ -220,6 +224,9 @@ export async function processCampaignBatch(campaignId: string, callbackUrl: stri
 
   // Servicebericht (annulering): ook afgemelde kopers krijgen het — zie isServiceSegment.
   const isService = isServiceSegment(campaign.segment);
+  const eventBaseUrl = getEventBaseUrl(
+    await prisma.event.findUnique({ where: { id: campaign.eventId }, select: { domain: true } }),
+  );
 
   for (const recipient of batch) {
     const recipientOptedOut = optedOut.has(recipient.email.toLowerCase());
@@ -236,7 +243,9 @@ export async function processCampaignBatch(campaignId: string, callbackUrl: stri
         subject: campaign.subject,
         bodyHtml:
           campaign.bodyHtml +
-          (isService ? serviceFooter(recipient.email, recipientOptedOut) : unsubscribeFooter(recipient.email)),
+          (isService
+            ? serviceFooter(recipient.email, recipientOptedOut, eventBaseUrl)
+            : unsubscribeFooter(recipient.email, eventBaseUrl)),
       },
       vars: personalization,
     });

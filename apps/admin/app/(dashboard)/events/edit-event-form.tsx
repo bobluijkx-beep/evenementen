@@ -11,6 +11,7 @@ interface EventDefaults {
   id: string;
   name: string;
   slug: string;
+  domain: string;
   description: string;
   venue: string;
   startsAt: string;

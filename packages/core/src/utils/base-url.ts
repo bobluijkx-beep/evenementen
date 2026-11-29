@@ -7,3 +7,13 @@ import "server-only";
 export function getWebBaseUrl(): string {
   return process.env.NEXT_PUBLIC_WEB_URL ?? "http://localhost:3000";
 }
+
+/** Basis-URL voor links die bij één evenement horen (afmeldlink in een order-/eventmail, ticketlink,
+ * keuzelink, terugkeer na betalen): het eigen domein van het evenement als dat is ingesteld, anders
+ * het hoofddomein. Paden blijven gelijk (/<slug>/...), zodat beide domeinen dezelfde links bedienen.
+ * Lokaal (localhost) altijd het hoofddomein, anders zou een test naar het live domein springen. */
+export function getEventBaseUrl(event: { domain: string | null } | null | undefined): string {
+  const base = getWebBaseUrl();
+  if (!event?.domain || base.includes("localhost")) return base;
+  return `https://${event.domain}`;
+}

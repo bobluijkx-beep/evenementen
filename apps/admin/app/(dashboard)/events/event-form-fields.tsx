@@ -10,6 +10,7 @@ export function EventFormFields({
   defaults?: {
     name: string;
     slug: string;
+    domain: string;
     description: string;
     venue: string;
     startsAt: string;
@@ -27,6 +28,7 @@ export function EventFormFields({
   const d = defaults ?? {
     name: "",
     slug: "",
+    domain: "",
     description: "",
     venue: "",
     startsAt: "",
@@ -52,6 +54,20 @@ export function EventFormFields({
       <div className="flex flex-col gap-1">
         <Label htmlFor="slug">Slug (in de URL)</Label>
         <Input id="slug" type="text" name="slug" defaultValue={d.slug} required className="w-48" />
+      </div>
+      <div className="flex flex-col gap-1">
+        <Label htmlFor="domain">Eigen domein (optioneel)</Label>
+        <Input
+          id="domain"
+          type="text"
+          name="domain"
+          defaultValue={d.domain}
+          placeholder="www.oliebollenlions.nl"
+          className="w-64"
+        />
+        <p className="max-w-xs text-xs text-muted-foreground">
+          Pas invullen als het domein in Vercel op &quot;Valid&quot; staat. Leeg = lionsfeest.nl/{d.slug || "slug"}.
+        </p>
       </div>
       <div className="flex flex-col gap-1">
         <Label htmlFor="status">Status</Label>
