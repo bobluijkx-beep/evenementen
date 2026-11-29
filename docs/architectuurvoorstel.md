@@ -238,7 +238,7 @@ Twee dingen ontbreken nog om dit ook echt zo te laten werken, allebei nu aan dit
 toegevoegd:
 
 1. **Custom domain** (`shop.lionsvoorschoten.org` i.p.v. de huidige `*.vercel.app`-URL) —
-   een Vercel/DNS-configuratiestap (domein toevoegen bij het `feest-website`-Vercel-project
+   een Vercel/DNS-configuratiestap (domein toevoegen bij het `evenementen`-Vercel-project (voorheen feest-website)
    + DNS-record bij de registrar), geen code. Los van de fasering hieronder, op te pakken
    zodra gewenst.
 2. **Evenementenbeheer in de admin** — er bestaat nu geen scherm om een nieuw `Event` aan

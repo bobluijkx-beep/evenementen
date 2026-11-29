@@ -12,10 +12,9 @@ export const metadata: Metadata = {
 // kort na de einddatum vanzelf verdwijnt zonder nieuwe deploy.
 export const revalidate = 600;
 
-/** Tijdelijke knop naar de oliebollenverkoop, zichtbaar tot 1 januari 2027 00:00 (Nederlandse tijd).
- * Zodra oliebollenlions.nl bestaat kan `href` daarheen; nu wijst hij naar de werkende winkel. */
+/** Tijdelijke knop naar de oliebollenverkoop, zichtbaar tot 1 januari 2027 00:00 (Nederlandse tijd). */
 const OLIEBOLLEN_PROMO = {
-  href: "/oliebol",
+  href: "https://www.oliebollenlions.nl",
   label: "Naar de oliebollenverkoop",
   until: new Date("2027-01-01T00:00:00+01:00"),
 };

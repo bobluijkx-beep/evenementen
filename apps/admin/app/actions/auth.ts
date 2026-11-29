@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { getSupabaseServerClient } from "@/lib/supabase-server";
 
-/** feest-admin heeft — anders dan feest-website — geen eigen domein, dus Vercel's
+/** evenementen-admin heeft — anders dan evenementen (de website) — geen eigen domein, dus Vercel's
  * SSO-deploymentbeveiliging ("alles behalve custom domains") staat ook op de productie-URL
  * aan. Zonder deze queryparams loopt de browser die op de resetlink in de e-mail klikt eerst
  * tegen Vercel's eigen inlogscherm aan, vóórdat onze route (en de daadwerkelijke,

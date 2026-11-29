@@ -41,13 +41,13 @@ function requireEnv(name: string): string {
 }
 
 /** Zelfde QStash-client-patroon als scheduleOrderExpiry
- * (packages/core/src/checkout/qstash.ts). feest-admin heeft — anders dan feest-website —
+ * (packages/core/src/checkout/qstash.ts). evenementen-admin heeft — anders dan evenementen (de website) —
  * geen eigen domein, dus Vercel's SSO-deploymentbeveiliging ("alles behalve custom
  * domains") staat ook op de productie-URL aan en blokkeert deze callback anders met een
  * onzichtbare 401: QStash krijgt de Vercel-inlogpagina terug i.p.v. onze route, de batch
  * wordt nooit verwerkt en de campagne blijft voor altijd op QUEUED staan. De header hieronder
  * is Vercel's eigen "Protection Bypass for Automation" — leeg/ontbrekend op een project
- * zónder die bescherming (bv. feest-website) heeft geen effect. */
+ * zónder die bescherming (bv. evenementen, de website) heeft geen effect. */
 export async function scheduleBulkCampaignBatch(
   campaignId: string,
   callbackUrl: string,
