@@ -59,7 +59,11 @@ export default async function ProductsPage({ params }: { params: Promise<{ event
         // scroll-mt: zodat de sticky header het kopje niet verbergt bij het
         // binnenspringen via een #feestartikelen-link (bv. vanuit de winkelwagen).
         <div id="feestartikelen" className="mt-6 scroll-mt-40">
-          <h2 className="mb-3 font-heading text-base font-medium">Feestartikelen</h2>
+          {/* Alleen een tussenkopje naast tickets (feest); bij een productverkoop zonder tickets
+              (bv. oliebollen) staan de producten direct onder "Producten". */}
+          {ticketProducts.length > 0 && (
+            <h2 className="mb-3 font-heading text-base font-medium">Feestartikelen</h2>
+          )}
           <ProductGrid products={merchProducts} eventSlug={eventSlug} />
         </div>
       )}
