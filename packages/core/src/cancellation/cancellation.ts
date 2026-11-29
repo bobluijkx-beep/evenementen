@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import type { CancellationChoice } from "@lions/db";
 import { prisma } from "../db";
 import { refundOrderKeepingDonations } from "../checkout/refund-order";
-import { sendEmail } from "../email/resend";
+import { eventSender, sendEmail } from "../email/resend";
 import { renderWithLayout } from "../email/layout";
 import { getEmailLayoutHtml } from "../email/get-layout";
 import { eventBrandingVars } from "../email/event-branding";
@@ -44,7 +44,9 @@ function splitAmounts(orders: OrderWithItems[]): { refundableCents: number; dona
   return { refundableCents, donatedCents };
 }
 
-const ORDER_ITEMS_FOR_AMOUNTS = { items: { select: { quantity: true, unitPriceCents: true, product: { select: { kind: true } } } } };
+const ORDER_ITEMS_FOR_AMOUNTS = {
+  items: { select: { quantity: true, unitPriceCents: true, product: { select: { kind: true } } } },
+};
 
 /** Zet het event op geannuleerd en maakt per koper met iets terug te betalen (tickets/producten)
  * een CancellationNotice (met persoonlijke token) aan. Kopers die uitsluitend hebben gedoneerd
@@ -133,7 +135,8 @@ export async function getNoticeByToken(token: string): Promise<CancellationNotic
     amountCents: refundableCents,
     // Na het kiezen de vastgelegde momentopname, niet opnieuw berekend: de keuze zelf maakt
     // donatieregels aan die anders als "eerdere donatie" zouden meetellen.
-    donatedCents: notice.choice !== null && notice.earlierDonationCents !== null ? notice.earlierDonationCents : donatedCents,
+    donatedCents:
+      notice.choice !== null && notice.earlierDonationCents !== null ? notice.earlierDonationCents : donatedCents,
     chosenDonationCents: notice.donationCents,
   };
 }
@@ -236,7 +239,12 @@ export async function processNotice(noticeId: string): Promise<void> {
   if (!notice.choice) return;
 
   const orders = await prisma.order.findMany({
-    where: { eventId: notice.eventId, isVisible: true, status: "PAID", buyerEmail: { equals: notice.email, mode: "insensitive" } },
+    where: {
+      eventId: notice.eventId,
+      isVisible: true,
+      status: "PAID",
+      buyerEmail: { equals: notice.email, mode: "insensitive" },
+    },
     select: { id: true },
   });
   const before = await amountsFor(notice.eventId, notice.email);
@@ -344,7 +352,10 @@ export async function attachCancellationLinks(
   eventId: string,
   recipients: SegmentRecipient[],
 ): Promise<SegmentRecipient[]> {
-  const notices = await prisma.cancellationNotice.findMany({ where: { eventId }, select: { email: true, token: true } });
+  const notices = await prisma.cancellationNotice.findMany({
+    where: { eventId },
+    select: { email: true, token: true },
+  });
   if (notices.length === 0) return recipients;
 
   const event = await prisma.event.findUniqueOrThrow({
@@ -353,9 +364,7 @@ export async function attachCancellationLinks(
   });
   const base = getEventBaseUrl(event);
   const tokenByEmail = new Map(notices.map((n) => [n.email.toLowerCase(), n.token]));
-  const deadline = event.cancellationDeadline
-    ? formatDeadline(event.cancellationDeadline)
-    : "zo snel mogelijk";
+  const deadline = event.cancellationDeadline ? formatDeadline(event.cancellationDeadline) : "zo snel mogelijk";
 
   return recipients.map((r) => {
     const token = tokenByEmail.get(r.email.toLowerCase());
@@ -392,7 +401,11 @@ async function sendChoiceConfirmationEmail(
 ) {
   const notice = await prisma.cancellationNotice.findUniqueOrThrow({
     where: { id: noticeId },
-    include: { event: { select: { id: true, name: true, theme: true, organizationId: true } } },
+    include: {
+      event: {
+        select: { id: true, name: true, theme: true, organizationId: true, senderName: true, senderEmail: true },
+      },
+    },
   });
   const type = TEMPLATE_TYPE_BY_CHOICE[choice];
   const templateRow = await prisma.emailTemplate.findUnique({
@@ -425,5 +438,10 @@ async function sendChoiceConfirmationEmail(
       eerdere_donatie: eerdereDonatie,
     },
   });
-  await sendEmail({ to: notice.email, subject: rendered.subject, html: rendered.bodyHtml });
+  await sendEmail({
+    to: notice.email,
+    subject: rendered.subject,
+    html: rendered.bodyHtml,
+    from: eventSender(notice.event),
+  });
 }

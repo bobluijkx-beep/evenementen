@@ -11,6 +11,8 @@ export function EventFormFields({
     name: string;
     slug: string;
     domain: string;
+    senderName: string;
+    senderEmail: string;
     description: string;
     venue: string;
     startsAt: string;
@@ -29,6 +31,8 @@ export function EventFormFields({
     name: "",
     slug: "",
     domain: "",
+    senderName: "",
+    senderEmail: "",
     description: "",
     venue: "",
     startsAt: "",
@@ -67,6 +71,32 @@ export function EventFormFields({
         />
         <p className="max-w-xs text-xs text-muted-foreground">
           Pas invullen als het domein in Vercel op &quot;Valid&quot; staat. Leeg = lionsfeest.nl/{d.slug || "slug"}.
+        </p>
+      </div>
+      <div className="flex flex-col gap-1">
+        <Label htmlFor="senderName">Afzendernaam e-mail (optioneel)</Label>
+        <Input
+          id="senderName"
+          type="text"
+          name="senderName"
+          defaultValue={d.senderName}
+          placeholder="Oliebollen Lions Voorschoten"
+          className="w-64"
+        />
+      </div>
+      <div className="flex flex-col gap-1">
+        <Label htmlFor="senderEmail">Afzenderadres e-mail (optioneel)</Label>
+        <Input
+          id="senderEmail"
+          type="email"
+          name="senderEmail"
+          defaultValue={d.senderEmail}
+          placeholder="bestellingen@oliebollenlions.nl"
+          className="w-64"
+        />
+        <p className="max-w-xs text-xs text-muted-foreground">
+          Het domein moet in Resend geverifieerd zijn. Zolang dat niet zo is, gaat de mail uit vanaf het
+          standaardadres (met deze naam, en antwoorden naar dit adres). Leeg = standaardafzender.
         </p>
       </div>
       <div className="flex flex-col gap-1">

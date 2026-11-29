@@ -140,6 +140,12 @@ model Event {
   // terugkeer na betalen gebruiken het (getEventBaseUrl). Leeg = het hoofddomein
   // (NEXT_PUBLIC_WEB_URL) met /<slug>. Pas invullen als het domein in Vercel op "Valid" staat.
   domain         String?         @unique
+  // Eigen afzender voor alle e-mail van dit evenement (orders, mailings, annulering), bv.
+  // "Oliebollen Lions Voorschoten" <bestellingen@oliebollenlions.nl>. Het domein van het adres moet
+  // in Resend geverifieerd zijn; zolang dat niet zo is valt sendEmail terug op RESEND_FROM_EMAIL.
+  // Leeg = de standaardafzender.
+  senderName     String?
+  senderEmail    String?
   name           String
   description    String?
   venue          String?

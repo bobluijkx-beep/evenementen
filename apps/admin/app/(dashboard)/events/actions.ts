@@ -25,6 +25,8 @@ interface ParsedEventForm {
   name: string;
   slug: string;
   domain: string | null;
+  senderName: string | null;
+  senderEmail: string | null;
   description: string | null;
   venue: string | null;
   startsAt: Date;
@@ -39,6 +41,8 @@ function parseEventForm(formData: FormData): ParsedEventForm | { error: string }
   const slug = String(formData.get("slug") ?? "").trim();
   const domainRaw = String(formData.get("domain") ?? "").trim();
   const domain = domainRaw ? normalizeEventDomain(domainRaw) : null;
+  const senderName = String(formData.get("senderName") ?? "").trim().replace(/["<>]/g, "");
+  const senderEmail = String(formData.get("senderEmail") ?? "").trim().toLowerCase();
   const description = String(formData.get("description") ?? "").trim();
   const venue = String(formData.get("venue") ?? "").trim();
   const startsAtRaw = String(formData.get("startsAt") ?? "");
@@ -59,6 +63,9 @@ function parseEventForm(formData: FormData): ParsedEventForm | { error: string }
     return { error: "Slug mag alleen kleine letters, cijfers en koppeltekens bevatten (bv. 'oliebollen-2026')." };
   }
   if (domainRaw && !domain) return { error: "Ongeldig domein — vul alleen de naam in, bv. 'www.oliebollenlions.nl'." };
+  if (senderEmail && !/^[^\s@<>]+@[^\s@<>]+\.[a-z]{2,}$/.test(senderEmail)) {
+    return { error: "Ongeldig afzenderadres." };
+  }
   if (!startsAtRaw) return { error: "Vul een startdatum/-tijd in." };
   if (!VALID_STATUSES.includes(status)) return { error: "Ongeldige status." };
 
@@ -66,6 +73,8 @@ function parseEventForm(formData: FormData): ParsedEventForm | { error: string }
     name,
     slug,
     domain,
+    senderName: senderName || null,
+    senderEmail: senderEmail || null,
     description: description || null,
     venue: venue || null,
     startsAt: parseAmsterdamDatetimeLocal(startsAtRaw),

@@ -5,7 +5,7 @@ import { Prisma } from "@lions/db";
 import { prisma } from "../db";
 import { logAudit } from "../audit/log";
 import type { AppUser } from "../auth/session";
-import { sendEmail } from "./resend";
+import { eventSender, sendEmail } from "./resend";
 import { renderWithLayout } from "./layout";
 import { getEmailLayoutHtml } from "./get-layout";
 import { buildUnsubscribeLinkHtml } from "./unsubscribe";
@@ -102,7 +102,11 @@ export async function createBulkCampaign(params: {
   // Op het eigen domein van het evenement (als dat er is), zodat de link er voor de ontvanger
   // uitziet als die van dit evenement.
   const ticketlink = `${getEventBaseUrl(event)}/tickets/${shortCode}`;
-  const shareLinks = buildShareLinks({ messageTemplate: whatsappMessageTemplate, eventName: event.name, url: ticketlink });
+  const shareLinks = buildShareLinks({
+    messageTemplate: whatsappMessageTemplate,
+    eventName: event.name,
+    url: ticketlink,
+  });
 
   // {{whatsapp_icon_url}}/{{facebook_icon_url}}: vaste, niet-campagnespecifieke afbeeldings-
   // URL's voor de "WhatsApp-knop"/"Facebook-knop" in de HTML-editor (html-editor.tsx) — samen
@@ -224,9 +228,12 @@ export async function processCampaignBatch(campaignId: string, callbackUrl: stri
 
   // Servicebericht (annulering): ook afgemelde kopers krijgen het — zie isServiceSegment.
   const isService = isServiceSegment(campaign.segment);
-  const eventBaseUrl = getEventBaseUrl(
-    await prisma.event.findUnique({ where: { id: campaign.eventId }, select: { domain: true } }),
-  );
+  const campaignEvent = await prisma.event.findUnique({
+    where: { id: campaign.eventId },
+    select: { domain: true, senderName: true, senderEmail: true },
+  });
+  const eventBaseUrl = getEventBaseUrl(campaignEvent);
+  const from = campaignEvent ? eventSender(campaignEvent) : undefined;
 
   for (const recipient of batch) {
     const recipientOptedOut = optedOut.has(recipient.email.toLowerCase());
@@ -250,7 +257,7 @@ export async function processCampaignBatch(campaignId: string, callbackUrl: stri
       vars: personalization,
     });
 
-    const result = await sendEmail({ to: recipient.email, subject: rendered.subject, html: rendered.bodyHtml });
+    const result = await sendEmail({ to: recipient.email, subject: rendered.subject, html: rendered.bodyHtml, from });
 
     if (result.ok) {
       await prisma.emailCampaignRecipient.update({

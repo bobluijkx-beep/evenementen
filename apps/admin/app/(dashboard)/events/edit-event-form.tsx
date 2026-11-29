@@ -12,6 +12,8 @@ interface EventDefaults {
   name: string;
   slug: string;
   domain: string;
+  senderName: string;
+  senderEmail: string;
   description: string;
   venue: string;
   startsAt: string;

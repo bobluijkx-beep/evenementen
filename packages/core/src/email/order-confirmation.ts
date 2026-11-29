@@ -1,7 +1,7 @@
 import "server-only";
 import type { EmailTemplateType } from "@lions/db";
 import { prisma } from "../db";
-import { sendEmail } from "./resend";
+import { eventSender, sendEmail } from "./resend";
 import { type RenderableTemplate } from "./template-engine";
 import { renderWithLayout } from "./layout";
 import { eventBrandingVars } from "./event-branding";
@@ -29,6 +29,8 @@ type OrderWithRelations = {
     startsAt: Date;
     theme: unknown;
     domain: string | null;
+    senderName: string | null;
+    senderEmail: string | null;
   };
   tickets: { qrToken: string }[];
   items: { productId: string; quantity: number; unitPriceCents: number; product: { name: string; kind: string } }[];
@@ -224,7 +226,13 @@ export async function sendOrderConfirmationEmail(orderId: string): Promise<void>
     attachments.push({ filename: "evenement.ics", content: Buffer.from(icsContent).toString("base64") });
   }
 
-  const result = await sendEmail({ to: order.buyerEmail, subject, html: bodyHtml, attachments });
+  const result = await sendEmail({
+    to: order.buyerEmail,
+    subject,
+    html: bodyHtml,
+    attachments,
+    from: eventSender(order.event),
+  });
 
   await logEmailAttempt(order.event.organizationId, order.id, "email_confirmation", result);
   assertSent(result);
@@ -239,7 +247,7 @@ export async function sendPaymentFailedEmail(orderId: string): Promise<void> {
   });
 
   const { subject, bodyHtml } = await renderOrderEmail(order, "PAYMENT_FAILED");
-  const result = await sendEmail({ to: order.buyerEmail, subject, html: bodyHtml });
+  const result = await sendEmail({ to: order.buyerEmail, subject, html: bodyHtml, from: eventSender(order.event) });
 
   await logEmailAttempt(order.event.organizationId, order.id, "email_payment_failed", result);
   assertSent(result);
@@ -257,7 +265,7 @@ export async function sendCancelledEmail(orderId: string): Promise<void> {
   });
 
   const { subject, bodyHtml } = await renderOrderEmail(order, "CANCELLED");
-  const result = await sendEmail({ to: order.buyerEmail, subject, html: bodyHtml });
+  const result = await sendEmail({ to: order.buyerEmail, subject, html: bodyHtml, from: eventSender(order.event) });
 
   await logEmailAttempt(order.event.organizationId, order.id, "email_cancelled", result);
   assertSent(result);
