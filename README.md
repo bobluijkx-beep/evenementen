@@ -1,15 +1,26 @@
-# Lionsclub Voorschoten — ticket- & eventplatform
+# Lionsclub Voorschoten — evenementenplatform
 
-Monorepo voor de publieke ticketsite, het beheer-CMS en de check-in-scanner van
-Lionsclub Voorschoten. Zie [docs/architectuurvoorstel.md](docs/architectuurvoorstel.md)
-voor het volledige architectuurvoorstel en datamodel, en de bron van waarheid voor *waarom*
-bepaalde keuzes zo gemaakt zijn.
+Monorepo voor alle evenementen van Lionsclub Voorschoten (eenmalig of terugkerend, ook
+tegelijk): de publieke verkoopsites, het beheer-CMS en de check-in-scanner. Zie
+[docs/architectuurvoorstel.md](docs/architectuurvoorstel.md) voor het volledige
+architectuurvoorstel en datamodel, en de bron van waarheid voor *waarom* bepaalde keuzes zo
+gemaakt zijn.
+
+Elk evenement heeft een eigen slug (`/feest`, `/oliebol`), huisstijl, e-mailtemplates en
+optioneel een eigen domein (`Event.domain`, zie `apps/web/middleware.ts`); het adresboek
+en de afmeldingen zijn gedeeld.
+
+| Vercel-project | App | Domeinen |
+|---|---|---|
+| `evenementen` | `apps/web` | lionsfeest.nl (hoofddomein, feest + clubpagina's), oliebollenlions.nl |
+| `evenementen-admin` | `apps/admin` | feest-admin.vercel.app |
+| `evenementen-scanner` | `apps/scanner` | apps-scanner.vercel.app |
 
 ## Structuur
 
-- `apps/web` — publieke marketing/verkoopsite (poort 3000).
+- `apps/web` — publieke verkoopsites van alle evenementen (poort 3000).
 - `apps/admin` — beheer-CMS met RBAC (poort 3001).
-- `apps/scanner` — check-in-PWA, offline-tolerant (poort 3002).
+- `apps/scanner` — check-in-PWA voor evenementen met tickets, offline-tolerant (poort 3002).
 - `packages/db` — Prisma-schema + gegenereerde client, gedeeld door alle apps.
 - `packages/core` — businesslogica: RBAC-guards, Mollie, ticket-QR/PDF, e-mail.
 - `packages/config` — gedeelde tsconfig/eslint.
