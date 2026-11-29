@@ -20,10 +20,9 @@ function escapeHtml(input: string): string {
  * database-opslag van het bericht zelf: dit is puur een doorgeefluik, net als de rest van
  * de mailflow (sendEmail in packages/core).
  *
- * Na een geslaagde verzending gaat de bezoeker terug naar de "startpagina" — in de
- * praktijk het event dat nu als zodanig fungeert (HOME_EVENT_SLUG, lib/site-config.ts),
- * niet de losstaande, niet-event-gebonden "/" — de bevestiging verschijnt daar als pop-up
- * (contact-success-dialog.tsx, gebruikt in [eventSlug]/page.tsx). */
+ * Na een geslaagde verzending blijft de bezoeker op de contactpagina (los van elk evenement)
+ * en verschijnt daar de bevestiging.
+ */
 export async function submitContactForm(formData: FormData): Promise<void> {
   const naam = String(formData.get("naam") ?? "").trim();
   const email = String(formData.get("email") ?? "").trim();
@@ -31,7 +30,7 @@ export async function submitContactForm(formData: FormData): Promise<void> {
   // Honeypot: onzichtbaar voor mensen (zie page.tsx), bots die elk veld invullen tuinen
   // er vaak in. Doe alsof het gelukt is — geen signaal teruggeven dat dit gedetecteerd is.
   const honeypot = String(formData.get("website") ?? "").trim();
-  if (honeypot) redirect(`/${HOME_EVENT_SLUG}?verzonden=1`);
+  if (honeypot) redirect("/contact?verzonden=1");
 
   if (!naam || !email || !bericht) {
     redirect("/contact?fout=ontbrekend");
@@ -45,7 +44,7 @@ export async function submitContactForm(formData: FormData): Promise<void> {
 
   // Het contactformulier hangt niet onder een specifiek event (geen [eventSlug] in de
   // route), maar organizationId is nodig om de zelf-ingestelde extra ontvangers op te
-  // halen — HOME_EVENT_SLUG fungeert hier, net als elders, als "het huidige hoofdevent".
+  // halen — HOME_EVENT_SLUG dient hier alleen om de organisatie te vinden.
   const homeEvent = await prisma.event.findUnique({
     where: { slug: HOME_EVENT_SLUG },
     select: { organizationId: true },
@@ -72,5 +71,5 @@ export async function submitContactForm(formData: FormData): Promise<void> {
     redirect("/contact?fout=onbekend");
   }
 
-  redirect(`/${HOME_EVENT_SLUG}?verzonden=1`);
+  redirect("/contact?verzonden=1");
 }

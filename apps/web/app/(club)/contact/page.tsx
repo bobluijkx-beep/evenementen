@@ -1,20 +1,29 @@
+import type { Metadata } from "next";
 import { Button, Card, CardContent, Input, Label, Textarea } from "@lions/ui";
 import { submitContactForm } from "./actions";
+
+export const metadata: Metadata = { title: "Contact — Lionsclub Voorschoten" };
 
 export default async function ContactPage({
   searchParams,
 }: {
-  searchParams: Promise<{ fout?: string }>;
+  searchParams: Promise<{ fout?: string; verzonden?: string }>;
 }) {
-  const { fout } = await searchParams;
+  const { fout, verzonden } = await searchParams;
 
   return (
     <main className="mx-auto max-w-2xl px-4 py-8 md:max-w-4xl lg:max-w-6xl">
       <div className="mx-auto max-w-2xl">
-        <h1 className="font-display text-2xl">Contact</h1>
+        <h1 className="font-heading text-2xl font-bold text-primary">Contact</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Vraag, opmerking of idee? Stuur ons een bericht, we reageren zo snel mogelijk.
         </p>
+
+        {verzonden === "1" && (
+          <p role="status" className="mt-6 rounded-lg border border-primary px-3 py-2 text-sm text-primary">
+            Bedankt voor je bericht! We reageren zo snel mogelijk.
+          </p>
+        )}
 
         <form action={submitContactForm} className="mt-6 flex flex-col gap-6">
           {/* Honeypot: verborgen voor mensen (ook voor screenreaders), maar staat wel in
