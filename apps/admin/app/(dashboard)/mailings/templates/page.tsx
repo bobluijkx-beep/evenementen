@@ -19,11 +19,14 @@ import { DeleteTemplateButton } from "./delete-template-button";
 export default async function MailingTemplatesPage() {
   const actor = await requireStaffRole(["ADMIN", "EDITOR"]);
 
-  const templates = await prisma.mailingTemplate.findMany({
+  const allTemplates = await prisma.mailingTemplate.findMany({
     where: { organizationId: actor.organizationId },
     orderBy: { updatedAt: "desc" },
-    select: { id: true, name: true, subject: true, updatedAt: true },
+    select: { id: true, name: true, subject: true, updatedAt: true, event: { select: { name: true, isVisible: true } } },
   });
+  // Templates van een inactief evenement (bv. de keuzemail van een afgelopen feest) niet tonen.
+  const templates = allTemplates.filter((t) => !t.event || t.event.isVisible);
+  const hiddenCount = allTemplates.length - templates.length;
 
   return (
     <div className="flex flex-col gap-4">
@@ -44,6 +47,7 @@ export default async function MailingTemplatesPage() {
               <TableRow>
                 <TableHead>Naam</TableHead>
                 <TableHead>Onderwerp</TableHead>
+                <TableHead>Evenement</TableHead>
                 <TableHead>Laatst gewijzigd</TableHead>
                 <TableHead>Acties</TableHead>
               </TableRow>
@@ -57,6 +61,7 @@ export default async function MailingTemplatesPage() {
                     </Link>
                   </TableCell>
                   <TableCell>{t.subject}</TableCell>
+                  <TableCell className="text-muted-foreground">{t.event?.name ?? "Algemeen"}</TableCell>
                   <TableCell>{t.updatedAt.toLocaleString("nl-NL", { timeZone: "Europe/Amsterdam" })}</TableCell>
                   <TableCell>
                     <div className="flex items-center gap-2">
@@ -73,7 +78,7 @@ export default async function MailingTemplatesPage() {
               ))}
               {templates.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={4} className="text-center text-muted-foreground">
+                  <TableCell colSpan={5} className="text-center text-muted-foreground">
                     Nog geen templates.
                   </TableCell>
                 </TableRow>
@@ -82,6 +87,12 @@ export default async function MailingTemplatesPage() {
           </Table>
         </CardContent>
       </Card>
+      {hiddenCount > 0 && (
+        <p className="text-xs text-muted-foreground">
+          {hiddenCount} template{hiddenCount === 1 ? "" : "s"} van een inactief evenement verborgen. Zet het evenement
+          weer op actief om {hiddenCount === 1 ? "deze" : "ze"} te tonen.
+        </p>
+      )}
     </div>
   );
 }

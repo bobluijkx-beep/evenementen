@@ -18,16 +18,21 @@ export async function saveTemplate(_prevState: TemplateActionState, formData: Fo
   const subject = String(formData.get("subject") ?? "").trim();
   const bodyHtml = String(formData.get("bodyHtml") ?? "");
   const layoutId = String(formData.get("layoutId") ?? "") || null;
+  const eventIdRaw = String(formData.get("eventId") ?? "") || null;
 
   if (!name) return { error: "Vul een naam in." };
   if (!subject) return { error: "Vul een onderwerp in." };
   if (!bodyHtml.trim()) return { error: "Vul een inhoud in." };
 
+  const eventId = eventIdRaw
+    ? ((await prisma.event.findFirst({ where: { id: eventIdRaw, organizationId: actor.organizationId }, select: { id: true } }))?.id ?? null)
+    : null;
+
   if (id) {
     const existing = await prisma.mailingTemplate.findUnique({ where: { id } });
     if (!existing || existing.organizationId !== actor.organizationId) return { error: "Template niet gevonden." };
 
-    await prisma.mailingTemplate.update({ where: { id }, data: { name, subject, bodyHtml, layoutId } });
+    await prisma.mailingTemplate.update({ where: { id }, data: { name, subject, bodyHtml, layoutId, eventId } });
     await logAudit({
       organizationId: actor.organizationId,
       actorUserId: actor.id,
@@ -38,7 +43,7 @@ export async function saveTemplate(_prevState: TemplateActionState, formData: Fo
     });
   } else {
     const created = await prisma.mailingTemplate.create({
-      data: { organizationId: actor.organizationId, name, subject, bodyHtml, layoutId },
+      data: { organizationId: actor.organizationId, name, subject, bodyHtml, layoutId, eventId },
     });
     await logAudit({
       organizationId: actor.organizationId,
@@ -66,6 +71,7 @@ export async function duplicateTemplate(formData: FormData): Promise<void> {
       subject: existing.subject,
       bodyHtml: existing.bodyHtml,
       layoutId: existing.layoutId,
+      eventId: existing.eventId,
     },
   });
 

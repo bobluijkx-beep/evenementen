@@ -10,7 +10,7 @@ import { getSystemPlaceholderTemplates, renderSystemPlaceholder } from "./system
 import { buildUnsubscribeLinkHtml } from "./unsubscribe";
 import { buildSongRequestUrl } from "../song-requests/token";
 import { getEmailLayoutHtml } from "./get-layout";
-import { defaultEmailTemplates } from "./default-templates";
+import { getDefaultEmailTemplate } from "./default-templates";
 import { generateTicketPdf } from "../tickets/pdf";
 import { generateIcsInvite } from "../tickets/ics";
 import { readEventThemeAssets } from "../utils/event-theme";
@@ -20,6 +20,7 @@ type OrderWithRelations = {
   buyerName: string;
   buyerEmail: string;
   eventId: string;
+  totalCents: number;
   event: { organizationId: string; name: string; venue: string | null; startsAt: Date; theme: unknown };
   tickets: { qrToken: string }[];
   items: { productId: string; quantity: number; unitPriceCents: number; product: { name: string; kind: string } }[];
@@ -44,6 +45,26 @@ function merchandiseLines(order: OrderWithRelations): string[] {
   return [...merch, ...lines];
 }
 
+/** Alle bestelde artikelen (tickets, producten en donaties), één regel per product — voor
+ * {{bestelling}}. Gesplitste staffelregels worden weer samengeteld. */
+function allOrderLines(order: OrderWithRelations): string[] {
+  const byProduct = new Map<string, { name: string; quantity: number; cents: number; donation: boolean }>();
+  for (const item of order.items) {
+    const entry = byProduct.get(item.productId) ?? {
+      name: item.product.name,
+      quantity: 0,
+      cents: 0,
+      donation: item.product.kind === "DONATION",
+    };
+    entry.quantity += item.quantity;
+    entry.cents += item.quantity * item.unitPriceCents;
+    byProduct.set(item.productId, entry);
+  }
+  return [...byProduct.values()].map((e) =>
+    e.donation ? `${e.name} — €${(e.cents / 100).toFixed(2).replace(".", ",")}` : `${e.quantity}x ${e.name}`,
+  );
+}
+
 /** Rendert een order-mail vólledig verzendklaar: de per-type inhoud (DB-rij of
  * fallback-default) mét placeholders, omlijst met de gekozen (of standaard-)
  * EmailLayout van de organisatie. */
@@ -51,7 +72,9 @@ async function renderOrderEmail(order: OrderWithRelations, type: EmailTemplateTy
   const templateRow = await prisma.emailTemplate.findUnique({
     where: { eventId_type_language: { eventId: order.eventId, type, language: "nl" } },
   });
-  const template = templateRow ?? defaultEmailTemplates[type];
+  // Een bestelling zonder tickets (productverkoop) krijgt standaard de productversie van de tekst.
+  const hasTickets = order.items.some((item) => item.product.kind === "TICKET");
+  const template = templateRow ?? getDefaultEmailTemplate(type, { hasTickets });
 
   const lines = merchandiseLines(order);
 
@@ -90,6 +113,9 @@ async function renderOrderEmail(order: OrderWithRelations, type: EmailTemplateTy
       ...brandingVars,
       voornaam: order.buyerName.split(" ")[0] ?? order.buyerName,
       event_naam: order.event.name,
+      // Alle bestelde artikelen (incl. donaties) elk op een eigen regel, en het totaal.
+      bestelling: allOrderLines(order).join("<br>"),
+      totaalbedrag: `€${(order.totalCents / 100).toFixed(2).replace(".", ",")}`,
       aantal_tickets: String(order.tickets.length),
       ticketcode: order.tickets.map((t) => t.qrToken).join(", "),
       datum: order.event.startsAt.toLocaleDateString("nl-NL", { dateStyle: "long", timeZone: "Europe/Amsterdam" }),

@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { prisma, defaultEmailTemplates } from "@lions/core";
+import { prisma, getDefaultEmailTemplate } from "@lions/core";
 import type { EmailTemplateType } from "@lions/db";
 import { Card, CardHeader, CardTitle, CardContent } from "@lions/ui";
 import { requireStaffRole } from "@/lib/require-role";
@@ -32,11 +32,14 @@ export default async function EmailTemplateEditPage({
 
   const { selected: event } = await getSelectedEvent(actor, eventId);
   if (!event) notFound();
+  if (templateType.startsWith("CANCELLATION_") && !event.isCancelled) notFound();
+  // Zonder ticketproducten (productverkoop) geen ticket-placeholders en de productversie van de tekst.
+  const hasTickets = (await prisma.product.count({ where: { eventId: event.id, kind: "TICKET" } })) > 0;
 
   const existing = await prisma.emailTemplate.findUnique({
     where: { eventId_type_language: { eventId: event.id, type: templateType, language: "nl" } },
   });
-  const initial = existing ?? defaultEmailTemplates[templateType];
+  const initial = existing ?? getDefaultEmailTemplate(templateType, { hasTickets });
 
   const [layouts, customPlaceholders] = await Promise.all([
     prisma.emailLayout.findMany({
@@ -64,6 +67,7 @@ export default async function EmailTemplateEditPage({
           layoutId={existing?.layoutId ?? ""}
           layouts={layouts}
           customPlaceholderKeys={customPlaceholders.map((p) => p.key)}
+          hasTickets={hasTickets}
         />
       </CardContent>
     </Card>

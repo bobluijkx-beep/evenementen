@@ -17,7 +17,8 @@ export default async function EventsPage() {
 
   const events = await prisma.event.findMany({
     where: { organizationId: actor.organizationId },
-    orderBy: { startsAt: "asc" },
+    // Actieve evenementen bovenaan, inactieve onderaan; daarbinnen op datum.
+    orderBy: [{ isVisible: "desc" }, { startsAt: "asc" }],
   });
 
   return (

@@ -12,17 +12,21 @@ export default async function OrdersPage({
   const actor = await requireStaffRole(["ADMIN", "FINANCE"]);
   const { eventId } = await searchParams;
 
-  const [ordersRaw, events, inactiveCount, optOuts] = await Promise.all([
+  // Alleen bestellingen van actieve evenementen (Event.isVisible); de keuzelijst toont ook alleen
+  // die, en verdwijnt helemaal zolang er maar één actief evenement is.
+  const events = await prisma.event.findMany({
+    where: { organizationId: actor.organizationId, isVisible: true },
+    orderBy: { startsAt: "asc" },
+    select: { id: true, name: true },
+  });
+  const selectedId = events.some((e) => e.id === eventId) ? eventId : undefined;
+
+  const [ordersRaw, inactiveCount, optOuts] = await Promise.all([
     prisma.order.findMany({
-      where: { isVisible: true, ...(eventId ? { eventId } : {}) },
+      where: { isVisible: true, ...(selectedId ? { eventId: selectedId } : { eventId: { in: events.map((e) => e.id) } }) },
       orderBy: { createdAt: "desc" },
       include: { items: true, tickets: { include: { checkIns: true } }, event: true },
       take: 100,
-    }),
-    prisma.event.findMany({
-      where: { organizationId: actor.organizationId },
-      orderBy: { startsAt: "asc" },
-      select: { id: true, name: true },
     }),
     prisma.order.count({ where: { isVisible: false } }),
     prisma.emailOptOut.findMany({ select: { email: true } }),
@@ -36,7 +40,7 @@ export default async function OrdersPage({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-4">
-        <EventFilter events={events} selectedId={eventId} />
+        {events.length > 1 ? <EventFilter events={events} selectedId={selectedId} /> : <div />}
         <Link href="/orders/inactief" className="text-sm text-muted-foreground underline underline-offset-2 hover:text-foreground">
           Inactieve bestellingen bekijken{inactiveCount > 0 ? ` (${inactiveCount})` : ""}
         </Link>

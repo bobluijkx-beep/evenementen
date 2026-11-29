@@ -16,19 +16,23 @@ export function CreateProductForm({ events }: { events: { id: string; name: stri
 
   return (
     <form action={formAction} className="flex flex-wrap items-end gap-3">
-      <div className="flex flex-col gap-1">
-        <Label htmlFor="eventId">Evenement</Label>
-        <Select id="eventId" name="eventId" required defaultValue="" className="w-48">
-          <option value="" disabled>
-            Evenement…
-          </option>
-          {events.map((event) => (
-            <option key={event.id} value={event.id}>
-              {event.name}
+      {events.length === 1 ? (
+        <input type="hidden" name="eventId" value={events[0].id} />
+      ) : (
+        <div className="flex flex-col gap-1">
+          <Label htmlFor="eventId">Evenement</Label>
+          <Select id="eventId" name="eventId" required defaultValue="" className="w-48">
+            <option value="" disabled>
+              Evenement…
             </option>
-          ))}
-        </Select>
-      </div>
+            {events.map((event) => (
+              <option key={event.id} value={event.id}>
+                {event.name}
+              </option>
+            ))}
+          </Select>
+        </div>
+      )}
       <div className="flex flex-col gap-1">
         <Label htmlFor="kind">Soort</Label>
         <Select id="kind" name="kind" value={kind} onChange={(e) => setKind(e.target.value)} className="w-36">

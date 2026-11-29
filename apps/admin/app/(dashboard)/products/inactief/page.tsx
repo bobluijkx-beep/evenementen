@@ -11,7 +11,7 @@ export default async function InactiveProductsPage() {
   const actor = await requireStaffRole(["ADMIN", "FINANCE"]);
 
   const events = await prisma.event.findMany({
-    where: { organizationId: actor.organizationId },
+    where: { organizationId: actor.organizationId, isVisible: true },
     select: { id: true, name: true },
   });
   const eventNameById = new Map(events.map((event) => [event.id, event.name]));

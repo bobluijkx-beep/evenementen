@@ -31,7 +31,10 @@ export function EditEventForm({ event }: { event: EventDefaults }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{event.name}</CardTitle>
+        <CardTitle>
+          {event.name}
+          {!event.isVisible && <span className="ml-2 text-sm font-normal text-muted-foreground">(inactief)</span>}
+        </CardTitle>
       </CardHeader>
       <CardContent>
         <form action={formAction} className="flex flex-col gap-3">

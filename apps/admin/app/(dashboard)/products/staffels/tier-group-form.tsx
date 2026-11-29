@@ -66,7 +66,8 @@ export function TierGroupForm({ events, group }: { events: EventOption[]; group?
         {group ? <input type="hidden" name="eventId" value={eventId} /> : null}
 
         <div className="flex flex-wrap items-end gap-3">
-          {!group && (
+          {!group && events.length === 1 && <input type="hidden" name="eventId" value={eventId} />}
+          {!group && events.length > 1 && (
             <div className="flex flex-col gap-1">
               <Label htmlFor="eventId">Evenement</Label>
               <Select id="eventId" name="eventId" value={eventId} onChange={(e) => setEventId(e.target.value)} className="w-56">

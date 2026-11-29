@@ -160,6 +160,7 @@ model Event {
   cancellationDeadline DateTime?
   cancellationNotices CancellationNotice[]
   priceTierGroups PriceTierGroup[]
+  mailingTemplates MailingTemplate[]
   products       Product[]
   bundles        ProductBundle[]
   orders         Order[]
@@ -486,11 +487,17 @@ model MailingTemplate {
   bodyHtml       String
   layoutId       String?
   layout         EmailLayout?    @relation(fields: [layoutId], references: [id])
+  // Optioneel: de template hoort bij één evenement (bv. de keuzemail van een geannuleerd feest).
+  // Is dat evenement inactief (Event.isVisible = false), dan verdwijnt de template uit de lijst en
+  // de keuzelijst bij het versturen. Leeg = algemene template, altijd beschikbaar.
+  eventId        String?
+  event          Event?          @relation(fields: [eventId], references: [id], onDelete: SetNull)
   createdAt      DateTime        @default(now())
   updatedAt      DateTime        @updatedAt
   campaigns      EmailCampaign[]
 
   @@index([organizationId])
+  @@index([eventId])
   @@map("mailing_templates")
 }
 

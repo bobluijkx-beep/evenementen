@@ -21,25 +21,29 @@ export function CreateBundleForm({ events }: { events: EventOption[] }) {
 
   return (
     <form action={formAction} className="flex flex-wrap items-start gap-3">
-      <div className="flex flex-col gap-1">
-        <Label htmlFor="eventId">Evenement</Label>
-        <Select
-          id="eventId"
-          name="eventId"
-          value={eventId}
-          onChange={(e) => setEventId(e.target.value)}
-          className="w-48"
-        >
-          <option value="" disabled>
-            Evenement…
-          </option>
-          {events.map((event) => (
-            <option key={event.id} value={event.id}>
-              {event.name}
+      {events.length === 1 ? (
+        <input type="hidden" name="eventId" value={eventId} />
+      ) : (
+        <div className="flex flex-col gap-1">
+          <Label htmlFor="eventId">Evenement</Label>
+          <Select
+            id="eventId"
+            name="eventId"
+            value={eventId}
+            onChange={(e) => setEventId(e.target.value)}
+            className="w-48"
+          >
+            <option value="" disabled>
+              Evenement…
             </option>
-          ))}
-        </Select>
-      </div>
+            {events.map((event) => (
+              <option key={event.id} value={event.id}>
+                {event.name}
+              </option>
+            ))}
+          </Select>
+        </div>
+      )}
       <div className="flex flex-col gap-1">
         <Label htmlFor="name">Naam</Label>
         <Input id="name" type="text" name="name" placeholder="bv. Ticket + Glowstick" required className="w-48" />

@@ -87,3 +87,37 @@ export const defaultEmailTemplates: Record<EmailTemplateType, RenderableTemplate
     `.trim(),
   },
 };
+
+/** Standaardteksten voor een bestelling zonder tickets (productverkoop, bv. oliebollen): geen
+ * datum/locatie van een feest, tickets of muziekverzoeken, wel wat er besteld is. */
+const productEmailTemplates: Partial<Record<EmailTemplateType, RenderableTemplate>> = {
+  ORDER_CONFIRMATION: {
+    subject: "Je bestelling bij {{event_naam}}",
+    bodyHtml: `
+      <p>Beste {{voornaam}},</p>
+      <p>Bedankt voor je bestelling bij <strong>{{event_naam}}</strong>!</p>
+      <p><strong>Je bestelling:</strong><br/>{{bestelling}}</p>
+      <p><strong>Totaal:</strong> {{totaalbedrag}}</p>
+      <p>Met de opbrengst steun je het goede doel van Lionsclub Voorschoten. Hartelijk dank!</p>
+      <p>Lionsclub Voorschoten</p>
+      <p style="margin-top:24px;font-size:12px;color:#8a8a8d;">Wil je geen e-mails meer van ons ontvangen? {{afmeldlink}}.</p>
+    `.trim(),
+  },
+  PAYMENT_FAILED: {
+    subject: "Betaling voor {{event_naam}} niet gelukt",
+    bodyHtml: `
+      <p>Beste {{voornaam}},</p>
+      <p>Helaas is de betaling voor je bestelling bij <strong>{{event_naam}}</strong> niet gelukt,
+      geannuleerd of verlopen. Er is niets afgeschreven en je bestelling is niet gereserveerd.</p>
+      <p>Wil je het nog eens proberen? Ga terug naar de website en plaats een nieuwe bestelling.</p>
+      <p>Lionsclub Voorschoten</p>
+      <p style="margin-top:24px;font-size:12px;color:#8a8a8d;">Wil je geen e-mails meer van ons ontvangen? {{afmeldlink}}.</p>
+    `.trim(),
+  },
+};
+
+/** Standaardtekst voor een type: bij een evenement/bestelling zonder tickets de productversie (als
+ * die er is), anders de ticketversie. */
+export function getDefaultEmailTemplate(type: EmailTemplateType, options: { hasTickets: boolean }): RenderableTemplate {
+  return (!options.hasTickets && productEmailTemplates[type]) || defaultEmailTemplates[type];
+}

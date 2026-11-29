@@ -8,13 +8,15 @@ import { CreateProductForm } from "./create-product-form";
 export default async function ProductsPage() {
   const actor = await requireStaffRole(["ADMIN", "FINANCE"]);
 
+  // Alleen actieve evenementen (Event.isVisible): producten van een inactief evenement (bv. het feest
+  // terwijl de oliebollenverkoop loopt) staan hier niet tussen.
   const events = await prisma.event.findMany({
-    where: { organizationId: actor.organizationId },
-    orderBy: { startsAt: "desc" },
+    where: { organizationId: actor.organizationId, isVisible: true },
+    orderBy: { startsAt: "asc" },
   });
 
   if (events.length === 0) {
-    return <p className="text-sm text-muted-foreground">Nog geen event aangemaakt.</p>;
+    return <p className="text-sm text-muted-foreground">Er is geen actief evenement. Zet er een op actief bij Evenementen.</p>;
   }
 
   const eventNameById = new Map(events.map((event) => [event.id, event.name]));

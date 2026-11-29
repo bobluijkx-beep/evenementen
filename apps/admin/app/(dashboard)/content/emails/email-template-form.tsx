@@ -3,7 +3,11 @@
 import { useActionState, useState } from "react";
 import { renderTemplate } from "@lions/core/email/template-engine";
 import { renderWithLayout, DEFAULT_LAYOUT_HTML } from "@lions/core/email/layout";
-import { ORDER_TEMPLATE_PLACEHOLDERS, CANCELLATION_TEMPLATE_PLACEHOLDERS } from "@lions/core/email/placeholders";
+import {
+  ORDER_TEMPLATE_PLACEHOLDERS,
+  CANCELLATION_TEMPLATE_PLACEHOLDERS,
+  TICKET_ONLY_PLACEHOLDERS,
+} from "@lions/core/email/placeholders";
 import { Button, Input, Label, Select, Card, CardContent } from "@lions/ui";
 import { HtmlEditor } from "./html-editor";
 import { saveEmailTemplate, type SaveTemplateState } from "./actions";
@@ -17,6 +21,8 @@ const SAMPLE_VARS = {
   locatie: "Café De Voorbeeld",
   tickets_sectie: "<p>Je tickets (met QR-code) vind je als bijlage bij deze e-mail.</p>",
   merchandise: "<p>Ook besteld: 1x T-shirt (maat L).</p>",
+  bestelling: "10x Oliebol met krenten<br>10x Oliebol zonder krenten",
+  totaalbedrag: "€14,00",
 };
 
 const initialState: SaveTemplateState = {};
@@ -36,6 +42,7 @@ export function EmailTemplateForm({
   layoutId: initialLayoutId,
   layouts,
   customPlaceholderKeys = [],
+  hasTickets = true,
 }: {
   eventId: string;
   type: string;
@@ -44,6 +51,8 @@ export function EmailTemplateForm({
   layoutId: string;
   layouts: LayoutOption[];
   customPlaceholderKeys?: string[];
+  /** false bij een productverkoop: dan geen ticket-placeholders aanbieden. */
+  hasTickets?: boolean;
 }) {
   const [state, formAction, pending] = useActionState(saveEmailTemplate, initialState);
   const [subject, setSubject] = useState(initialSubject);
@@ -90,18 +99,26 @@ export function EmailTemplateForm({
             value={bodyHtml}
             onChange={setBodyHtml}
             placeholders={[
-              ...(type.startsWith("CANCELLATION_") ? CANCELLATION_TEMPLATE_PLACEHOLDERS : ORDER_TEMPLATE_PLACEHOLDERS),
+              ...(type.startsWith("CANCELLATION_")
+                ? CANCELLATION_TEMPLATE_PLACEHOLDERS
+                : ORDER_TEMPLATE_PLACEHOLDERS.filter((p) => hasTickets || !TICKET_ONLY_PLACEHOLDERS.includes(p))),
               ...customPlaceholderKeys,
             ]}
             rows={10}
           />
           <input type="hidden" name="bodyHtml" value={bodyHtml} />
         </div>
-        <p className="text-xs text-muted-foreground">
-          <code>{"{{tickets_sectie}}"}</code> en <code>{"{{merchandise}}"}</code> zijn kant-en-klare HTML-blokken die
-          vanzelf leeg zijn als een bestelling geen tickets, resp. geen merchandise bevat (bv. een pure
-          oliebollenverkoop).
-        </p>
+        {hasTickets ? (
+          <p className="text-xs text-muted-foreground">
+            <code>{"{{tickets_sectie}}"}</code> en <code>{"{{merchandise}}"}</code> zijn kant-en-klare HTML-blokken die
+            vanzelf leeg zijn als een bestelling geen tickets, resp. geen merchandise bevat.
+          </p>
+        ) : (
+          <p className="text-xs text-muted-foreground">
+            <code>{"{{bestelling}}"}</code> is de lijst van bestelde artikelen (elk op een eigen regel),{" "}
+            <code>{"{{totaalbedrag}}"}</code> het betaalde bedrag.
+          </p>
+        )}
         <div className="flex items-center gap-3">
           <Button type="submit" disabled={pending}>
             {pending ? "Opslaan…" : "Opslaan"}

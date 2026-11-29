@@ -88,7 +88,7 @@ export function EventFormFields({
             defaultChecked={d.isVisible}
             className="h-4 w-4 rounded border-input"
           />
-          Zichtbaar in admin
+          Actief
         </label>
       </div>
       <fieldset className="flex w-full flex-col gap-3 rounded-lg border border-border p-3">

@@ -6,6 +6,8 @@
 export const ORDER_TEMPLATE_PLACEHOLDERS = [
   "voornaam",
   "event_naam",
+  "bestelling",
+  "totaalbedrag",
   "aantal_tickets",
   "ticketcode",
   "datum",
@@ -15,6 +17,13 @@ export const ORDER_TEMPLATE_PLACEHOLDERS = [
   "songverzoek",
   "afmeldlink",
 ] as const;
+
+/** Placeholders die alleen iets betekenen bij een evenement met tickets; bij een productverkoop
+ * (geen TICKET-producten) worden ze in de editors niet aangeboden. */
+export const TICKET_ONLY_PLACEHOLDERS: readonly string[] = ["aantal_tickets", "ticketcode", "tickets_sectie", "songverzoek"];
+
+/** Alleen zinvol zolang er een (actief) geannuleerd evenement is. */
+export const CANCELLATION_ONLY_PLACEHOLDERS: readonly string[] = ["keuzelink", "deadline"];
 
 /** Beschikbaar in de bevestigingsmails na een annuleringskeuze (cancellation.ts). `eerdere_donatie`
  * is een kant-en-klare alinea (leeg als de koper niet eerder doneerde). */

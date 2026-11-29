@@ -30,6 +30,8 @@ export default async function EmailTemplatesPage({
   }
 
   const templates = await prisma.emailTemplate.findMany({ where: { eventId: event.id, language: "nl" } });
+  // De bevestigingsmails van een annulering horen alleen bij een geannuleerd evenement.
+  const visibleTypes = TYPES.filter(({ type }) => event.isCancelled || !type.startsWith("CANCELLATION_"));
   const customTypes = new Set(templates.map((t) => t.type));
 
   return (
@@ -47,7 +49,7 @@ export default async function EmailTemplatesPage({
       </div>
       <Card>
         <CardContent className="flex flex-col divide-y divide-border p-0">
-          {TYPES.map(({ type, label }) => (
+          {visibleTypes.map(({ type, label }) => (
             <Link
               key={type}
               href={`/content/emails/${type}?eventId=${event.id}`}
