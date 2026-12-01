@@ -29,6 +29,8 @@ export async function sendEmail(params: {
    * antwoordadres van de gewenste afzender — een orderbevestiging mag nooit blijven hangen op een
    * nog niet afgeronde domeininstelling. */
   from?: { name?: string | null; email?: string | null; replyTo?: string | null };
+  /** Extra e-mailkoppen, bv. List-Unsubscribe voor mailings (buildUnsubscribeHeaders). */
+  headers?: Record<string, string>;
 }): Promise<SendEmailResult> {
   const apiKey = process.env.RESEND_API_KEY;
   const defaultFrom = process.env.RESEND_FROM_EMAIL;
@@ -56,7 +58,13 @@ export async function sendEmail(params: {
 
 async function postToResend(
   apiKey: string,
-  params: { to: string | string[]; subject: string; html: string; attachments?: EmailAttachment[] },
+  params: {
+    to: string | string[];
+    subject: string;
+    html: string;
+    attachments?: EmailAttachment[];
+    headers?: Record<string, string>;
+  },
   from: string,
   replyTo: string | undefined,
 ): Promise<{ ok: boolean; domainRejected: boolean; result: SendEmailResult }> {
@@ -71,6 +79,7 @@ async function postToResend(
         html: params.html,
         attachments: params.attachments,
         reply_to: replyTo,
+        headers: params.headers,
       }),
     });
     if (!res.ok) {

@@ -8,7 +8,7 @@ import type { AppUser } from "../auth/session";
 import { eventSender, sendEmail } from "./resend";
 import { renderWithLayout } from "./layout";
 import { getEmailLayoutHtml } from "./get-layout";
-import { buildUnsubscribeLinkHtml } from "./unsubscribe";
+import { buildUnsubscribeHeaders, buildUnsubscribeLinkHtml } from "./unsubscribe";
 import { buildShareLinks } from "./share-links";
 import { getWhatsappShareMessageTemplate } from "../settings/settings";
 import { getEventBaseUrl, getWebBaseUrl } from "../utils/base-url";
@@ -257,7 +257,17 @@ export async function processCampaignBatch(campaignId: string, callbackUrl: stri
       vars: personalization,
     });
 
-    const result = await sendEmail({ to: recipient.email, subject: rendered.subject, html: rendered.bodyHtml, from });
+    // Afmeldkop alleen als de mail ook een afmeldlink heeft (niet bij een servicebericht aan iemand
+    // die al is afgemeld).
+    const headers =
+      !isService || !recipientOptedOut ? buildUnsubscribeHeaders(recipient.email, eventBaseUrl) : undefined;
+    const result = await sendEmail({
+      to: recipient.email,
+      subject: rendered.subject,
+      html: rendered.bodyHtml,
+      from,
+      headers,
+    });
 
     if (result.ok) {
       await prisma.emailCampaignRecipient.update({

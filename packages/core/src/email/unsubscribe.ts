@@ -31,6 +31,17 @@ export function buildUnsubscribeLinkHtml(email: string, baseUrl: string = getWeb
   return `<a href="${baseUrl}/afmelden?token=${token}">Afmelden</a>`;
 }
 
+/** List-Unsubscribe-koppen (RFC 2369 + RFC 8058 one-click) voor een mailing: Gmail/Outlook tonen
+ * daarmee een eigen "Afmelden"-knop en vertrouwen de mail meer (minder kans op de spambox). De
+ * URL (apps/web/app/api/afmelden) meldt bij een POST direct af. */
+export function buildUnsubscribeHeaders(email: string, baseUrl: string = getWebBaseUrl()): Record<string, string> {
+  const token = signUnsubscribeToken(email);
+  return {
+    "List-Unsubscribe": `<${baseUrl}/api/afmelden?token=${token}>`,
+    "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+  };
+}
+
 export function verifyUnsubscribeToken(token: string): { email: string } | null {
   const separatorIndex = token.lastIndexOf(".");
   if (separatorIndex === -1) return null;

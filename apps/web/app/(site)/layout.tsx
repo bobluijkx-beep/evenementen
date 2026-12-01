@@ -14,8 +14,8 @@ import { StorefrontHeader } from "../[eventSlug]/storefront-header";
 // server-rendered on demand, nooit statisch.
 export const dynamic = "force-dynamic";
 
-/** Layout voor de "(site)"-routegroep: de niet-event-gebonden pagina's (/contact,
- * /afmelden). Een routegroep-map (haakjes) telt niet mee in de URL. Deze pagina's horen
+/** Layout voor de "(site)"-routegroep: de feestpagina's zonder eigen eventpad (/verzoeken,
+ * /dj). Een routegroep-map (haakjes) telt niet mee in de URL. Deze pagina's horen
  * bij geen eigen event, maar HOME_EVENT_SLUG (lib/site-config.ts) fungeert in de praktijk
  * als "de" homepage van de site — dus krijgen deze pagina's exact dezelfde huisstijl +
  * kopbalk als die event-pagina ([eventSlug]/layout.tsx), i.p.v. een eigen, afwijkende
@@ -25,7 +25,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
   const homeEvent = await getPublicEvent(HOME_EVENT_SLUG);
 
   // Zou het homepage-event ooit niet bestaan/gepubliceerd zijn, dan nog steeds een
-  // werkende (alleen kaler) pagina tonen i.p.v. een 404 op /contact of /afmelden.
+  // werkende (alleen kaler) pagina tonen i.p.v. een 404 op /verzoeken of /dj.
   if (!homeEvent) {
     return <div className="min-h-screen bg-background text-foreground">{children}</div>;
   }
