@@ -66,6 +66,7 @@ export default async function TierGroupsPage() {
                 name: group.name,
                 mode: group.mode,
                 freeEvery: group.freeEvery,
+                discountCents: group.discountCents,
                 tiers: [...group.tiers].sort((a, b) => a.quantity - b.quantity),
                 productIds: group.products.map((p) => p.id),
               }}

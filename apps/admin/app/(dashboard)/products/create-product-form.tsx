@@ -81,6 +81,18 @@ export function CreateProductForm({ events }: { events: { id: string; name: stri
             <Input id="priceEuros" type="number" name="priceEuros" step="0.01" min="0.01" required className="w-24" />
           </div>
           <div className="flex flex-col gap-1">
+            <Label htmlFor="costEuros">Kostprijs (€)</Label>
+            <Input
+              id="costEuros"
+              type="number"
+              name="costEuros"
+              step="0.01"
+              min="0"
+              placeholder="Optioneel"
+              className="w-28"
+            />
+          </div>
+          <div className="flex flex-col gap-1">
             <Label htmlFor="totalStock">Aantal</Label>
             <Input id="totalStock" type="number" name="totalStock" min="0" required className="w-20" />
           </div>

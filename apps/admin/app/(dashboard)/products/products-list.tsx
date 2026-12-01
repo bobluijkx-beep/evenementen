@@ -12,6 +12,7 @@ interface Product {
   description: string | null;
   imageUrl: string | null;
   priceCents: number;
+  costPriceCents: number | null;
   totalStock: number;
   reservedStock: number;
   soldStock: number;

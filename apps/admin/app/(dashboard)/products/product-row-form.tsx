@@ -15,6 +15,7 @@ interface Product {
   description: string | null;
   imageUrl: string | null;
   priceCents: number;
+  costPriceCents: number | null;
   totalStock: number;
   reservedStock: number;
   soldStock: number;
@@ -139,6 +140,19 @@ export function ProductRowForm({
                   min="0.01"
                   required
                   className="w-24"
+                />
+              </div>
+              <div className="flex flex-col gap-1">
+                <Label htmlFor={`costEuros-${product.id}`}>Kostprijs (€)</Label>
+                <Input
+                  id={`costEuros-${product.id}`}
+                  type="number"
+                  name="costEuros"
+                  defaultValue={product.costPriceCents !== null ? (product.costPriceCents / 100).toFixed(2) : ""}
+                  step="0.01"
+                  min="0"
+                  placeholder="Optioneel"
+                  className="w-28"
                 />
               </div>
               <div className="flex flex-col gap-1">

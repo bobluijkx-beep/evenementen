@@ -2,14 +2,16 @@
 // (de echte, doorslaggevende prijs) én in de winkelwagen in de browser (alleen weergave), zodat
 // beide altijd hetzelfde totaal laten zien.
 
-export type TierMode = "EVERY_NTH_FREE" | "TIER_TABLE";
+export type TierMode = "EVERY_NTH_FREE" | "TIER_TABLE" | "EVERY_NTH_DISCOUNT";
 
 export interface TierGroupConfig {
   id: string;
   name: string;
   mode: TierMode;
-  /** Alleen bij EVERY_NTH_FREE: elke N-de stuk is gratis. */
+  /** N bij EVERY_NTH_FREE (elke N-de stuk gratis) en EVERY_NTH_DISCOUNT (elke N-de stuk korting). */
   freeEvery: number | null;
+  /** Alleen bij EVERY_NTH_DISCOUNT: korting in centen op elke N-de stuk. */
+  discountCents?: number | null;
   /** Alleen bij TIER_TABLE: totaalprijs (in centen) voor precies dat aantal. */
   tiers: { quantity: number; totalCents: number }[];
 }
@@ -44,6 +46,21 @@ function everyNthFree(freeEvery: number, lines: TierLine[]): number {
     const free = Math.min(freeLeft, line.quantity);
     total -= free * line.unitPriceCents;
     freeLeft -= free;
+  }
+  return total;
+}
+
+/** Elke N-de stuk een vast bedrag korting (bv. elke 10e oliebol €0,50 korting), over alle stuks van
+ * de groep samen. De korting per stuk is nooit meer dan de stukprijs; bij verschillende stukprijzen
+ * gaat de korting eerst naar de duurste stuks, zodat het volle bedrag zo vaak mogelijk telt. */
+function everyNthDiscount(every: number, discountCents: number, lines: TierLine[]): number {
+  const totalQty = lines.reduce((sum, l) => sum + l.quantity, 0);
+  let discountedLeft = every >= 2 && discountCents > 0 ? Math.floor(totalQty / every) : 0;
+  let total = sumUndiscounted(lines);
+  for (const line of [...lines].sort((a, b) => b.unitPriceCents - a.unitPriceCents)) {
+    const count = Math.min(discountedLeft, line.quantity);
+    total -= count * Math.min(discountCents, line.unitPriceCents);
+    discountedLeft -= count;
   }
   return total;
 }
@@ -100,6 +117,8 @@ export function priceTierGroup(config: TierGroupConfig, lines: TierLine[]): Tier
   let totalCents = undiscountedCents;
   if (config.mode === "EVERY_NTH_FREE" && config.freeEvery) {
     totalCents = everyNthFree(config.freeEvery, active);
+  } else if (config.mode === "EVERY_NTH_DISCOUNT" && config.freeEvery && config.discountCents) {
+    totalCents = everyNthDiscount(config.freeEvery, config.discountCents, active);
   } else if (config.mode === "TIER_TABLE") {
     totalCents = cheapestTierTotal(config.tiers, totalQty, undiscountedCents);
   }
@@ -133,6 +152,9 @@ function euro(cents: number): string {
 export function describeTierGroup(config: TierGroupConfig): string {
   if (config.mode === "EVERY_NTH_FREE" && config.freeEvery) {
     return `Elke ${config.freeEvery}e gratis`;
+  }
+  if (config.mode === "EVERY_NTH_DISCOUNT" && config.freeEvery && config.discountCents) {
+    return `Elke ${config.freeEvery}e ${euro(config.discountCents)} korting`;
   }
   const tiers = [...config.tiers].sort((a, b) => a.quantity - b.quantity);
   return tiers.map((t) => `${t.quantity} voor ${euro(t.totalCents)}`).join(" · ");

@@ -191,7 +191,14 @@ export async function createOrder(params: {
         .map((line, index) => ({ line, index, product: byId.get(line.productId)! }))
         .filter((m) => m.line.unitPriceCents === undefined && m.product.priceTierGroupId === group.id);
       const result = priceTierGroup(
-        { id: group.id, name: group.name, mode: group.mode, freeEvery: group.freeEvery, tiers: group.tiers },
+        {
+          id: group.id,
+          name: group.name,
+          mode: group.mode,
+          freeEvery: group.freeEvery,
+          discountCents: group.discountCents,
+          tiers: group.tiers,
+        },
         members.map((m) => ({ key: String(m.index), quantity: m.line.quantity, unitPriceCents: m.product.priceCents })),
       );
       for (const m of members) {

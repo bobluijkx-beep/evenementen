@@ -2,12 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { Button, Input, Label, Select } from "@lions/ui";
-import {
-  createTierGroup,
-  updateTierGroup,
-  deleteTierGroup,
-  type TierGroupActionState,
-} from "./actions";
+import { createTierGroup, updateTierGroup, deleteTierGroup, type TierGroupActionState } from "./actions";
 
 const initialState: TierGroupActionState = {};
 
@@ -28,8 +23,9 @@ export interface EventOption {
 export interface GroupDefaults {
   id: string;
   name: string;
-  mode: "EVERY_NTH_FREE" | "TIER_TABLE";
+  mode: "EVERY_NTH_FREE" | "TIER_TABLE" | "EVERY_NTH_DISCOUNT";
   freeEvery: number | null;
+  discountCents: number | null;
   tiers: { quantity: number; totalCents: number }[];
   productIds: string[];
 }
@@ -70,7 +66,13 @@ export function TierGroupForm({ events, group }: { events: EventOption[]; group?
           {!group && events.length > 1 && (
             <div className="flex flex-col gap-1">
               <Label htmlFor="eventId">Evenement</Label>
-              <Select id="eventId" name="eventId" value={eventId} onChange={(e) => setEventId(e.target.value)} className="w-56">
+              <Select
+                id="eventId"
+                name="eventId"
+                value={eventId}
+                onChange={(e) => setEventId(e.target.value)}
+                className="w-56"
+              >
                 {events.map((event) => (
                   <option key={event.id} value={event.id}>
                     {event.name}
@@ -101,6 +103,7 @@ export function TierGroupForm({ events, group }: { events: EventOption[]; group?
             >
               <option value="TIER_TABLE">Staffellijst (aantal → totaalprijs)</option>
               <option value="EVERY_NTH_FREE">Elke N-de stuk gratis</option>
+              <option value="EVERY_NTH_DISCOUNT">Elke N-de stuk € korting</option>
             </Select>
           </div>
           {mode === "EVERY_NTH_FREE" && (
@@ -117,15 +120,42 @@ export function TierGroupForm({ events, group }: { events: EventOption[]; group?
               />
             </div>
           )}
+          {mode === "EVERY_NTH_DISCOUNT" && (
+            <>
+              <div className="flex flex-col gap-1">
+                <Label htmlFor={`discountEvery-${group?.id ?? "new"}`}>Elke … e stuk</Label>
+                <Input
+                  id={`discountEvery-${group?.id ?? "new"}`}
+                  name="discountEvery"
+                  type="number"
+                  min="2"
+                  max="100"
+                  defaultValue={group?.mode === "EVERY_NTH_DISCOUNT" ? (group.freeEvery ?? 10) : 10}
+                  className="w-24"
+                />
+              </div>
+              <div className="flex flex-col gap-1">
+                <Label htmlFor={`discountEuros-${group?.id ?? "new"}`}>Korting op dat stuk (€)</Label>
+                <Input
+                  id={`discountEuros-${group?.id ?? "new"}`}
+                  name="discountEuros"
+                  inputMode="decimal"
+                  defaultValue={group?.discountCents ? euros(group.discountCents) : ""}
+                  placeholder="bv. 0,50"
+                  className="w-28"
+                />
+              </div>
+            </>
+          )}
         </div>
 
         {mode === "TIER_TABLE" && (
           <div className="flex flex-col gap-2">
             <Label>Staffellijst</Label>
             <p className="text-xs text-muted-foreground">
-              Per regel: bij dit aantal betaal je dit totaalbedrag. Een aantal tussen twee regels wordt de
-              goedkoopste combinatie van de genoemde aantallen plus losse stuks (bv. met 5 → €4,00 en 10 → €7,50
-              kosten 12 stuks 10 + 2 los). Stuks van alle producten in de groep tellen samen.
+              Per regel: bij dit aantal betaal je dit totaalbedrag. Een aantal tussen twee regels wordt de goedkoopste
+              combinatie van de genoemde aantallen plus losse stuks (bv. met 5 → €4,00 en 10 → €7,50 kosten 12 stuks 10
+              + 2 los). Stuks van alle producten in de groep tellen samen.
             </p>
             {rows.map((row, index) => (
               <div key={index} className="flex flex-wrap items-center gap-2">
@@ -148,7 +178,12 @@ export function TierGroupForm({ events, group }: { events: EventOption[]; group?
                   className="w-40"
                 />
                 {rows.length > 1 && (
-                  <Button type="button" variant="ghost" size="sm" onClick={() => setRows((prev) => prev.filter((_, i) => i !== index))}>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setRows((prev) => prev.filter((_, i) => i !== index))}
+                  >
                     Verwijderen
                   </Button>
                 )}
@@ -185,7 +220,9 @@ export function TierGroupForm({ events, group }: { events: EventOption[]; group?
                   className="size-4 rounded border-input"
                 />
                 {product.name} (€{euros(product.priceCents)})
-                {taken && <span className="text-xs text-muted-foreground">— zit al in &quot;{product.takenBy}&quot;</span>}
+                {taken && (
+                  <span className="text-xs text-muted-foreground">— zit al in &quot;{product.takenBy}&quot;</span>
+                )}
               </label>
             );
           })}
@@ -204,7 +241,9 @@ export function TierGroupForm({ events, group }: { events: EventOption[]; group?
         <form
           action={deleteAction}
           onSubmit={(e) => {
-            if (!window.confirm(`Staffel "${group.name}" verwijderen? De producten gaan weer tegen de normale prijs.`)) {
+            if (
+              !window.confirm(`Staffel "${group.name}" verwijderen? De producten gaan weer tegen de normale prijs.`)
+            ) {
               e.preventDefault();
             }
           }}

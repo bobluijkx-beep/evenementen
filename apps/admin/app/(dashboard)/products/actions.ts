@@ -18,6 +18,15 @@ function parsePriceCents(raw: FormDataEntryValue | null): number | null {
   return Math.round(value * 100);
 }
 
+/** Optionele kostprijs: leeg = niet ingevuld (null), anders 0 of hoger. */
+function parseCostCents(raw: FormDataEntryValue | null): number | null | "invalid" {
+  const text = String(raw ?? "").trim().replace(",", ".");
+  if (!text) return null;
+  const value = Number(text);
+  if (!Number.isFinite(value) || value < 0) return "invalid";
+  return Math.round(value * 100);
+}
+
 /** De 3 standaardbedragen voor een donatieproduct — elk moet net als het vrije "ander
  * bedrag"-veld op de site minimaal €2,50 zijn (zelfde grens, zie donation.ts), anders zou
  * de site een knop tonen die createOrder() vervolgens alsnog zou afwijzen. */
@@ -55,6 +64,7 @@ export async function createProduct(
   let priceCents: number;
   let totalStock: number;
   let donationPresetsCents: number[] = [];
+  let costPriceCents: number | null = null;
   if (kind === "DONATION") {
     const presets = parseDonationPresetsCents(formData);
     if (!presets) return { error: "Vul 3 geldige standaardbedragen in (elk minimaal €2,50)." };
@@ -65,6 +75,9 @@ export async function createProduct(
     const parsedPrice = parsePriceCents(formData.get("priceEuros"));
     if (parsedPrice === null) return { error: "Vul een geldige prijs in (groter dan 0)." };
     priceCents = parsedPrice;
+    const parsedCost = parseCostCents(formData.get("costEuros"));
+    if (parsedCost === "invalid") return { error: "Vul een geldige kostprijs in (0 of hoger), of laat het leeg." };
+    costPriceCents = parsedCost;
     const parsedStock = Number(formData.get("totalStock"));
     if (!Number.isInteger(parsedStock) || parsedStock < 0) return { error: "Vul een geldig aantal in (0 of hoger)." };
     totalStock = parsedStock;
@@ -74,7 +87,16 @@ export async function createProduct(
   if (!event) return { error: "Evenement niet gevonden." };
 
   const created = await prisma.product.create({
-    data: { eventId, kind, name, description: description || null, priceCents, totalStock, donationPresetsCents },
+    data: {
+      eventId,
+      kind,
+      name,
+      description: description || null,
+      priceCents,
+      costPriceCents,
+      totalStock,
+      donationPresetsCents,
+    },
   });
 
   // Het bestandspad in Storage is gebaseerd op het product-id, dat pas na het aanmaken
@@ -124,6 +146,7 @@ export async function updateProduct(
   let priceCents: number;
   let totalStock: number;
   let donationPresetsCents: number[] = [];
+  let costPriceCents: number | null = null;
   if (kind === "DONATION") {
     const presets = parseDonationPresetsCents(formData);
     if (!presets) return { error: "Vul 3 geldige standaardbedragen in (elk minimaal €2,50)." };
@@ -134,6 +157,9 @@ export async function updateProduct(
     const parsedPrice = parsePriceCents(formData.get("priceEuros"));
     if (parsedPrice === null) return { error: "Vul een geldige prijs in (groter dan 0)." };
     priceCents = parsedPrice;
+    const parsedCost = parseCostCents(formData.get("costEuros"));
+    if (parsedCost === "invalid") return { error: "Vul een geldige kostprijs in (0 of hoger), of laat het leeg." };
+    costPriceCents = parsedCost;
     const parsedStock = Number(formData.get("totalStock"));
     if (!Number.isInteger(parsedStock) || parsedStock < 0) return { error: "Vul een geldig aantal in (0 of hoger)." };
     const committed = existing.reservedStock + existing.soldStock;
@@ -148,7 +174,17 @@ export async function updateProduct(
 
   await prisma.product.update({
     where: { id },
-    data: { kind, name, description: description || null, priceCents, totalStock, donationPresetsCents, isActive, imageUrl },
+    data: {
+      kind,
+      name,
+      description: description || null,
+      priceCents,
+      costPriceCents,
+      totalStock,
+      donationPresetsCents,
+      isActive,
+      imageUrl,
+    },
   });
 
   await logAudit({

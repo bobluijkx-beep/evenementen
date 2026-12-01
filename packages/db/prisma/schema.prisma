@@ -63,6 +63,7 @@ enum ProductKind {
 enum PriceTierMode {
   EVERY_NTH_FREE
   TIER_TABLE
+  EVERY_NTH_DISCOUNT
 }
 
 enum CancellationChoice {
@@ -203,6 +204,8 @@ model Product {
   description          String?
   imageUrl             String?
   priceCents           Int
+  // Kostprijs (inkoop) per stuk, optioneel — alleen voor het dashboard (inkoopwaarde en resultaat).
+  costPriceCents       Int?
   currency             String      @default("EUR")
   totalStock           Int
   reservedStock        Int         @default(0)
@@ -237,7 +240,10 @@ model PriceTierGroup {
   event     Event         @relation(fields: [eventId], references: [id])
   name      String
   mode      PriceTierMode
+  // N bij EVERY_NTH_FREE (elke N-de gratis) en EVERY_NTH_DISCOUNT (elke N-de stuk korting).
   freeEvery Int?
+  // Alleen bij EVERY_NTH_DISCOUNT: korting in centen op elke N-de stuk (max. de stukprijs).
+  discountCents Int?
   tiers     PriceTier[]
   products  Product[]
   createdAt DateTime      @default(now())

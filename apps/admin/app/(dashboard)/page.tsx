@@ -102,12 +102,30 @@ async function SalesDashboard({ actor, eventIdParam }: { actor: AppUser; eventId
   // als er naast tickets ook iets anders verkocht wordt.
   const tableProducts = products.filter((p) => p.kind !== "DONATION" && (p.isActive || perProduct.has(p.id)));
 
+  // Inkoopwaarde = verkochte stuks × de (huidige) kostprijs per product; resultaat = omzet − inkoop.
+  // Alleen tonen zodra er voor minstens één product een kostprijs is ingevuld. Donaties hebben geen
+  // inkoop. Verkochte producten zonder kostprijs tellen niet mee en worden apart genoemd.
+  const costFor = (p: (typeof products)[number]) =>
+    p.costPriceCents === null ? null : (perProduct.get(p.id)?.quantity ?? 0) * p.costPriceCents;
+  const showCost = products.some((p) => p.kind !== "DONATION" && p.costPriceCents !== null);
+  const costCents = products.reduce((sum, p) => sum + (p.kind === "DONATION" ? 0 : (costFor(p) ?? 0)), 0);
+  const resultCents = revenueCents - costCents;
+  const soldWithoutCost = products.filter(
+    (p) => p.kind !== "DONATION" && p.costPriceCents === null && perProduct.has(p.id),
+  );
+
   return (
     <div className="flex flex-col gap-4">
       <EventTabs events={events} selectedId={event.id} basePath="/" />
       <p className="text-sm text-muted-foreground">Event: {event.name}</p>
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
         <StatTile label="Omzet" value={euro(revenueCents)} />
+        {showCost && (
+          <>
+            <StatTile label="Inkoopwaarde" value={euro(costCents)} />
+            <StatTile label="Resultaat" value={euro(resultCents)} />
+          </>
+        )}
         {hasTickets ? (
           <>
             <StatTile label="Verkochte tickets" value={String(soldTicketCount)} />
@@ -139,6 +157,12 @@ async function SalesDashboard({ actor, eventIdParam }: { actor: AppUser; eventId
           </>
         )}
       </div>
+      {showCost && soldWithoutCost.length > 0 && (
+        <p className="text-xs text-muted-foreground">
+          Zonder kostprijs (telt niet mee in inkoopwaarde en resultaat): {soldWithoutCost.map((p) => p.name).join(", ")}
+          . Vul de kostprijs in bij Producten.
+        </p>
+      )}
 
       {(!hasTickets || hasMerch) && tableProducts.length > 0 && (
         <Card>
@@ -152,6 +176,8 @@ async function SalesDashboard({ actor, eventIdParam }: { actor: AppUser; eventId
                   <TableHead>Product</TableHead>
                   <TableHead className="text-right">Verkocht</TableHead>
                   <TableHead className="text-right">Omzet</TableHead>
+                  {showCost && <TableHead className="text-right">Inkoop</TableHead>}
+                  {showCost && <TableHead className="text-right">Resultaat</TableHead>}
                   <TableHead className="text-right">Nog op voorraad</TableHead>
                 </TableRow>
               </TableHeader>
@@ -166,6 +192,16 @@ async function SalesDashboard({ actor, eventIdParam }: { actor: AppUser; eventId
                       </TableCell>
                       <TableCell className="text-right tabular-nums">{row?.quantity ?? 0}</TableCell>
                       <TableCell className="text-right tabular-nums">{euro(row?.cents ?? 0)}</TableCell>
+                      {showCost && (
+                        <TableCell className="text-right tabular-nums">
+                          {costFor(p) === null ? "—" : euro(costFor(p)!)}
+                        </TableCell>
+                      )}
+                      {showCost && (
+                        <TableCell className="text-right tabular-nums">
+                          {costFor(p) === null ? "—" : euro((row?.cents ?? 0) - costFor(p)!)}
+                        </TableCell>
+                      )}
                       <TableCell className="text-right tabular-nums">
                         {p.totalStock - p.reservedStock - p.soldStock} / {p.totalStock}
                       </TableCell>
@@ -181,11 +217,7 @@ async function SalesDashboard({ actor, eventIdParam }: { actor: AppUser; eventId
   );
 }
 
-export default async function DashboardPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ eventId?: string }>;
-}) {
+export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ eventId?: string }> }) {
   const user = await requireStaffRole(["ADMIN", "FINANCE", "EDITOR"]);
   const { eventId } = await searchParams;
 

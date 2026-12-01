@@ -15,6 +15,7 @@ export async function getTierGroupConfigs(eventId: string): Promise<TierGroupCon
     name: g.name,
     mode: g.mode,
     freeEvery: g.freeEvery,
+    discountCents: g.discountCents,
     tiers: g.tiers.map((t) => ({ quantity: t.quantity, totalCents: t.totalCents })),
   }));
 }
