@@ -28,7 +28,7 @@ export async function sendEmail(params: {
    * niet geverifieerd), dan gaat de mail alsnog uit vanaf RESEND_FROM_EMAIL, met naam en
    * antwoordadres van de gewenste afzender — een orderbevestiging mag nooit blijven hangen op een
    * nog niet afgeronde domeininstelling. */
-  from?: { name?: string | null; email?: string | null };
+  from?: { name?: string | null; email?: string | null; replyTo?: string | null };
 }): Promise<SendEmailResult> {
   const apiKey = process.env.RESEND_API_KEY;
   const defaultFrom = process.env.RESEND_FROM_EMAIL;
@@ -42,13 +42,15 @@ export async function sendEmail(params: {
   const format = (displayName: string | null, address: string) =>
     displayName ? `${displayName.replace(/["<>]/g, "")} <${address}>` : address;
 
+  const replyTo = params.replyTo ?? (params.from?.replyTo?.trim() || undefined);
+
   const preferred = email ? format(name, email) : name ? format(name, defaultAddress) : defaultFrom;
-  const first = await postToResend(apiKey, params, preferred, params.replyTo);
+  const first = await postToResend(apiKey, params, preferred, replyTo);
   if (first.ok || !email || !first.domainRejected) return first.result;
 
   // Eigen afzenderdomein (nog) niet geverifieerd: alsnog versturen vanaf het standaardadres.
   console.warn(`Afzender ${email} geweigerd door Resend; terugval op ${defaultAddress}.`);
-  const fallback = await postToResend(apiKey, params, format(name, defaultAddress), params.replyTo ?? email);
+  const fallback = await postToResend(apiKey, params, format(name, defaultAddress), replyTo ?? email);
   return fallback.result;
 }
 
@@ -93,6 +95,10 @@ async function postToResend(
 }
 
 /** Afzender van een evenement voor sendEmail({ from }). */
-export function eventSender(event: { senderName: string | null; senderEmail: string | null }) {
-  return { name: event.senderName, email: event.senderEmail };
+export function eventSender(event: {
+  senderName: string | null;
+  senderEmail: string | null;
+  replyToEmail: string | null;
+}) {
+  return { name: event.senderName, email: event.senderEmail, replyTo: event.replyToEmail };
 }

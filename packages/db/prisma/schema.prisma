@@ -146,6 +146,9 @@ model Event {
   // Leeg = de standaardafzender.
   senderName     String?
   senderEmail    String?
+  // Waar antwoorden op e-mail van dit evenement heen gaan (Reply-To), bv. een bestaand clubadres
+  // wanneer het afzenderdomein zelf geen mailbox heeft. Leeg = antwoorden gaan naar de afzender.
+  replyToEmail   String?
   name           String
   description    String?
   venue          String?

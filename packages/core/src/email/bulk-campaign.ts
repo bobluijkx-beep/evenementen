@@ -230,7 +230,7 @@ export async function processCampaignBatch(campaignId: string, callbackUrl: stri
   const isService = isServiceSegment(campaign.segment);
   const campaignEvent = await prisma.event.findUnique({
     where: { id: campaign.eventId },
-    select: { domain: true, senderName: true, senderEmail: true },
+    select: { domain: true, senderName: true, senderEmail: true, replyToEmail: true },
   });
   const eventBaseUrl = getEventBaseUrl(campaignEvent);
   const from = campaignEvent ? eventSender(campaignEvent) : undefined;

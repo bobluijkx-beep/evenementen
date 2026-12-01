@@ -31,6 +31,7 @@ type OrderWithRelations = {
     domain: string | null;
     senderName: string | null;
     senderEmail: string | null;
+    replyToEmail: string | null;
   };
   tickets: { qrToken: string }[];
   items: { productId: string; quantity: number; unitPriceCents: number; product: { name: string; kind: string } }[];

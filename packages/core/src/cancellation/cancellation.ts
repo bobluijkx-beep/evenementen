@@ -403,7 +403,15 @@ async function sendChoiceConfirmationEmail(
     where: { id: noticeId },
     include: {
       event: {
-        select: { id: true, name: true, theme: true, organizationId: true, senderName: true, senderEmail: true },
+        select: {
+          id: true,
+          name: true,
+          theme: true,
+          organizationId: true,
+          senderName: true,
+          senderEmail: true,
+          replyToEmail: true,
+        },
       },
     },
   });

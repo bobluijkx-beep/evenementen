@@ -13,6 +13,7 @@ export function EventFormFields({
     domain: string;
     senderName: string;
     senderEmail: string;
+    replyToEmail: string;
     description: string;
     venue: string;
     startsAt: string;
@@ -33,6 +34,7 @@ export function EventFormFields({
     domain: "",
     senderName: "",
     senderEmail: "",
+    replyToEmail: "",
     description: "",
     venue: "",
     startsAt: "",
@@ -97,6 +99,21 @@ export function EventFormFields({
         <p className="max-w-xs text-xs text-muted-foreground">
           Het domein moet in Resend geverifieerd zijn. Zolang dat niet zo is, gaat de mail uit vanaf het
           standaardadres (met deze naam, en antwoorden naar dit adres). Leeg = standaardafzender.
+        </p>
+      </div>
+      <div className="flex flex-col gap-1">
+        <Label htmlFor="replyToEmail">Antwoordadres e-mail (optioneel)</Label>
+        <Input
+          id="replyToEmail"
+          type="email"
+          name="replyToEmail"
+          defaultValue={d.replyToEmail}
+          placeholder="bv. het mailadres van de club"
+          className="w-64"
+        />
+        <p className="max-w-xs text-xs text-muted-foreground">
+          Waar het antwoord heen gaat als een koper op &quot;Beantwoorden&quot; klikt. Nodig als het afzenderadres
+          zelf geen mailbox heeft. Leeg = antwoorden gaan naar het afzenderadres.
         </p>
       </div>
       <div className="flex flex-col gap-1">

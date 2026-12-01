@@ -35,6 +35,7 @@ export default async function EventsPage() {
               domain: event.domain ?? "",
               senderName: event.senderName ?? "",
               senderEmail: event.senderEmail ?? "",
+              replyToEmail: event.replyToEmail ?? "",
               description: event.description ?? "",
               venue: event.venue ?? "",
               startsAt: toAmsterdamDatetimeLocalValue(event.startsAt),

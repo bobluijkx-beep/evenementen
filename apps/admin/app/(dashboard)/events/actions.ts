@@ -27,6 +27,7 @@ interface ParsedEventForm {
   domain: string | null;
   senderName: string | null;
   senderEmail: string | null;
+  replyToEmail: string | null;
   description: string | null;
   venue: string | null;
   startsAt: Date;
@@ -43,6 +44,7 @@ function parseEventForm(formData: FormData): ParsedEventForm | { error: string }
   const domain = domainRaw ? normalizeEventDomain(domainRaw) : null;
   const senderName = String(formData.get("senderName") ?? "").trim().replace(/["<>]/g, "");
   const senderEmail = String(formData.get("senderEmail") ?? "").trim().toLowerCase();
+  const replyToEmail = String(formData.get("replyToEmail") ?? "").trim().toLowerCase();
   const description = String(formData.get("description") ?? "").trim();
   const venue = String(formData.get("venue") ?? "").trim();
   const startsAtRaw = String(formData.get("startsAt") ?? "");
@@ -66,6 +68,9 @@ function parseEventForm(formData: FormData): ParsedEventForm | { error: string }
   if (senderEmail && !/^[^\s@<>]+@[^\s@<>]+\.[a-z]{2,}$/.test(senderEmail)) {
     return { error: "Ongeldig afzenderadres." };
   }
+  if (replyToEmail && !/^[^\s@<>]+@[^\s@<>]+\.[a-z]{2,}$/.test(replyToEmail)) {
+    return { error: "Ongeldig antwoordadres." };
+  }
   if (!startsAtRaw) return { error: "Vul een startdatum/-tijd in." };
   if (!VALID_STATUSES.includes(status)) return { error: "Ongeldige status." };
 
@@ -75,6 +80,7 @@ function parseEventForm(formData: FormData): ParsedEventForm | { error: string }
     domain,
     senderName: senderName || null,
     senderEmail: senderEmail || null,
+    replyToEmail: replyToEmail || null,
     description: description || null,
     venue: venue || null,
     startsAt: parseAmsterdamDatetimeLocal(startsAtRaw),

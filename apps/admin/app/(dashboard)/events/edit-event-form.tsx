@@ -14,6 +14,7 @@ interface EventDefaults {
   domain: string;
   senderName: string;
   senderEmail: string;
+  replyToEmail: string;
   description: string;
   venue: string;
   startsAt: string;
