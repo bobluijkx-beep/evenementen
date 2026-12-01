@@ -25,13 +25,14 @@ export default async function EventPage({
   const event = await getPublicEvent(eventSlug);
   if (!event) notFound();
 
-  const [pageBlocks, availableTickets, donationProduct] = await Promise.all([
+  const [pageBlocks, availableTickets, donationProduct, ticketProductCount] = await Promise.all([
     prisma.pageBlock.findMany({
       where: { eventId: event.id, isPublished: true },
       orderBy: { order: "asc" },
     }),
     getAvailableTicketCount(event.id),
     prisma.product.findFirst({ where: { eventId: event.id, kind: "DONATION", isActive: true }, select: { id: true } }),
+    prisma.product.count({ where: { eventId: event.id, kind: "TICKET", isActive: true } }),
   ]);
 
   const dateEyebrow = event.startsAt
@@ -60,7 +61,8 @@ export default async function EventPage({
           {event.venue ? ` — ${event.venue}` : ""}
         </p>
         <Link href={`/${eventSlug}/producten`} className={buttonVariants({ size: "lg", className: "mt-6" })}>
-          Bekijk tickets &amp; producten
+          {/* Een productverkoop zonder tickets (bv. oliebollen) heeft het niet over tickets. */}
+          {ticketProductCount > 0 ? "Bekijk tickets & producten" : "Bekijk producten"}
         </Link>
       </HeroFrame>
 

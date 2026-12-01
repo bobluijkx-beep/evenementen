@@ -42,9 +42,15 @@ function parseEventForm(formData: FormData): ParsedEventForm | { error: string }
   const slug = String(formData.get("slug") ?? "").trim();
   const domainRaw = String(formData.get("domain") ?? "").trim();
   const domain = domainRaw ? normalizeEventDomain(domainRaw) : null;
-  const senderName = String(formData.get("senderName") ?? "").trim().replace(/["<>]/g, "");
-  const senderEmail = String(formData.get("senderEmail") ?? "").trim().toLowerCase();
-  const replyToEmail = String(formData.get("replyToEmail") ?? "").trim().toLowerCase();
+  const senderName = String(formData.get("senderName") ?? "")
+    .trim()
+    .replace(/["<>]/g, "");
+  const senderEmail = String(formData.get("senderEmail") ?? "")
+    .trim()
+    .toLowerCase();
+  const replyToEmail = String(formData.get("replyToEmail") ?? "")
+    .trim()
+    .toLowerCase();
   const description = String(formData.get("description") ?? "").trim();
   const venue = String(formData.get("venue") ?? "").trim();
   const startsAtRaw = String(formData.get("startsAt") ?? "");
@@ -59,6 +65,8 @@ function parseEventForm(formData: FormData): ParsedEventForm | { error: string }
   const backgroundColor = useBackgroundColor ? String(formData.get("backgroundColor") ?? "").trim() : "";
   const accentColor = String(formData.get("accentColor") ?? "").trim();
   const dark = formData.get("dark") === "true" ? "true" : "";
+  // Kant-en-klaar thema (zie apps/web/lib/event-theme-style.ts); leeg = de eigen kleuren hieronder.
+  const preset = ["oud-en-nieuw"].includes(String(formData.get("preset") ?? "")) ? String(formData.get("preset")) : "";
 
   if (!name) return { error: "Vul een naam in." };
   if (!SLUG_PATTERN.test(slug)) {
@@ -87,7 +95,7 @@ function parseEventForm(formData: FormData): ParsedEventForm | { error: string }
     endsAt: endsAtRaw ? parseAmsterdamDatetimeLocal(endsAtRaw) : null,
     status,
     isVisible,
-    theme: { primaryColor, backgroundColor, accentColor, dark },
+    theme: { primaryColor, backgroundColor, accentColor, dark, preset },
   };
 }
 

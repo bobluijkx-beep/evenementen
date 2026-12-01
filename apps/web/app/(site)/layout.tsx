@@ -1,4 +1,4 @@
-import { cn, Starfield } from "@lions/ui";
+import { cn, Fireworks, Starfield } from "@lions/ui";
 import { getTierGroupConfigs } from "@lions/core";
 import { getPublicEvent } from "@/lib/get-event";
 import { getEventThemeStyle } from "@/lib/event-theme-style";
@@ -30,12 +30,13 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
     return <div className="min-h-screen bg-background text-foreground">{children}</div>;
   }
 
-  const { style, isDark, logoUrl } = getEventThemeStyle(homeEvent.theme);
+  const { style, isDark, logoUrl, decoration } = getEventThemeStyle(homeEvent.theme);
   const tierGroups = await getTierGroupConfigs(homeEvent.id);
 
   return (
     <div className={cn("min-h-screen bg-background text-foreground", isDark && "dark")} style={style}>
       {isDark && <Starfield />}
+      {decoration === "fireworks" && <Fireworks />}
       <div className="relative z-0">
         <CartProvider eventSlug={HOME_EVENT_SLUG} tierGroups={tierGroups}>
           <StorefrontHeader eventSlug={HOME_EVENT_SLUG} eventName={homeEvent.name} logoUrl={logoUrl} />

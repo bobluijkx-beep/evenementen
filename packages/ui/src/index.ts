@@ -12,3 +12,4 @@ export * from "./components/select";
 export * from "./components/separator";
 export * from "./components/hero-frame";
 export * from "./components/starfield";
+export * from "./components/fireworks";

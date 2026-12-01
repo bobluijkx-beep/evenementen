@@ -27,6 +27,7 @@ interface EventDefaults {
   logoUrl: string;
   heroImageUrl: string;
   dark: boolean;
+  preset: string;
 }
 
 export function EditEventForm({ event }: { event: EventDefaults }) {

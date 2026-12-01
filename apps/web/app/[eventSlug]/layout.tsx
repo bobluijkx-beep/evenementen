@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { cn, Starfield } from "@lions/ui";
+import { cn, Fireworks, Starfield } from "@lions/ui";
 import { getTierGroupConfigs, readEventThemeAssets } from "@lions/core";
 import { getPublicEvent } from "@/lib/get-event";
 import { getEventThemeStyle } from "@/lib/event-theme-style";
@@ -51,7 +51,7 @@ export default async function EventLayout({
   // Per-event huisstijl (ingesteld via /events) overschrijft de gedeelde design-tokens
   // (zelfde variabelen als packages/ui/src/theme.css) — geldt nu op alle pagina's van het
   // event (producten/winkelwagen/afrekenen/bedankt), niet meer alleen de landingspagina.
-  const { style, isDark, logoUrl } = getEventThemeStyle(event.theme);
+  const { style, isDark, logoUrl, decoration } = getEventThemeStyle(event.theme);
   const tierGroups = await getTierGroupConfigs(event.id);
 
   // Bij "donker thema" hergebruiken we bewust de bestaande .dark-klasse uit
@@ -66,6 +66,7 @@ export default async function EventLayout({
           (bv. de oliebollenverkoop). position: fixed, z-0: blijft op zijn plek terwijl de
           pagina scrolt, "achter" de content. */}
       {isDark && <Starfield />}
+      {decoration === "fireworks" && <Fireworks />}
       {/* relative z-0: zonder positionering valt dit in-flow blok in een eerdere
           CSS-schilderfase dan de hierboven positioneerde (z-0) sterrenhemel, en zou het er
           dus ONDER komen te liggen i.p.v. erboven — zelfde eigenaardigheid als eerder al

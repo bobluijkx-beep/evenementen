@@ -26,6 +26,7 @@ export function EventFormFields({
     logoUrl: string;
     heroImageUrl: string;
     dark: boolean;
+    preset: string;
   };
 }) {
   const d = defaults ?? {
@@ -47,6 +48,7 @@ export function EventFormFields({
     logoUrl: "",
     heroImageUrl: "",
     dark: false,
+    preset: "",
   };
 
   const [description, setDescription] = useState(d.description);
@@ -156,6 +158,17 @@ export function EventFormFields({
       </div>
       <fieldset className="flex w-full flex-col gap-3 rounded-lg border border-border p-3">
         <legend className="px-1 text-xs font-medium text-muted-foreground">Huisstijl</legend>
+        <div className="flex flex-col gap-1">
+          <Label htmlFor="preset">Thema</Label>
+          <Select id="preset" name="preset" defaultValue={d.preset} className="w-72">
+            <option value="">Eigen kleuren (hieronder)</option>
+            <option value="oud-en-nieuw">Oud en nieuw — middernachtblauw, goud, vuurwerk</option>
+          </Select>
+          <p className="text-xs text-muted-foreground">
+            Een kant-en-klaar thema bepaalt alle kleuren; de kleuren en &quot;Donker thema&quot; hieronder tellen dan niet
+            mee. Logo en sfeerfoto blijven gewoon werken.
+          </p>
+        </div>
         <label htmlFor="dark" className="flex items-center gap-2 text-sm">
           <input
             id="dark"

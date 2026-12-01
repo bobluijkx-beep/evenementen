@@ -48,6 +48,7 @@ export default async function EventsPage() {
               logoUrl: str(theme.logoUrl),
               heroImageUrl: str(theme.heroImageUrl),
               dark: theme.dark === "true",
+              preset: str(theme.preset),
             }}
           />
         );
