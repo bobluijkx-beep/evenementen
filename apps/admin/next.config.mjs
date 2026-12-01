@@ -12,6 +12,11 @@ config({ path: path.join(rootDir, ".env") });
 const nextConfig = {
   reactStrictMode: true,
   outputFileTracingRoot: rootDir,
+  // Foto-uploads gaan via Server Actions (standaard max. 1 MB). Foto's worden in de browser al
+  // verkleind (lib/image-input.tsx), dit is de marge daarboven; Vercel zelf accepteert max. 4,5 MB.
+  experimental: {
+    serverActions: { bodySizeLimit: "4mb" },
+  },
 };
 
 export default nextConfig;

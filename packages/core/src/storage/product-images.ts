@@ -11,7 +11,9 @@ const BUCKET = "product-images";
 export async function uploadProductImage(productId: string, file: File): Promise<string> {
   const supabase = createAdminSupabaseClient();
   const ext = file.name.split(".").pop()?.toLowerCase() || "jpg";
-  const path = `${productId}.${ext}`;
+  // Elke upload een nieuwe bestandsnaam: dezelfde naam overschrijven gaf dezelfde URL, waardoor
+  // browser en Supabase-CDN de oude foto uit hun cache bleven tonen.
+  const path = `${productId}-${Date.now()}.${ext}`;
 
   const buffer = Buffer.from(await file.arrayBuffer());
   const { error } = await supabase.storage.from(BUCKET).upload(path, buffer, {

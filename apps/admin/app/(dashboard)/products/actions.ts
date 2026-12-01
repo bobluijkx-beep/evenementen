@@ -169,8 +169,13 @@ export async function updateProduct(
     totalStock = parsedStock;
   }
 
+  // Nieuwe foto heeft voorrang; "Foto verwijderen" zonder nieuwe foto maakt het veld leeg.
   const image = getImageFile(formData);
-  const imageUrl = image ? await uploadProductImage(id, image) : undefined;
+  const imageUrl = image
+    ? await uploadProductImage(id, image)
+    : formData.get("removeImage") === "on"
+      ? null
+      : undefined;
 
   await prisma.product.update({
     where: { id },

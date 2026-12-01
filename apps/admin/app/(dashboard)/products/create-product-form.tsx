@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useActionState } from "react";
 import { Button, Input, Label, Select } from "@lions/ui";
 import { HtmlEditor } from "../content/emails/html-editor";
+import { ImageInput } from "@/lib/image-input";
 import { createProduct, type ProductActionState } from "./actions";
 
 const initialState: ProductActionState = {};
@@ -12,6 +13,7 @@ export function CreateProductForm({ events }: { events: { id: string; name: stri
   const [state, formAction, pending] = useActionState(createProduct, initialState);
   const [kind, setKind] = useState("MERCHANDISE");
   const [description, setDescription] = useState("");
+  const [imageBusy, setImageBusy] = useState(false);
   const isDonation = kind === "DONATION";
 
   return (
@@ -101,10 +103,10 @@ export function CreateProductForm({ events }: { events: { id: string; name: stri
 
       <div className="flex flex-col gap-1">
         <Label htmlFor="image">Foto</Label>
-        <input id="image" type="file" name="image" accept="image/*" className="w-48 text-sm" />
+        <ImageInput name="image" id="image" onBusyChange={setImageBusy} />
       </div>
-      <Button type="submit" disabled={pending}>
-        {pending ? "Toevoegen…" : "+ Nieuw product"}
+      <Button type="submit" disabled={pending || imageBusy}>
+        {pending ? "Toevoegen…" : imageBusy ? "Foto verkleinen…" : "+ Nieuw product"}
       </Button>
       {state.error && <p className="text-sm text-destructive">{state.error}</p>}
     </form>

@@ -3,6 +3,8 @@ import { createAdminSupabaseClient } from "../auth/supabase-admin";
 
 const BUCKET = "event-images";
 
+// Bestandsnamen krijgen een tijdstempel: een nieuwe upload krijgt zo een nieuwe URL en de oude
+// afbeelding blijft niet in de cache van browser/CDN hangen.
 async function uploadToEventImages(path: string, file: File, errorLabel: string): Promise<string> {
   const supabase = createAdminSupabaseClient();
   const buffer = Buffer.from(await file.arrayBuffer());
@@ -22,11 +24,11 @@ async function uploadToEventImages(path: string, file: File, errorLabel: string)
  * beeld is — sfeerbeeld voor de hele hero, geen productfoto). */
 export async function uploadEventHeroImage(eventId: string, file: File): Promise<string> {
   const ext = file.name.split(".").pop()?.toLowerCase() || "jpg";
-  return uploadToEventImages(`${eventId}.${ext}`, file, "Uploaden van hero-afbeelding");
+  return uploadToEventImages(`${eventId}-${Date.now()}.${ext}`, file, "Uploaden van hero-afbeelding");
 }
 
 /** Zelfde bucket, apart bestandspad — het clublogo dat onderaan de hero getoond wordt. */
 export async function uploadEventLogoImage(eventId: string, file: File): Promise<string> {
   const ext = file.name.split(".").pop()?.toLowerCase() || "png";
-  return uploadToEventImages(`${eventId}-logo.${ext}`, file, "Uploaden van logo");
+  return uploadToEventImages(`${eventId}-logo-${Date.now()}.${ext}`, file, "Uploaden van logo");
 }
