@@ -13,11 +13,15 @@ interface GridProduct {
 
 export function ProductGrid({ products, eventSlug }: { products: GridProduct[]; eventSlug: string }) {
   return (
-    <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+    <div className="flex flex-wrap justify-center gap-4">
       {products.map((product) => {
         const available = product.totalStock - product.reservedStock - product.soldStock;
         return (
-          <Link key={product.id} href={`/${eventSlug}/producten/${product.id}`}>
+          <Link
+            className="w-[calc(50%-0.5rem)] sm:w-[calc(33.333%-0.667rem)] lg:w-[calc(25%-0.75rem)]"
+            key={product.id}
+            href={`/${eventSlug}/producten/${product.id}`}
+          >
             <Card className="h-full gap-0 overflow-hidden p-0">
               <div className="aspect-square w-full bg-muted">
                 {product.imageUrl ? (
@@ -31,7 +35,9 @@ export function ProductGrid({ products, eventSlug }: { products: GridProduct[]; 
               </div>
               <CardContent className="flex flex-col gap-1 p-3">
                 <p className="text-sm font-medium">{product.name}</p>
-                <p className="text-sm text-muted-foreground">€{(product.priceCents / 100).toFixed(2)}</p>
+                <p className="text-sm text-muted-foreground">
+                  €{(product.priceCents / 100).toFixed(2).replace(".", ",")}
+                </p>
                 {available <= 0 && (
                   <Badge variant="secondary" className="w-fit">
                     Uitverkocht
