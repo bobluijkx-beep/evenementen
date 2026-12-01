@@ -96,7 +96,8 @@ const productEmailTemplates: Partial<Record<EmailTemplateType, RenderableTemplat
     bodyHtml: `
       <p>Beste {{voornaam}},</p>
       <p>Bedankt voor je bestelling bij <strong>{{event_naam}}</strong>!</p>
-      <p><strong>Je bestelling:</strong><br/>{{bestelling}}</p>
+      <p><strong>Je bestelling:</strong></p>
+      {{bestelling}}
       <p><strong>Totaal:</strong> {{totaalbedrag}}</p>
       <p>Met de opbrengst steun je het goede doel van Lionsclub Voorschoten. Hartelijk dank!</p>
       <p>Lionsclub Voorschoten</p>

@@ -34,7 +34,12 @@ type OrderWithRelations = {
     replyToEmail: string | null;
   };
   tickets: { qrToken: string }[];
-  items: { productId: string; quantity: number; unitPriceCents: number; product: { name: string; kind: string } }[];
+  items: {
+    productId: string;
+    quantity: number;
+    unitPriceCents: number;
+    product: { name: string; kind: string; imageUrl: string | null };
+  }[];
 };
 
 function merchandiseLines(order: OrderWithRelations): string[] {
@@ -58,22 +63,44 @@ function merchandiseLines(order: OrderWithRelations): string[] {
 
 /** Alle bestelde artikelen (tickets, producten en donaties), één regel per product — voor
  * {{bestelling}}. Gesplitste staffelregels worden weer samengeteld. */
-function allOrderLines(order: OrderWithRelations): string[] {
-  const byProduct = new Map<string, { name: string; quantity: number; cents: number; donation: boolean }>();
+const escapeHtml = (text: string) =>
+  text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+/** {{bestelling}}: alle bestelde producten als e-mailveilige tabel (inline styles, geen CSS-klassen),
+ * per product een mini-foto (48 px), "3x Oliebol met krenten" en het regelbedrag. Producten zonder
+ * foto krijgen een leeg vakje zodat de kolommen netjes onder elkaar blijven. Donaties: naam en bedrag. */
+function orderLinesTableHtml(order: OrderWithRelations): string {
+  const byProduct = new Map<
+    string,
+    { name: string; quantity: number; cents: number; donation: boolean; imageUrl: string | null }
+  >();
   for (const item of order.items) {
     const entry = byProduct.get(item.productId) ?? {
       name: item.product.name,
       quantity: 0,
       cents: 0,
       donation: item.product.kind === "DONATION",
+      imageUrl: item.product.imageUrl,
     };
     entry.quantity += item.quantity;
     entry.cents += item.quantity * item.unitPriceCents;
     byProduct.set(item.productId, entry);
   }
-  return [...byProduct.values()].map((e) =>
-    e.donation ? `${e.name} — €${(e.cents / 100).toFixed(2).replace(".", ",")}` : `${e.quantity}x ${e.name}`,
-  );
+  const euro = (cents: number) => `€${(cents / 100).toFixed(2).replace(".", ",")}`;
+  const rows = [...byProduct.values()].map((e) => {
+    const image = e.imageUrl
+      ? `<img src="${escapeHtml(e.imageUrl)}" width="48" height="48" alt="" style="display:block;width:48px;height:48px;object-fit:cover;border-radius:6px;border:0;" />`
+      : `<div style="width:48px;height:48px;"></div>`;
+    const label = e.donation ? `Donatie: ${escapeHtml(e.name)}` : `${e.quantity}x ${escapeHtml(e.name)}`;
+    return (
+      `<tr>` +
+      `<td style="padding:4px 12px 4px 0;vertical-align:middle;width:48px;">${image}</td>` +
+      `<td style="padding:4px 12px 4px 0;vertical-align:middle;">${label}</td>` +
+      `<td style="padding:4px 0;vertical-align:middle;text-align:right;white-space:nowrap;">${euro(e.cents)}</td>` +
+      `</tr>`
+    );
+  });
+  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;margin:4px 0 12px;">${rows.join("")}</table>`;
 }
 
 /** Rendert een order-mail vólledig verzendklaar: de per-type inhoud (DB-rij of
@@ -125,7 +152,7 @@ async function renderOrderEmail(order: OrderWithRelations, type: EmailTemplateTy
       voornaam: order.buyerName.split(" ")[0] ?? order.buyerName,
       event_naam: order.event.name,
       // Alle bestelde artikelen (incl. donaties) elk op een eigen regel, en het totaal.
-      bestelling: allOrderLines(order).join("<br>"),
+      bestelling: orderLinesTableHtml(order),
       totaalbedrag: `€${(order.totalCents / 100).toFixed(2).replace(".", ",")}`,
       aantal_tickets: String(order.tickets.length),
       ticketcode: order.tickets.map((t) => t.qrToken).join(", "),

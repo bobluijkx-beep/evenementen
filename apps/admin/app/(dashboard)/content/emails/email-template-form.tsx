@@ -21,7 +21,11 @@ const SAMPLE_VARS = {
   locatie: "Café De Voorbeeld",
   tickets_sectie: "<p>Je tickets (met QR-code) vind je als bijlage bij deze e-mail.</p>",
   merchandise: "<p>Ook besteld: 1x T-shirt (maat L).</p>",
-  bestelling: "10x Oliebol met krenten<br>10x Oliebol zonder krenten",
+  bestelling:
+    "<table role=\"presentation\" style=\"border-collapse:collapse;margin:4px 0 12px;\">" +
+    "<tr><td style=\"padding:4px 12px 4px 0;vertical-align:middle;width:48px;\"><div style=\"width:48px;height:48px;border-radius:6px;background:#e5e7eb;\"></div></td><td style=\"padding:4px 12px 4px 0;vertical-align:middle;\">10x Oliebol met krenten</td><td style=\"padding:4px 0;text-align:right;\">€7,00</td></tr>" +
+    "<tr><td style=\"padding:4px 12px 4px 0;vertical-align:middle;width:48px;\"><div style=\"width:48px;height:48px;border-radius:6px;background:#e5e7eb;\"></div></td><td style=\"padding:4px 12px 4px 0;vertical-align:middle;\">10x Oliebol zonder krenten</td><td style=\"padding:4px 0;text-align:right;\">€7,00</td></tr>" +
+    "</table>",
   totaalbedrag: "€14,00",
 };
 
@@ -115,7 +119,7 @@ export function EmailTemplateForm({
           </p>
         ) : (
           <p className="text-xs text-muted-foreground">
-            <code>{"{{bestelling}}"}</code> is de lijst van bestelde artikelen (elk op een eigen regel),{" "}
+            <code>{"{{bestelling}}"}</code> is de lijst van bestelde artikelen (met mini-foto, aantal en bedrag per product),{" "}
             <code>{"{{totaalbedrag}}"}</code> het betaalde bedrag.
           </p>
         )}
