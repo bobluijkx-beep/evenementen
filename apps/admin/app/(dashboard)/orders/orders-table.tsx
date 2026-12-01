@@ -20,6 +20,23 @@ const STATUS_VARIANT: Record<string, "default" | "secondary" | "destructive" | "
   REFUNDED: "outline",
 };
 
+/** "10x Oliebol met krenten, 6x Appelbeignet" — regels van hetzelfde product samengeteld (een staffel
+ * kan één product over twee regels verdelen); donaties als "donatie". */
+function orderSummary(items: OrderRow["items"]): string {
+  const byName = new Map<string, number>();
+  let donation = false;
+  for (const item of items) {
+    if (item.product.kind === "DONATION") {
+      donation = true;
+      continue;
+    }
+    byName.set(item.product.name, (byName.get(item.product.name) ?? 0) + item.quantity);
+  }
+  const parts = [...byName].map(([name, quantity]) => `${quantity}x ${name}`);
+  if (donation) parts.push("donatie");
+  return parts.join(", ") || "—";
+}
+
 export interface OrderRow {
   id: string;
   buyerName: string;
@@ -29,7 +46,7 @@ export interface OrderRow {
   totalCents: number;
   createdAt: Date;
   event: { name: string };
-  items: { quantity: number }[];
+  items: { quantity: number; product: { name: string; kind: string } }[];
   tickets: { checkIns: { scannedAt: Date }[] }[];
 }
 
@@ -46,6 +63,10 @@ export function OrdersTable({
   mode: "active" | "inactive";
   canDelete: boolean;
 }) {
+  // Kolommen passen zich aan: tickets en check-ins alleen als er in deze lijst bestellingen met
+  // tickets staan (feest); bij een productverkoop (oliebollen) in plaats daarvan wát er besteld is.
+  const hasTicketOrders = orders.some((o) => o.tickets.length > 0);
+  const colCount = hasTicketOrders ? 9 : 8;
   const { selected, toggle, toggleAll, allSelected, count, selectedIds, clear } = useBulkSelection(
     orders.map((o) => o.id),
   );
@@ -104,8 +125,14 @@ export function OrdersTable({
             <TableHead>Koper</TableHead>
             <TableHead>Event</TableHead>
             <TableHead>Status</TableHead>
-            <TableHead className="text-right">Tickets</TableHead>
-            <TableHead>Ingecheckt</TableHead>
+            {hasTicketOrders ? (
+              <>
+                <TableHead className="text-right">Tickets</TableHead>
+                <TableHead>Ingecheckt</TableHead>
+              </>
+            ) : (
+              <TableHead>Bestelling</TableHead>
+            )}
             <TableHead className="text-right">Totaal</TableHead>
             <TableHead>Besteld op</TableHead>
             <TableHead>Acties</TableHead>
@@ -134,13 +161,17 @@ export function OrdersTable({
               <TableCell>
                 <Badge variant={STATUS_VARIANT[order.status] ?? "outline"}>{order.status}</Badge>
               </TableCell>
-              <TableCell className="text-right">
-                {order.tickets.length || order.items.reduce((sum, item) => sum + item.quantity, 0)}
-              </TableCell>
-              <TableCell>
-                <CheckInSummary tickets={order.tickets} />
-              </TableCell>
-              <TableCell className="text-right">€{(order.totalCents / 100).toFixed(2)}</TableCell>
+              {hasTicketOrders ? (
+                <>
+                  <TableCell className="text-right">
+                    {order.tickets.length || order.items.reduce((sum, item) => sum + item.quantity, 0)}
+                  </TableCell>
+                  <TableCell>{order.tickets.length > 0 ? <CheckInSummary tickets={order.tickets} /> : "—"}</TableCell>
+                </>
+              ) : (
+                <TableCell className="text-sm">{orderSummary(order.items)}</TableCell>
+              )}
+              <TableCell className="text-right">€{(order.totalCents / 100).toFixed(2).replace(".", ",")}</TableCell>
               <TableCell>{order.createdAt.toLocaleString("nl-NL", { timeZone: "Europe/Amsterdam" })}</TableCell>
               <TableCell>
                 <div className="flex flex-col items-start gap-1">
@@ -154,7 +185,7 @@ export function OrdersTable({
           ))}
           {orders.length === 0 && (
             <TableRow>
-              <TableCell colSpan={9} className="text-center text-muted-foreground">
+              <TableCell colSpan={colCount} className="text-center text-muted-foreground">
                 {mode === "active" ? "Nog geen bestellingen." : "Geen inactieve bestellingen."}
               </TableCell>
             </TableRow>

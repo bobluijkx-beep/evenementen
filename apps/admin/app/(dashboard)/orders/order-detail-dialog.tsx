@@ -290,7 +290,8 @@ export function OrderDetailDialog({ orderId }: { orderId: string }) {
                 <Select name="emailType" defaultValue="ORDER_CONFIRMATION" className="w-64">
                   {Object.entries(EMAIL_TYPE_LABELS).map(([value, label]) => (
                     <option key={value} value={value}>
-                      {label}
+                      {/* Zonder tickets (productverkoop) gaat het niet om "tickets opnieuw". */}
+                      {value === "ORDER_CONFIRMATION" && detail.tickets.length === 0 ? "Orderbevestiging" : label}
                     </option>
                   ))}
                 </Select>

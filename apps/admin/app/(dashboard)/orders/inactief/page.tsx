@@ -13,7 +13,11 @@ export default async function InactiveOrdersPage() {
     prisma.order.findMany({
       where: { isVisible: false },
       orderBy: { updatedAt: "desc" },
-      include: { items: true, tickets: { include: { checkIns: true } }, event: true },
+      include: {
+        items: { include: { product: { select: { name: true, kind: true } } } },
+        tickets: { include: { checkIns: true } },
+        event: true,
+      },
       take: 100,
     }),
     prisma.emailOptOut.findMany({ select: { email: true } }),

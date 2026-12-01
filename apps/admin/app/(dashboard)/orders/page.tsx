@@ -25,7 +25,11 @@ export default async function OrdersPage({
     prisma.order.findMany({
       where: { isVisible: true, ...(selectedId ? { eventId: selectedId } : { eventId: { in: events.map((e) => e.id) } }) },
       orderBy: { createdAt: "desc" },
-      include: { items: true, tickets: { include: { checkIns: true } }, event: true },
+      include: {
+        items: { include: { product: { select: { name: true, kind: true } } } },
+        tickets: { include: { checkIns: true } },
+        event: true,
+      },
       take: 100,
     }),
     prisma.order.count({ where: { isVisible: false } }),
