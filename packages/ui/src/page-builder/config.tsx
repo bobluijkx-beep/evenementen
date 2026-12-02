@@ -2,6 +2,7 @@ import type { Config, Data, Field } from "@puckeditor/core";
 import {
   BACKGROUND_OPTIONS,
   ColumnsSection,
+  ContactFormSection,
   CtaBandSection,
   FaqSection,
   FeatureSplitSection,
@@ -30,8 +31,7 @@ type AnyProps = any;
 
 const textImageField: ImageFieldFactory = (label) => ({ type: "text", label: `${label} (URL)` });
 
-const background = (label = "Achtergrond") =>
-  ({ type: "select", label, options: BACKGROUND_OPTIONS }) as Field;
+const background = (label = "Achtergrond") => ({ type: "select", label, options: BACKGROUND_OPTIONS }) as Field;
 const icon = { type: "select", label: "Icoon", options: ICON_OPTIONS } as Field;
 const linkHelp = "Link — bv. /producten, /winkelwagen, /contact of https://...";
 
@@ -222,7 +222,13 @@ export function createPageConfig(options: { imageField?: ImageFieldFactory } = {
         },
         background: background(),
       },
-      defaultProps: { eyebrow: "", title: "Over ons", text: "Vertel hier iets over het evenement.", align: "left", background: "default" },
+      defaultProps: {
+        eyebrow: "",
+        title: "Over ons",
+        text: "Vertel hier iets over het evenement.",
+        align: "left",
+        background: "default",
+      },
       render: ({ puck: _puck, ...props }: Record<string, unknown>) => <TextBlockSection {...(props as AnyProps)} />,
     },
     Faq: {
@@ -329,6 +335,26 @@ export function createPageConfig(options: { imageField?: ImageFieldFactory } = {
         <CtaBandSection {...(props as AnyProps)} basePath={meta(puck).basePath} />
       ),
     },
+    ContactForm: {
+      label: "Contactformulier",
+      fields: {
+        eyebrow: { type: "text", label: "Bovenregel" },
+        title: { type: "text", label: "Kop" },
+        intro: { type: "textarea", label: "Tekst" },
+        buttonLabel: { type: "text", label: "Knoptekst" },
+        background: background(),
+      },
+      defaultProps: {
+        eyebrow: "Contact",
+        title: "Stuur ons een bericht",
+        intro: "Vraag, opmerking of een grote bestelling? We reageren zo snel mogelijk.",
+        buttonLabel: "Versturen",
+        background: "default",
+      },
+      render: ({ puck, ...props }: Record<string, unknown> & { puck?: { metadata?: unknown } }) => (
+        <ContactFormSection {...(props as AnyProps)} metadata={meta(puck)} />
+      ),
+    },
     Spacer: {
       label: "Witruimte",
       fields: {
@@ -350,7 +376,10 @@ export function createPageConfig(options: { imageField?: ImageFieldFactory } = {
   return {
     categories: {
       opening: { title: "Opening", components: ["Hero", "StatsBar"] },
-      inhoud: { title: "Inhoud", components: ["FeatureSplit", "Columns", "TextBlock", "Faq", "Location"] },
+      inhoud: {
+        title: "Inhoud",
+        components: ["FeatureSplit", "Columns", "TextBlock", "Faq", "Location", "ContactForm"],
+      },
       verkoop: { title: "Verkoop", components: ["Products", "CtaBand"] },
       beeld: { title: "Beeld en ruimte", components: ["Gallery", "ImageBlock", "Spacer"] },
     },

@@ -37,22 +37,17 @@ export interface PageBuilderMetadata {
   /** Alleen in de editor: thema van het evenement, zodat de voorvertoning klopt. */
   themeStyle?: Record<string, string>;
   isDark?: boolean;
+  /** Voor het contactformulier: bij welk evenement het hoort en naar welke pagina het terugkeert. */
+  eventId?: string;
+  currentPath?: string;
+  contactStatus?: "sent" | "missing" | "error";
+  /** In de editor: formulier niet echt laten versturen. */
+  isEditor?: boolean;
 }
 
 export type SectionBackground = "default" | "soft" | "card" | "primary" | "contrast";
 export type IconName =
-  | "check"
-  | "sparkles"
-  | "users"
-  | "clock"
-  | "truck"
-  | "heart"
-  | "star"
-  | "pin"
-  | "euro"
-  | "gift"
-  | "phone"
-  | "leaf";
+  "check" | "sparkles" | "users" | "clock" | "truck" | "heart" | "star" | "pin" | "euro" | "gift" | "phone" | "leaf";
 
 export const ICONS: Record<IconName, LucideIcon> = {
   check: Check,
@@ -104,7 +99,7 @@ export function resolveHref(link: string | undefined, basePath = ""): string {
   if (!href) return "#";
   if (/^(https?:|mailto:|tel:|#)/i.test(href)) return href;
   if (href.startsWith("/")) {
-    if (/^\/(contact|afmelden)(\/|$|\?)/.test(href)) return href;
+    if (/^\/afmelden(\/|$|\?)/.test(href)) return href;
     return `${basePath}${href}` || "/";
   }
   return href;
@@ -152,7 +147,9 @@ export function Section({
   padding?: "normal" | "compact";
 }) {
   return (
-    <section className={cn(BG_CLASS[background] ?? BG_CLASS.default, padding === "compact" ? "py-8" : "py-14 md:py-20")}>
+    <section
+      className={cn(BG_CLASS[background] ?? BG_CLASS.default, padding === "compact" ? "py-8" : "py-14 md:py-20")}
+    >
       <div className={cn("mx-auto w-full max-w-6xl px-5", className)}>{children}</div>
     </section>
   );
@@ -174,8 +171,15 @@ export function Eyebrow({
 }) {
   if (!text) return null;
   return (
-    <p className={cn("mb-3 flex items-center gap-2 text-xs font-semibold tracking-[0.2em] uppercase", center && "justify-center")}>
-      <span className={cn("inline-block size-2.5 rounded-full", background === "primary" ? "bg-current" : "bg-primary")} />
+    <p
+      className={cn(
+        "mb-3 flex items-center gap-2 text-xs font-semibold tracking-[0.2em] uppercase",
+        center && "justify-center",
+      )}
+    >
+      <span
+        className={cn("inline-block size-2.5 rounded-full", background === "primary" ? "bg-current" : "bg-primary")}
+      />
       <span className={background === "primary" || background === "contrast" ? "opacity-90" : "text-foreground/80"}>
         {text}
       </span>
@@ -265,8 +269,20 @@ export function HeroSection(props: HeroProps & { basePath?: string }) {
             </div>
           )}
           <div className={cn("mt-8 flex flex-wrap gap-3", !hasImage && "justify-center")}>
-            <ButtonLink label={props.primaryLabel} link={props.primaryLink} basePath={props.basePath} variant="solid" background={background} />
-            <ButtonLink label={props.secondaryLabel} link={props.secondaryLink} basePath={props.basePath} variant="outline" background={background} />
+            <ButtonLink
+              label={props.primaryLabel}
+              link={props.primaryLink}
+              basePath={props.basePath}
+              variant="solid"
+              background={background}
+            />
+            <ButtonLink
+              label={props.secondaryLabel}
+              link={props.secondaryLink}
+              basePath={props.basePath}
+              variant="outline"
+              background={background}
+            />
           </div>
           {props.note && <p className="mt-5 text-sm opacity-80">{props.note}</p>}
         </div>
@@ -319,8 +335,20 @@ export function FeatureSplitSection(props: FeatureSplitProps & { basePath?: stri
             </ul>
           )}
           <div className="mt-8 flex flex-wrap gap-3">
-            <ButtonLink label={props.primaryLabel} link={props.primaryLink} basePath={props.basePath} variant="solid" background={background} />
-            <ButtonLink label={props.secondaryLabel} link={props.secondaryLink} basePath={props.basePath} variant="outline" background={background} />
+            <ButtonLink
+              label={props.primaryLabel}
+              link={props.primaryLink}
+              basePath={props.basePath}
+              variant="solid"
+              background={background}
+            />
+            <ButtonLink
+              label={props.secondaryLabel}
+              link={props.secondaryLink}
+              basePath={props.basePath}
+              variant="outline"
+              background={background}
+            />
           </div>
         </div>
         <Picture src={props.image} className="aspect-[4/3] w-full rounded-3xl shadow-xl" />
@@ -342,7 +370,9 @@ export function StatsBarSection({ items = [], background = "soft" }: StatsBarPro
           <div key={i} className={cn("flex items-center gap-3", i > 0 && "lg:border-l lg:border-border/70 lg:pl-6")}>
             <Icon name={item.icon} className={cn("size-6", accentClass(background))} />
             <div>
-              {item.label && <p className="text-xs font-semibold tracking-[0.15em] uppercase opacity-70">{item.label}</p>}
+              {item.label && (
+                <p className="text-xs font-semibold tracking-[0.15em] uppercase opacity-70">{item.label}</p>
+              )}
               {item.value && <p className="text-lg font-semibold">{item.value}</p>}
             </div>
           </div>
@@ -365,7 +395,11 @@ export function FaqSection({ eyebrow, title, intro, items = [], background = "de
     <Section background={background}>
       <Eyebrow text={eyebrow} background={background} />
       <h2 className={cn(headingClass, "text-3xl sm:text-4xl lg:text-5xl")}>{title}</h2>
-      {intro && <div className="mt-3 max-w-3xl text-lg opacity-85"><Paragraphs text={intro} /></div>}
+      {intro && (
+        <div className="mt-3 max-w-3xl text-lg opacity-85">
+          <Paragraphs text={intro} />
+        </div>
+      )}
       <div className="mx-auto mt-10 flex max-w-4xl flex-col gap-4">
         {items.map((item, i) => (
           <details
@@ -407,7 +441,11 @@ export function ProductsSection(props: ProductsProps & { products?: PageBuilderP
       <div className="text-center">
         <Eyebrow text={props.eyebrow} background={background} center />
         {props.title && <h2 className={cn(headingClass, "text-3xl sm:text-4xl lg:text-5xl")}>{props.title}</h2>}
-        {props.text && <div className="mx-auto mt-3 max-w-2xl text-lg opacity-85"><Paragraphs text={props.text} /></div>}
+        {props.text && (
+          <div className="mx-auto mt-3 max-w-2xl text-lg opacity-85">
+            <Paragraphs text={props.text} />
+          </div>
+        )}
       </div>
       {products.length === 0 ? (
         <p className="mt-8 text-center text-sm opacity-70">Hier verschijnen de actieve producten van dit evenement.</p>
@@ -419,7 +457,10 @@ export function ProductsSection(props: ProductsProps & { products?: PageBuilderP
               href={resolveHref(`/producten/${p.id}`, props.basePath)}
               className="group w-[calc(50%-0.625rem)] overflow-hidden rounded-2xl border border-border bg-card text-card-foreground shadow-sm transition-shadow hover:shadow-lg sm:w-[calc(33.333%-0.84rem)] lg:w-[calc(25%-0.94rem)]"
             >
-              <Picture src={p.imageUrl ?? undefined} className="aspect-square w-full bg-white transition-transform group-hover:scale-[1.02]" />
+              <Picture
+                src={p.imageUrl ?? undefined}
+                className="aspect-square w-full bg-white transition-transform group-hover:scale-[1.02]"
+              />
               <div className="p-4">
                 <p className="font-semibold">{p.name}</p>
                 <p className="mt-1 text-sm opacity-75">{p.soldOut ? "Uitverkocht" : euro(p.priceCents)}</p>
@@ -430,7 +471,13 @@ export function ProductsSection(props: ProductsProps & { products?: PageBuilderP
       )}
       {props.buttonLabel && (
         <div className="mt-10 flex justify-center">
-          <ButtonLink label={props.buttonLabel} link="/producten" basePath={props.basePath} variant="solid" background={background} />
+          <ButtonLink
+            label={props.buttonLabel}
+            link="/producten"
+            basePath={props.basePath}
+            variant="solid"
+            background={background}
+          />
         </div>
       )}
     </Section>
@@ -468,7 +515,8 @@ export interface ColumnsProps {
 }
 
 export function ColumnsSection({ eyebrow, title, columns = 3, items = [], background = "default" }: ColumnsProps) {
-  const grid = { 2: "md:grid-cols-2", 3: "md:grid-cols-3", 4: "md:grid-cols-2 lg:grid-cols-4" }[columns] ?? "md:grid-cols-3";
+  const grid =
+    { 2: "md:grid-cols-2", 3: "md:grid-cols-3", 4: "md:grid-cols-2 lg:grid-cols-4" }[columns] ?? "md:grid-cols-3";
   return (
     <Section background={background}>
       {(eyebrow || title) && (
@@ -483,8 +531,14 @@ export function ColumnsSection({ eyebrow, title, columns = 3, items = [], backgr
             <span className="mb-4 inline-flex size-11 items-center justify-center rounded-xl bg-primary/15 text-primary">
               <Icon name={item.icon} />
             </span>
-            {item.title && <p className="font-display text-xl [font-weight:var(--pb-heading-weight,400)]">{item.title}</p>}
-            {item.text && <div className="mt-2 opacity-85"><Paragraphs text={item.text} /></div>}
+            {item.title && (
+              <p className="font-display text-xl [font-weight:var(--pb-heading-weight,400)]">{item.title}</p>
+            )}
+            {item.text && (
+              <div className="mt-2 opacity-85">
+                <Paragraphs text={item.text} />
+              </div>
+            )}
           </div>
         ))}
       </div>
@@ -528,8 +582,18 @@ export function CtaBandSection(props: CtaBandProps & { basePath?: string }) {
     <Section background={background}>
       <div className="flex flex-col items-center gap-5 text-center">
         <h2 className={cn(headingClass, "max-w-3xl text-3xl sm:text-4xl lg:text-5xl")}>{props.title}</h2>
-        {props.text && <div className="max-w-2xl text-lg opacity-90"><Paragraphs text={props.text} /></div>}
-        <ButtonLink label={props.buttonLabel} link={props.buttonLink} basePath={props.basePath} variant="solid" background={background} />
+        {props.text && (
+          <div className="max-w-2xl text-lg opacity-90">
+            <Paragraphs text={props.text} />
+          </div>
+        )}
+        <ButtonLink
+          label={props.buttonLabel}
+          link={props.buttonLink}
+          basePath={props.basePath}
+          variant="solid"
+          background={background}
+        />
       </div>
     </Section>
   );
@@ -555,7 +619,9 @@ export function LocationSection({ eyebrow, title, address, hours = [], mapQuery,
           {address && (
             <div className="mt-5 flex gap-3 text-lg">
               <Icon name="pin" className={cn("mt-1", accentClass(background))} />
-              <div><Paragraphs text={address} /></div>
+              <div>
+                <Paragraphs text={address} />
+              </div>
             </div>
           )}
           {hours.length > 0 && (
@@ -604,6 +670,84 @@ export function SpacerSection({ size = "medium" }: { size?: "small" | "medium" |
   return <div className={{ small: "h-6", medium: "h-14", large: "h-28" }[size] ?? "h-14"} aria-hidden />;
 }
 
+export interface ContactFormProps {
+  eyebrow?: string;
+  title?: string;
+  intro?: string;
+  buttonLabel?: string;
+  background?: SectionBackground;
+}
+
+const fieldClass =
+  "w-full rounded-xl border border-input bg-background px-4 py-3 text-base text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/30";
+
+/** Contactformulier zonder JavaScript: post naar /api/contact (apps/web), dat het bericht naar de
+ * club mailt en terugstuurt naar deze pagina met ?verzonden=1 of ?fout=... (metadata.contactStatus). */
+export function ContactFormSection(props: ContactFormProps & { metadata?: PageBuilderMetadata }) {
+  const { background = "default", metadata } = props;
+  const status = metadata?.contactStatus;
+  return (
+    <Section background={background}>
+      <div className="mx-auto max-w-2xl">
+        <Eyebrow text={props.eyebrow} background={background} />
+        {props.title && <h2 className={cn(headingClass, "text-3xl sm:text-4xl")}>{props.title}</h2>}
+        {props.intro && (
+          <div className="mt-3 text-lg opacity-85">
+            <Paragraphs text={props.intro} />
+          </div>
+        )}
+        {status === "sent" ? (
+          <p role="status" className="mt-8 rounded-2xl border border-primary/50 bg-primary/10 px-5 py-4 text-base">
+            Bedankt voor je bericht! We reageren zo snel mogelijk.
+          </p>
+        ) : (
+          <form
+            method="post"
+            action={metadata?.isEditor ? undefined : "/api/contact"}
+            className="mt-8 flex flex-col gap-4 rounded-3xl border border-border bg-card p-6 text-card-foreground"
+          >
+            <input type="hidden" name="eventId" value={metadata?.eventId ?? ""} />
+            <input type="hidden" name="return" value={metadata?.currentPath ?? "/"} />
+            {/* Honeypot tegen spambots: verborgen voor mensen. */}
+            <input
+              type="text"
+              name="website"
+              tabIndex={-1}
+              autoComplete="off"
+              aria-hidden="true"
+              className="absolute left-[-9999px] h-0 w-0 opacity-0"
+            />
+            {status === "missing" && (
+              <p className="text-sm text-destructive">Vul je naam, e-mailadres en bericht in.</p>
+            )}
+            {status === "error" && (
+              <p className="text-sm text-destructive">Versturen is niet gelukt. Probeer het later nog eens.</p>
+            )}
+            <label className="flex flex-col gap-1.5 text-sm font-medium">
+              Naam
+              <input name="naam" required className={fieldClass} />
+            </label>
+            <label className="flex flex-col gap-1.5 text-sm font-medium">
+              E-mailadres
+              <input name="email" type="email" required className={fieldClass} />
+            </label>
+            <label className="flex flex-col gap-1.5 text-sm font-medium">
+              Bericht
+              <textarea name="bericht" required rows={5} className={fieldClass} />
+            </label>
+            <button
+              type="submit"
+              className="mt-2 inline-flex w-fit items-center justify-center rounded-xl bg-primary px-6 py-3.5 text-base font-semibold text-primary-foreground hover:bg-primary/90"
+            >
+              {props.buttonLabel || "Versturen"}
+            </button>
+          </form>
+        )}
+      </div>
+    </Section>
+  );
+}
+
 /** Wrapper om de hele pagina: koppen-lettertype en (alleen in de editor) het thema van het evenement. */
 export function PageRoot({
   children,
@@ -621,7 +765,10 @@ export function PageRoot({
       : {}),
   };
   return (
-    <div className={cn("pb-root", metadata?.isDark && "dark", metadata?.themeStyle && "bg-background text-foreground")} style={style}>
+    <div
+      className={cn("pb-root", metadata?.isDark && "dark", metadata?.themeStyle && "bg-background text-foreground")}
+      style={style}
+    >
       {children}
     </div>
   );

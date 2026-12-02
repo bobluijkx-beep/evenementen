@@ -1,7 +1,17 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Input, Label } from "@lions/ui";
+import {
+  Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Input,
+  Label,
+} from "@lions/ui";
 import { chooseCancellationOption } from "../actions";
 
 function formatEuro(cents: number): string {
@@ -14,8 +24,7 @@ const optionClassName = "flex flex-col gap-2 rounded-xl border border-border p-4
 // standaard donkere knop-/invoerstijl uit @lions/ui).
 const whiteButtonClassName =
   "w-full border-neutral-300 bg-white text-black hover:bg-neutral-100 hover:text-black dark:border-neutral-300 dark:bg-white dark:text-black dark:hover:bg-neutral-100 dark:hover:text-black";
-const whiteInputClassName =
-  "w-48 border-neutral-300 bg-white text-black placeholder:text-neutral-500 dark:bg-white";
+const whiteInputClassName = "w-48 border-neutral-300 bg-white text-black placeholder:text-neutral-500 dark:bg-white";
 
 type Pending = { choice: "DONATE" | "PARTIAL" | "REFUND"; title: string; lines: string[]; donateEuros?: string };
 
@@ -132,7 +141,11 @@ export function ChoiceForm({ token, amountCents }: { token: string; amountCents:
       <Dialog open={pending !== null} onOpenChange={(open) => !open && !submitting && setPending(null)}>
         <DialogContent className="sm:max-w-xl">
           {pending && (
-            <form action={chooseCancellationOption} onSubmit={() => setSubmitting(true)} className="flex flex-col gap-8 p-4">
+            <form
+              action={chooseCancellationOption}
+              onSubmit={() => setSubmitting(true)}
+              className="flex flex-col gap-8 p-4"
+            >
               <input type="hidden" name="token" value={token} />
               <input type="hidden" name="choice" value={pending.choice} />
               {pending.donateEuros !== undefined && (
@@ -151,7 +164,14 @@ export function ChoiceForm({ token, amountCents }: { token: string; amountCents:
                 <Button type="submit" size="lg" className={whiteButtonClassName} disabled={submitting}>
                   {submitting ? "Bezig…" : "Ja, bevestigen"}
                 </Button>
-                <Button type="button" size="lg" variant="outline" className="w-full" disabled={submitting} onClick={() => setPending(null)}>
+                <Button
+                  type="button"
+                  size="lg"
+                  variant="outline"
+                  className="w-full"
+                  disabled={submitting}
+                  onClick={() => setPending(null)}
+                >
                   Terug
                 </Button>
               </DialogFooter>

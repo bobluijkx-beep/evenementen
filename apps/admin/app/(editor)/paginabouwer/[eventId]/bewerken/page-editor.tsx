@@ -4,9 +4,16 @@ import "@puckeditor/core/puck.css";
 import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Puck, type Data, type Field } from "@puckeditor/core";
-import { createPageConfig, STARTER_TEMPLATES, type PageBuilderMetadata } from "@lions/ui/page-builder";
+import {
+  createPageConfig,
+  CONTACT_TEMPLATE,
+  INFO_TEMPLATE,
+  STARTER_TEMPLATES,
+  type PageBuilderMetadata,
+  type StarterTemplate,
+} from "@lions/ui/page-builder";
 import { shrinkImage } from "@/lib/image-input";
-import { publishPage, savePageDraft, unpublishPage, uploadPageImage } from "../actions";
+import { publishPage, savePageDraft, unpublishPage, uploadPageImage } from "../../actions";
 
 /** Puck-teksten in het Nederlands. */
 const DICTIONARY = {
@@ -102,7 +109,13 @@ function ImageUploadField({
           type="button"
           disabled={busy}
           onClick={() => inputRef.current?.click()}
-          style={{ padding: "6px 10px", borderRadius: 6, border: "1px solid #c4c4c4", background: "#fff", cursor: "pointer" }}
+          style={{
+            padding: "6px 10px",
+            borderRadius: 6,
+            border: "1px solid #c4c4c4",
+            background: "#fff",
+            cursor: "pointer",
+          }}
         >
           {busy ? "Bezig…" : value ? "Andere foto" : "Foto kiezen"}
         </button>
@@ -110,7 +123,13 @@ function ImageUploadField({
           <button
             type="button"
             onClick={() => onChange("")}
-            style={{ padding: "6px 10px", borderRadius: 6, border: "1px solid #c4c4c4", background: "#fff", cursor: "pointer" }}
+            style={{
+              padding: "6px 10px",
+              borderRadius: 6,
+              border: "1px solid #c4c4c4",
+              background: "#fff",
+              cursor: "pointer",
+            }}
           >
             Verwijderen
           </button>
@@ -131,10 +150,22 @@ function ImageUploadField({
   );
 }
 
-type Status = { kind: "idle" } | { kind: "busy"; text: string } | { kind: "ok"; text: string } | { kind: "error"; text: string };
+type Status =
+  { kind: "idle" } | { kind: "busy"; text: string } | { kind: "ok"; text: string } | { kind: "error"; text: string };
+
+/** Startindelingen per soort pagina. Aanvullende secties ("_..."): direct leeg beginnen. */
+function templatesFor(path: string): StarterTemplate[] | null {
+  const empty = STARTER_TEMPLATES.find((t) => t.key === "leeg")!;
+  if (path === "") return STARTER_TEMPLATES;
+  if (path === "contact") return [CONTACT_TEMPLATE, empty];
+  if (path.startsWith("_")) return null;
+  return [INFO_TEMPLATE, ...STARTER_TEMPLATES];
+}
 
 export function PageEditor({
   eventId,
+  path,
+  pageLabel,
   eventName,
   initialData,
   isPublished: initiallyPublished,
@@ -143,6 +174,8 @@ export function PageEditor({
   siteUrl,
 }: {
   eventId: string;
+  path: string;
+  pageLabel: string;
   eventName: string;
   initialData: Data | null;
   isPublished: boolean;
@@ -150,7 +183,10 @@ export function PageEditor({
   metadata: PageBuilderMetadata;
   siteUrl: string;
 }) {
-  const [data, setData] = useState<Data | null>(initialData);
+  const choices = templatesFor(path);
+  const [data, setData] = useState<Data | null>(
+    initialData ?? (choices ? null : ({ root: { props: {} }, content: [] } as unknown as Data)),
+  );
   const [isPublished, setIsPublished] = useState(initiallyPublished);
   const [status, setStatus] = useState<Status>({ kind: "idle" });
 
@@ -180,16 +216,18 @@ export function PageEditor({
     const preferred = hasTickets ? "evenement" : "verkoop";
     return (
       <main style={{ maxWidth: 960, margin: "0 auto", padding: "48px 20px", fontFamily: "var(--font-sans)" }}>
-        <Link href="/" style={{ fontSize: 14, color: "#555" }}>
-          ← Terug naar de admin
+        <Link href={`/paginabouwer/${eventId}`} style={{ fontSize: 14, color: "#555" }}>
+          ← Terug naar de pagina&apos;s
         </Link>
-        <h1 style={{ fontSize: 28, fontWeight: 700, margin: "16px 0 4px" }}>Startpagina van {eventName}</h1>
+        <h1 style={{ fontSize: 28, fontWeight: 700, margin: "16px 0 4px" }}>
+          {pageLabel} — {eventName}
+        </h1>
         <p style={{ color: "#555", marginBottom: 24 }}>
           Kies een indeling om mee te beginnen. Je kunt daarna alle secties aanpassen, verplaatsen, verwijderen en
           nieuwe toevoegen.
         </p>
         <div style={{ display: "grid", gap: 16, gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))" }}>
-          {[...STARTER_TEMPLATES]
+          {[...(choices ?? [])]
             .sort((a, b) => (a.key === preferred ? -1 : b.key === preferred ? 1 : 0))
             .map((t) => (
               <button
@@ -206,7 +244,9 @@ export function PageEditor({
                 }}
               >
                 <strong style={{ fontSize: 16 }}>{t.label}</strong>
-                {t.key === preferred && <span style={{ marginLeft: 8, fontSize: 12, color: "#2563eb" }}>aanbevolen</span>}
+                {t.key === preferred && (
+                  <span style={{ marginLeft: 8, fontSize: 12, color: "#2563eb" }}>aanbevolen</span>
+                )}
                 <p style={{ marginTop: 8, fontSize: 14, color: "#555" }}>{t.description}</p>
               </button>
             ))}
@@ -223,9 +263,9 @@ export function PageEditor({
       data={data}
       metadata={metadata as Record<string, unknown>}
       dictionary={DICTIONARY}
-      headerTitle={`Startpagina — ${eventName}`}
+      headerTitle={`${pageLabel} — ${eventName}`}
       onPublish={async (next) => {
-        if (await run("Publiceren…", () => publishPage(eventId, next), "Gepubliceerd: de pagina staat live.")) {
+        if (await run("Publiceren…", () => publishPage(eventId, path, next), "Gepubliceerd: de pagina staat live.")) {
           setIsPublished(true);
         }
       }}
@@ -233,10 +273,18 @@ export function PageEditor({
         <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}>
           {status.kind !== "idle" && <span style={{ color: statusColor }}>{status.text}</span>}
           <Link
-            href="/"
-            style={{ padding: "6px 12px", borderRadius: 6, border: "1px solid #d4d4d4", background: "#f5f5f5", color: "#111", fontWeight: 600, textDecoration: "none" }}
+            href={`/paginabouwer/${eventId}`}
+            style={{
+              padding: "6px 12px",
+              borderRadius: 6,
+              border: "1px solid #d4d4d4",
+              background: "#f5f5f5",
+              color: "#111",
+              fontWeight: 600,
+              textDecoration: "none",
+            }}
           >
-            ← Terug naar de admin
+            ← Alle pagina&apos;s
           </Link>
           <a href={siteUrl} target="_blank" rel="noreferrer" style={{ color: "#555" }}>
             Bekijk site
@@ -245,29 +293,58 @@ export function PageEditor({
             <button
               type="button"
               onClick={async () => {
-                if (!window.confirm("Pagina offline halen? De site toont dan weer de oude startpagina; je concept blijft bewaard.")) return;
-                if (await run("Offline halen…", () => unpublishPage(eventId), "Offline gehaald.")) setIsPublished(false);
+                if (!window.confirm("Pagina offline halen? Je concept blijft bewaard.")) return;
+                if (await run("Offline halen…", () => unpublishPage(eventId, path), "Offline gehaald."))
+                  setIsPublished(false);
               }}
-              style={{ padding: "6px 10px", borderRadius: 6, border: "1px solid #d4d4d4", background: "#fff", cursor: "pointer" }}
+              style={{
+                padding: "6px 10px",
+                borderRadius: 6,
+                border: "1px solid #d4d4d4",
+                background: "#fff",
+                cursor: "pointer",
+              }}
             >
               Offline halen
             </button>
           )}
           <button
             type="button"
-            onClick={() => run("Opslaan…", () => savePageDraft(eventId, state.data), "Concept opgeslagen (nog niet live).")}
-            style={{ padding: "6px 10px", borderRadius: 6, border: "1px solid #d4d4d4", background: "#fff", cursor: "pointer" }}
+            onClick={() =>
+              run("Opslaan…", () => savePageDraft(eventId, path, state.data), "Concept opgeslagen (nog niet live).")
+            }
+            style={{
+              padding: "6px 10px",
+              borderRadius: 6,
+              border: "1px solid #d4d4d4",
+              background: "#fff",
+              cursor: "pointer",
+            }}
           >
             Concept opslaan
           </button>
           <button
             type="button"
             onClick={async () => {
-              if (await run("Publiceren…", () => publishPage(eventId, state.data), "Gepubliceerd: de pagina staat live.")) {
+              if (
+                await run(
+                  "Publiceren…",
+                  () => publishPage(eventId, path, state.data),
+                  "Gepubliceerd: de pagina staat live.",
+                )
+              ) {
                 setIsPublished(true);
               }
             }}
-            style={{ padding: "6px 12px", borderRadius: 6, border: 0, background: "#2563eb", color: "#fff", cursor: "pointer", fontWeight: 600 }}
+            style={{
+              padding: "6px 12px",
+              borderRadius: 6,
+              border: 0,
+              background: "#2563eb",
+              color: "#fff",
+              cursor: "pointer",
+              fontWeight: 600,
+            }}
           >
             Publiceren
           </button>

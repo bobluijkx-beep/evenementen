@@ -41,7 +41,8 @@ export default async function CancellationChoicePage({
     : "We verwerken je terugbetaling nog; lukt het niet automatisch, dan nemen wij contact met je op.";
   // Betaling bleek al eerder volledig in Mollie terugbetaald (buiten de site om): geen
   // terugbetaal-/donatieverhaal tonen, er is niets meer te regelen.
-  const alreadyRefunded = notice.choice !== null && notice.processedAt !== null && notice.lastError === ALREADY_REFUNDED_NOTE;
+  const alreadyRefunded =
+    notice.choice !== null && notice.processedAt !== null && notice.lastError === ALREADY_REFUNDED_NOTE;
   const result = alreadyRefunded
     ? null
     : notice.choice === "DONATE"
@@ -91,7 +92,8 @@ export default async function CancellationChoicePage({
                 {donatedNote && <p>{donatedNote}</p>}
                 {fout === "bedrag" && (
                   <p className="rounded-lg bg-destructive/10 px-3 py-2 text-destructive">
-                    Het ingevulde bedrag klopt niet: kies een bedrag tussen €0,01 en {formatEuro(notice.amountCents - 1)}.
+                    Het ingevulde bedrag klopt niet: kies een bedrag tussen €0,01 en{" "}
+                    {formatEuro(notice.amountCents - 1)}.
                   </p>
                 )}
                 <ChoiceForm token={token} amountCents={notice.amountCents} />

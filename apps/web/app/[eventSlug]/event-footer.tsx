@@ -5,7 +5,7 @@ import { eventHref } from "@/lib/event-path";
 /** Voettekst van een evenement (admin → Website): tekst, links en telefoon. */
 export function EventFooter({ site, eventName, basePath }: { site: EventSite; eventName: string; basePath: string }) {
   const resolve = (link: string) =>
-    /^(https?:|mailto:|tel:|#)/i.test(link) || /^\/(contact|afmelden)(\/|$|\?)/.test(link)
+    /^(https?:|mailto:|tel:|#)/i.test(link) || /^\/afmelden(\/|$|\?)/.test(link)
       ? link
       : link.startsWith("/")
         ? eventHref(basePath, link === "/" ? "" : link)
@@ -30,11 +30,15 @@ export function EventFooter({ site, eventName, basePath }: { site: EventSite; ev
         </div>
         <nav className="flex flex-col gap-2">
           {site.footerLinks.map((l) => (
-            <Link key={`${l.label}-${l.link}`} href={resolve(l.link)} className="w-fit text-muted-foreground hover:text-primary">
+            <Link
+              key={`${l.label}-${l.link}`}
+              href={resolve(l.link)}
+              className="w-fit text-muted-foreground hover:text-primary"
+            >
               {l.label}
             </Link>
           ))}
-          <Link href="/contact" className="w-fit text-muted-foreground hover:text-primary">
+          <Link href={eventHref(basePath, "/contact")} className="w-fit text-muted-foreground hover:text-primary">
             Contact
           </Link>
         </nav>

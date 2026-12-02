@@ -3,8 +3,7 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { prisma, getAvailableTicketCount } from "@lions/core";
 import { PageBlocksList, HeroFrame, buttonVariants } from "@lions/ui";
-import { Render, type Data } from "@puckeditor/core";
-import { createPageConfig, type PageBuilderMetadata } from "@lions/ui/page-builder";
+import { contactStatusFrom, renderEventPage } from "@/lib/event-page";
 import { getPublicEvent } from "@/lib/get-event";
 import { eventHref, getEventBasePath } from "@/lib/event-path";
 import { UnsubscribeSuccessDialog } from "./unsubscribe-success-dialog";
@@ -20,36 +19,25 @@ export default async function EventPage({
   searchParams,
 }: {
   params: Promise<{ eventSlug: string }>;
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; verzonden?: string; fout?: string }>;
 }) {
   const { eventSlug } = await params;
-  const { error } = await searchParams;
+  const rawSearch = await searchParams;
+  const { error } = rawSearch;
 
   const event = await getPublicEvent(eventSlug);
   if (!event) notFound();
   const basePath = await getEventBasePath(event);
 
   // Startpagina gebouwd met de paginabouwer (admin): die heeft voorrang op de oude blokken.
-  const builtPage = await prisma.eventPage.findUnique({
-    where: { eventId_path: { eventId: event.id, path: "" } },
-    select: { publishedData: true },
+  const built = await renderEventPage({
+    event,
+    path: "",
+    basePath,
+    currentPath: eventHref(basePath),
+    contactStatus: contactStatusFrom(rawSearch),
   });
-  if (builtPage?.publishedData) {
-    const products = await prisma.product.findMany({
-      where: { eventId: event.id, isActive: true, kind: { in: ["TICKET", "MERCHANDISE"] } },
-      orderBy: [{ kind: "asc" }, { priceCents: "asc" }],
-      select: { id: true, name: true, priceCents: true, imageUrl: true, totalStock: true, reservedStock: true, soldStock: true },
-    });
-    const metadata: PageBuilderMetadata = {
-      basePath,
-      products: products.map((p) => ({
-        id: p.id,
-        name: p.name,
-        priceCents: p.priceCents,
-        imageUrl: p.imageUrl,
-        soldOut: p.totalStock - p.reservedStock - p.soldStock <= 0,
-      })),
-    };
+  if (built) {
     return (
       <main>
         {error === "stock" && (
@@ -57,7 +45,7 @@ export default async function EventPage({
             Helaas, er zijn niet meer genoeg artikelen beschikbaar. Pas je winkelwagen aan.
           </p>
         )}
-        <Render config={createPageConfig()} data={builtPage.publishedData as unknown as Data} metadata={metadata as Record<string, unknown>} />
+        {built}
         <Suspense fallback={null}>
           <UnsubscribeSuccessDialog />
           <SongRequestSuccessDialog />

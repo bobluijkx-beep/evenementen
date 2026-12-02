@@ -1,7 +1,8 @@
 import { notFound } from "next/navigation";
 import { prisma, listActiveBundlesForEvent } from "@lions/core";
 import { getPublicEvent } from "@/lib/get-event";
-import { getEventBasePath } from "@/lib/event-path";
+import { eventHref, getEventBasePath } from "@/lib/event-path";
+import { renderEventPage } from "@/lib/event-page";
 import { ProductGrid } from "./product-grid";
 import { BundleGrid } from "./bundle-grid";
 import { DonationModule } from "./donation-module";
@@ -35,60 +36,69 @@ export default async function ProductsPage({ params }: { params: Promise<{ event
   const merchProducts = products.filter((p) => p.kind === "MERCHANDISE");
   const donationProducts = products.filter((p) => p.kind === "DONATION");
 
+  // Aanvullende secties uit de paginabouwer ("Producten — secties bovenaan").
+  const intro = await renderEventPage({
+    event,
+    path: "_producten",
+    basePath,
+    currentPath: eventHref(basePath, "/producten"),
+  });
+
   return (
-    <main className="mx-auto max-w-2xl px-4 py-8 md:max-w-4xl lg:max-w-6xl">
-      <h1 className="font-display text-2xl">Producten</h1>
+    <>
+      {intro}
+      <main className="mx-auto max-w-2xl px-4 py-8 md:max-w-4xl lg:max-w-6xl">
+        <h1 className="font-display text-2xl">Producten</h1>
 
-      {products.length === 0 && bundles.length === 0 && (
-        <p className="mt-6 text-sm text-muted-foreground">Er zijn momenteel geen artikelen beschikbaar.</p>
-      )}
+        {products.length === 0 && bundles.length === 0 && (
+          <p className="mt-6 text-sm text-muted-foreground">Er zijn momenteel geen artikelen beschikbaar.</p>
+        )}
 
-      {bundles.length > 0 && (
-        <div className="mt-6">
-          <h2 className="mb-3 font-heading text-base font-medium">Combi&apos;s</h2>
-          <BundleGrid bundles={bundles} basePath={basePath} />
-        </div>
-      )}
+        {bundles.length > 0 && (
+          <div className="mt-6">
+            <h2 className="mb-3 font-heading text-base font-medium">Combi&apos;s</h2>
+            <BundleGrid bundles={bundles} basePath={basePath} />
+          </div>
+        )}
 
-      {ticketProducts.length > 0 && (
-        <div className="mt-6">
-          <h2 className="mb-3 font-heading text-base font-medium">Tickets</h2>
-          <ProductGrid products={ticketProducts} basePath={basePath} />
-        </div>
-      )}
+        {ticketProducts.length > 0 && (
+          <div className="mt-6">
+            <h2 className="mb-3 font-heading text-base font-medium">Tickets</h2>
+            <ProductGrid products={ticketProducts} basePath={basePath} />
+          </div>
+        )}
 
-      {merchProducts.length > 0 && (
-        // scroll-mt: zodat de sticky header het kopje niet verbergt bij het
-        // binnenspringen via een #feestartikelen-link (bv. vanuit de winkelwagen).
-        <div id="feestartikelen" className="mt-6 scroll-mt-40">
-          {/* Alleen een tussenkopje naast tickets (feest); bij een productverkoop zonder tickets
+        {merchProducts.length > 0 && (
+          // scroll-mt: zodat de sticky header het kopje niet verbergt bij het
+          // binnenspringen via een #feestartikelen-link (bv. vanuit de winkelwagen).
+          <div id="feestartikelen" className="mt-6 scroll-mt-40">
+            {/* Alleen een tussenkopje naast tickets (feest); bij een productverkoop zonder tickets
               (bv. oliebollen) staan de producten direct onder "Producten". */}
-          {ticketProducts.length > 0 && (
-            <h2 className="mb-3 font-heading text-base font-medium">Feestartikelen</h2>
-          )}
-          <ProductGrid products={merchProducts} basePath={basePath} />
-        </div>
-      )}
+            {ticketProducts.length > 0 && <h2 className="mb-3 font-heading text-base font-medium">Feestartikelen</h2>}
+            <ProductGrid products={merchProducts} basePath={basePath} />
+          </div>
+        )}
 
-      {donationProducts.length > 0 && (
-        // Zelfde scroll-mt-aanpak als #feestartikelen hierboven — doel van de nieuwe
-        // "Doe een donatie"-knop op de homepage ([eventSlug]/page.tsx).
-        <div id="donaties" className="mt-6 scroll-mt-40">
-          {donationProducts.map((product) => (
-            <div key={product.id} className="mt-6 first:mt-0">
-              <h2 className="mb-3 font-heading text-base font-medium">{product.name}</h2>
-              <DonationModule
-                productId={product.id}
-                name={product.name}
-                imageUrl={product.imageUrl}
-                descriptionHtml={product.description}
-                presetsCents={product.donationPresetsCents}
-                eventSlug={eventSlug}
-              />
-            </div>
-          ))}
-        </div>
-      )}
-    </main>
+        {donationProducts.length > 0 && (
+          // Zelfde scroll-mt-aanpak als #feestartikelen hierboven — doel van de nieuwe
+          // "Doe een donatie"-knop op de homepage ([eventSlug]/page.tsx).
+          <div id="donaties" className="mt-6 scroll-mt-40">
+            {donationProducts.map((product) => (
+              <div key={product.id} className="mt-6 first:mt-0">
+                <h2 className="mb-3 font-heading text-base font-medium">{product.name}</h2>
+                <DonationModule
+                  productId={product.id}
+                  name={product.name}
+                  imageUrl={product.imageUrl}
+                  descriptionHtml={product.description}
+                  presetsCents={product.donationPresetsCents}
+                  eventSlug={eventSlug}
+                />
+              </div>
+            ))}
+          </div>
+        )}
+      </main>
+    </>
   );
 }

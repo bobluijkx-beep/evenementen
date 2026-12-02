@@ -12,7 +12,8 @@
     "./email/placeholders": "./src/email/placeholders.ts",
     "./pricing/tiers": "./src/pricing/tiers.ts",
     "./utils/event-domain": "./src/utils/event-domain.ts",
-    "./utils/event-site": "./src/utils/event-site.ts"
+    "./utils/event-site": "./src/utils/event-site.ts",
+    "./pages/event-pages": "./src/pages/event-pages.ts"
   },
   "dependencies": {
     "@lions/db": "workspace:*",

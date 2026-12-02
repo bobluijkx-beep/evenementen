@@ -7,15 +7,7 @@ import { Button, Card, CardContent, Input, Label, buttonVariants } from "@lions/
 import { useCart } from "../cart-context";
 import { startCheckout } from "../actions";
 
-export function CheckoutForm({
-  eventId,
-  eventSlug,
-  error,
-}: {
-  eventId: string;
-  eventSlug: string;
-  error?: string;
-}) {
+export function CheckoutForm({ eventId, eventSlug, error }: { eventId: string; eventSlug: string; error?: string }) {
   const { items, totalCents, tierSummaries } = useCart();
   const href = useEventHref(eventSlug);
 

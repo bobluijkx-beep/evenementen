@@ -13,7 +13,10 @@ export function ResultDialog({ title, lines }: { title: string; lines: string[] 
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent className="sm:max-w-xl">
         <div className="flex flex-col items-center gap-8 p-4 text-center">
-          <div className="flex size-20 items-center justify-center rounded-full bg-emerald-500 text-4xl font-bold text-white" aria-hidden>
+          <div
+            className="flex size-20 items-center justify-center rounded-full bg-emerald-500 text-4xl font-bold text-white"
+            aria-hidden
+          >
             ✓
           </div>
           <DialogHeader className="items-center gap-3">

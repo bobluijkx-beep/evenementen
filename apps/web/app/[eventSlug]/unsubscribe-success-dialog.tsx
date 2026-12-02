@@ -30,8 +30,8 @@ export function UnsubscribeSuccessDialog() {
         <DialogHeader>
           <DialogTitle>Je bent afgemeld</DialogTitle>
           <DialogDescription>
-            Je ontvangt geen mailings meer van Lionsclub Voorschoten. Transactionele e-mails over een bestelling die
-            je al geplaatst hebt (bv. orderbevestigingen) blijven wel gewoon aankomen.
+            Je ontvangt geen mailings meer van Lionsclub Voorschoten. Transactionele e-mails over een bestelling die je
+            al geplaatst hebt (bv. orderbevestigingen) blijven wel gewoon aankomen.
           </DialogDescription>
         </DialogHeader>
       </DialogContent>

@@ -11,13 +11,13 @@ import { isSameSiteHost } from "@lions/core/utils/event-domain";
  * - Op het hoofddomein (NEXT_PUBLIC_WEB_URL, lionsfeest.nl) gaat /<slug>/... van een evenement mét
  *   eigen domein door naar dat domein, als kort adres (oude links en Mollie-terugkeer blijven
  *   dus werken). Links in de site zelf kiezen het juiste voorvoegsel via lib/event-path.ts.
- * - Gedeelde pagina's (afmelden, contact, ticketlinks, songverzoeken) werken op elk domein.
+ * - Gedeelde pagina's (afmelden, ticketlinks, songverzoeken) werken op elk domein. /contact is op het
+ *   eigen domein de contactpagina van het evenement (/<slug>/contact); op het hoofddomein de clubpagina.
  * - Lokaal en op *.vercel.app gebeurt niets, en als de domeinlijst niet op te halen is ook niet.
  */
 
 const SHARED_PREFIXES = [
   "/afmelden",
-  "/contact",
   "/tickets",
   "/verzoeken",
   "/dj",

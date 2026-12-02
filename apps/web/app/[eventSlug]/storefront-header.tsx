@@ -35,7 +35,7 @@ export function StorefrontHeader({
   const href = useEventHref(eventSlug);
   const items = menu && menu.length > 0 ? menu : DEFAULT_MENU;
   const resolve = (link: string) =>
-    /^(https?:|mailto:|tel:|#)/i.test(link) || /^\/(contact|afmelden)(\/|$|\?)/.test(link)
+    /^(https?:|mailto:|tel:|#)/i.test(link) || /^\/afmelden(\/|$|\?)/.test(link)
       ? link
       : link.startsWith("/")
         ? href(link === "/" ? "" : link)

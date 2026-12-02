@@ -1,5 +1,7 @@
 import { prisma, getCartReminderText, DEFAULT_CART_REMINDER_TEXT } from "@lions/core";
 import { getPublicEvent } from "@/lib/get-event";
+import { eventHref, getEventBasePath } from "@/lib/event-path";
+import { renderEventPage } from "@/lib/event-page";
 import { CartPageClient } from "./cart-page-client";
 
 export default async function CartPage({ params }: { params: Promise<{ eventSlug: string }> }) {
@@ -16,5 +18,16 @@ export default async function CartPage({ params }: { params: Promise<{ eventSlug
     event ? getCartReminderText(event.organizationId) : Promise.resolve(DEFAULT_CART_REMINDER_TEXT),
   ]);
 
-  return <CartPageClient eventSlug={eventSlug} hasMerchandise={hasMerchandise} reminderText={reminderText} />;
+  // Aanvullende secties uit de paginabouwer ("Winkelwagen — secties onderaan").
+  const basePath = event ? await getEventBasePath(event) : `/${eventSlug}`;
+  const extra = event
+    ? await renderEventPage({ event, path: "_winkelwagen", basePath, currentPath: eventHref(basePath, "/winkelwagen") })
+    : null;
+
+  return (
+    <>
+      <CartPageClient eventSlug={eventSlug} hasMerchandise={hasMerchandise} reminderText={reminderText} />
+      {extra}
+    </>
+  );
 }
