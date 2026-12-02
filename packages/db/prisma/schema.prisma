@@ -182,6 +182,7 @@ model Event {
   emailTemplates EmailTemplate[]
   emailCampaigns EmailCampaign[]
   pageBlocks     PageBlock[]
+  pages          EventPage[]
   userAccess     EventAccess[]
   songRequests   SongRequest[]
   createdAt      DateTime        @default(now())
@@ -666,6 +667,26 @@ model PageBlock {
 
   @@index([eventId])
   @@map("page_blocks")
+}
+
+// Pagina gebouwd met de visuele paginabouwer (Puck, apps/admin/content/paginabouwer). `path` ""
+// is de startpagina van het evenement; later kunnen er extra pagina's bij. `draftData` is wat de
+// editor bewaart, `publishedData` wat de site toont (null = nog niet gepubliceerd: dan toont de
+// site de oude blokken uit PageBlock).
+model EventPage {
+  id            String   @id @default(cuid())
+  eventId       String
+  event         Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  path          String   @default("")
+  title         String   @default("Startpagina")
+  draftData     Json
+  publishedData Json?
+  publishedAt   DateTime?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([eventId, path])
+  @@map("event_pages")
 }
 
 model Setting {

@@ -1,0 +1,388 @@
+import type { Config, Data, Field } from "@puckeditor/core";
+import {
+  BACKGROUND_OPTIONS,
+  ColumnsSection,
+  CtaBandSection,
+  FaqSection,
+  FeatureSplitSection,
+  GallerySection,
+  HeroSection,
+  ICON_OPTIONS,
+  ImageBlockSection,
+  LocationSection,
+  PageRoot,
+  ProductsSection,
+  SpacerSection,
+  StatsBarSection,
+  TextBlockSection,
+  type PageBuilderMetadata,
+} from "./sections";
+
+/* Puck-configuratie van de paginabouwer: welke secties er zijn, met welke invoervelden en
+ * standaardwaarden. Gedeeld door de editor (apps/admin, met een upload-veld voor foto's) en de
+ * publieke site (apps/web, <Render>). Teksten zijn bewust neutraal/voorbeeldmatig: de editor vult
+ * ze per evenement in. */
+
+type ImageFieldFactory = (label: string) => Field;
+// Puck geeft per sectie een losse props-zak door; de secties typen hun eigen props.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type AnyProps = any;
+
+const textImageField: ImageFieldFactory = (label) => ({ type: "text", label: `${label} (URL)` });
+
+const background = (label = "Achtergrond") =>
+  ({ type: "select", label, options: BACKGROUND_OPTIONS }) as Field;
+const icon = { type: "select", label: "Icoon", options: ICON_OPTIONS } as Field;
+const linkHelp = "Link — bv. /producten, /winkelwagen, /contact of https://...";
+
+function meta(puck: { metadata?: unknown } | undefined): PageBuilderMetadata {
+  return (puck?.metadata ?? {}) as PageBuilderMetadata;
+}
+
+/** Bouwt de configuratie; de editor geeft een upload-veld mee voor foto's. */
+export function createPageConfig(options: { imageField?: ImageFieldFactory } = {}): Config {
+  const imageField = options.imageField ?? textImageField;
+
+  const components = {
+    Hero: {
+      label: "Openingsblok (tekst + foto)",
+      fields: {
+        eyebrow: { type: "text", label: "Bovenregel (klein, hoofdletters)" },
+        title: { type: "textarea", label: "Kop" },
+        text: { type: "textarea", label: "Tekst" },
+        primaryLabel: { type: "text", label: "Knop 1 — tekst" },
+        primaryLink: { type: "text", label: `Knop 1 — ${linkHelp}` },
+        secondaryLabel: { type: "text", label: "Knop 2 — tekst" },
+        secondaryLink: { type: "text", label: `Knop 2 — ${linkHelp}` },
+        note: { type: "text", label: "Regel onder de knoppen (bv. ★★★★★ of een openingstijd)" },
+        image: imageField("Foto"),
+        imagePosition: {
+          type: "radio",
+          label: "Foto",
+          options: [
+            { label: "Rechts", value: "right" },
+            { label: "Links", value: "left" },
+            { label: "Geen", value: "none" },
+          ],
+        },
+        background: background(),
+      },
+      defaultProps: {
+        eyebrow: "Vers gebakken voor het goede doel",
+        title: "Oliebollen bestellen bij de Lions",
+        text: "Bestel online en haal je bestelling op oudejaarsdag op.",
+        primaryLabel: "Direct bestellen",
+        primaryLink: "/producten",
+        secondaryLabel: "Meer informatie",
+        secondaryLink: "#informatie",
+        imagePosition: "right",
+        background: "soft",
+      },
+      render: ({ puck, ...props }: Record<string, unknown> & { puck?: { metadata?: unknown } }) => (
+        <HeroSection {...(props as AnyProps)} basePath={meta(puck).basePath} />
+      ),
+    },
+    FeatureSplit: {
+      label: "Tekst + foto met opsomming",
+      fields: {
+        eyebrow: { type: "text", label: "Bovenregel" },
+        title: { type: "text", label: "Kop" },
+        text: { type: "textarea", label: "Tekst" },
+        items: {
+          type: "array",
+          label: "Opsomming",
+          arrayFields: { icon, title: { type: "text", label: "Titel" }, text: { type: "textarea", label: "Tekst" } },
+          defaultItemProps: { icon: "check", title: "Nieuw punt", text: "" },
+          getItemSummary: (item: { title?: string }) => item.title || "Punt",
+        },
+        primaryLabel: { type: "text", label: "Knop 1 — tekst" },
+        primaryLink: { type: "text", label: `Knop 1 — ${linkHelp}` },
+        secondaryLabel: { type: "text", label: "Knop 2 — tekst" },
+        secondaryLink: { type: "text", label: `Knop 2 — ${linkHelp}` },
+        image: imageField("Foto"),
+        imagePosition: {
+          type: "radio",
+          label: "Foto",
+          options: [
+            { label: "Rechts", value: "right" },
+            { label: "Links", value: "left" },
+          ],
+        },
+        background: background(),
+      },
+      defaultProps: {
+        eyebrow: "Waarom bij ons",
+        title: "Ambachtelijk gebakken, voor een goed doel",
+        text: "",
+        items: [
+          { icon: "check", title: "Vers gebakken", text: "Op de dag zelf, door vrijwilligers." },
+          { icon: "heart", title: "Voor het goede doel", text: "De opbrengst gaat naar lokale projecten." },
+        ],
+        imagePosition: "right",
+        background: "primary",
+      },
+      render: ({ puck, ...props }: Record<string, unknown> & { puck?: { metadata?: unknown } }) => (
+        <FeatureSplitSection {...(props as AnyProps)} basePath={meta(puck).basePath} />
+      ),
+    },
+    StatsBar: {
+      label: "Kenmerkenbalk (icoon + label + waarde)",
+      fields: {
+        items: {
+          type: "array",
+          label: "Kenmerken",
+          arrayFields: { icon, label: { type: "text", label: "Label" }, value: { type: "text", label: "Waarde" } },
+          defaultItemProps: { icon: "check", label: "Label", value: "Waarde" },
+          getItemSummary: (item: { label?: string }) => item.label || "Kenmerk",
+          max: 4,
+        },
+        background: background(),
+      },
+      defaultProps: {
+        items: [
+          { icon: "pin", label: "Afhalen", value: "Voorschoten" },
+          { icon: "clock", label: "Ophalen", value: "31 december" },
+          { icon: "heart", label: "Opbrengst", value: "Goede doelen" },
+        ],
+        background: "soft",
+      },
+      render: ({ puck: _puck, ...props }: Record<string, unknown>) => <StatsBarSection {...(props as AnyProps)} />,
+    },
+    Products: {
+      label: "Productenmodule (echte producten)",
+      fields: {
+        eyebrow: { type: "text", label: "Bovenregel" },
+        title: { type: "text", label: "Kop" },
+        text: { type: "textarea", label: "Tekst" },
+        maxItems: { type: "number", label: "Maximaal aantal producten", min: 1, max: 24 },
+        buttonLabel: { type: "text", label: "Knop naar alle producten (leeg = geen knop)" },
+        background: background(),
+      },
+      defaultProps: {
+        eyebrow: "Assortiment",
+        title: "Bestel direct",
+        text: "",
+        maxItems: 8,
+        buttonLabel: "Bekijk alle producten",
+        background: "default",
+      },
+      render: ({ puck, ...props }: Record<string, unknown> & { puck?: { metadata?: unknown } }) => (
+        <ProductsSection {...(props as AnyProps)} products={meta(puck).products} basePath={meta(puck).basePath} />
+      ),
+    },
+    Columns: {
+      label: "Kolommen met iconen",
+      fields: {
+        eyebrow: { type: "text", label: "Bovenregel" },
+        title: { type: "text", label: "Kop" },
+        columns: {
+          type: "radio",
+          label: "Kolommen",
+          options: [
+            { label: "2", value: 2 },
+            { label: "3", value: 3 },
+            { label: "4", value: 4 },
+          ],
+        },
+        items: {
+          type: "array",
+          label: "Kolommen",
+          arrayFields: { icon, title: { type: "text", label: "Titel" }, text: { type: "textarea", label: "Tekst" } },
+          defaultItemProps: { icon: "check", title: "Titel", text: "Tekst" },
+          getItemSummary: (item: { title?: string }) => item.title || "Kolom",
+        },
+        background: background(),
+      },
+      defaultProps: {
+        eyebrow: "Zo werkt het",
+        title: "In drie stappen",
+        columns: 3,
+        items: [
+          { icon: "gift", title: "1. Kies", text: "Kies je producten in de webshop." },
+          { icon: "euro", title: "2. Betaal", text: "Reken veilig af met iDEAL." },
+          { icon: "pin", title: "3. Haal op", text: "Haal je bestelling op de afgesproken dag op." },
+        ],
+        background: "default",
+      },
+      render: ({ puck: _puck, ...props }: Record<string, unknown>) => <ColumnsSection {...(props as AnyProps)} />,
+    },
+    TextBlock: {
+      label: "Tekst",
+      fields: {
+        eyebrow: { type: "text", label: "Bovenregel" },
+        title: { type: "text", label: "Kop" },
+        text: { type: "textarea", label: "Tekst (lege regel = nieuwe alinea)" },
+        align: {
+          type: "radio",
+          label: "Uitlijning",
+          options: [
+            { label: "Links", value: "left" },
+            { label: "Midden", value: "center" },
+          ],
+        },
+        background: background(),
+      },
+      defaultProps: { eyebrow: "", title: "Over ons", text: "Vertel hier iets over het evenement.", align: "left", background: "default" },
+      render: ({ puck: _puck, ...props }: Record<string, unknown>) => <TextBlockSection {...(props as AnyProps)} />,
+    },
+    Faq: {
+      label: "Veelgestelde vragen",
+      fields: {
+        eyebrow: { type: "text", label: "Bovenregel" },
+        title: { type: "text", label: "Kop" },
+        intro: { type: "textarea", label: "Inleiding" },
+        items: {
+          type: "array",
+          label: "Vragen",
+          arrayFields: { question: { type: "text", label: "Vraag" }, answer: { type: "textarea", label: "Antwoord" } },
+          defaultItemProps: { question: "Nieuwe vraag", answer: "" },
+          getItemSummary: (item: { question?: string }) => item.question || "Vraag",
+        },
+        background: background(),
+      },
+      defaultProps: {
+        title: "Veelgestelde vragen",
+        items: [
+          { question: "Waar kan ik mijn bestelling ophalen?", answer: "Vul hier de ophaallocatie in." },
+          { question: "Wanneer kan ik ophalen?", answer: "Vul hier de ophaaltijden in." },
+        ],
+        background: "default",
+      },
+      render: ({ puck: _puck, ...props }: Record<string, unknown>) => <FaqSection {...(props as AnyProps)} />,
+    },
+    Location: {
+      label: "Locatie en tijden (met kaart)",
+      fields: {
+        eyebrow: { type: "text", label: "Bovenregel" },
+        title: { type: "text", label: "Kop" },
+        address: { type: "textarea", label: "Adres" },
+        hours: {
+          type: "array",
+          label: "Tijden",
+          arrayFields: { day: { type: "text", label: "Dag" }, time: { type: "text", label: "Tijd" } },
+          defaultItemProps: { day: "31 december", time: "09:00 – 15:00" },
+          getItemSummary: (item: { day?: string }) => item.day || "Dag",
+        },
+        mapQuery: { type: "text", label: "Kaart: zoekterm (leeg = adres)" },
+        background: background(),
+      },
+      defaultProps: {
+        eyebrow: "Ophalen",
+        title: "Waar en wanneer",
+        address: "Straat 1\n2251 AA Voorschoten",
+        hours: [{ day: "31 december", time: "09:00 – 15:00" }],
+        background: "soft",
+      },
+      render: ({ puck: _puck, ...props }: Record<string, unknown>) => <LocationSection {...(props as AnyProps)} />,
+    },
+    Gallery: {
+      label: "Fotogalerij",
+      fields: {
+        title: { type: "text", label: "Kop" },
+        images: {
+          type: "array",
+          label: "Foto's",
+          arrayFields: { image: imageField("Foto"), caption: { type: "text", label: "Onderschrift" } },
+          defaultItemProps: { image: "", caption: "" },
+          getItemSummary: (item: { caption?: string }, i?: number) => item.caption || `Foto ${(i ?? 0) + 1}`,
+        },
+        background: background(),
+      },
+      defaultProps: { title: "", images: [{ image: "" }, { image: "" }, { image: "" }], background: "default" },
+      render: ({ puck: _puck, ...props }: Record<string, unknown>) => <GallerySection {...(props as AnyProps)} />,
+    },
+    ImageBlock: {
+      label: "Grote foto",
+      fields: {
+        image: imageField("Foto"),
+        caption: { type: "text", label: "Onderschrift" },
+        width: {
+          type: "radio",
+          label: "Breedte",
+          options: [
+            { label: "Smal", value: "contained" },
+            { label: "Breed", value: "wide" },
+          ],
+        },
+        background: background(),
+      },
+      defaultProps: { image: "", caption: "", width: "contained", background: "default" },
+      render: ({ puck: _puck, ...props }: Record<string, unknown>) => <ImageBlockSection {...(props as AnyProps)} />,
+    },
+    CtaBand: {
+      label: "Opvallende balk met knop",
+      fields: {
+        title: { type: "text", label: "Kop" },
+        text: { type: "textarea", label: "Tekst" },
+        buttonLabel: { type: "text", label: "Knop — tekst" },
+        buttonLink: { type: "text", label: `Knop — ${linkHelp}` },
+        background: background(),
+      },
+      defaultProps: {
+        title: "Bestel nu je oliebollen",
+        text: "",
+        buttonLabel: "Naar de webshop",
+        buttonLink: "/producten",
+        background: "primary",
+      },
+      render: ({ puck, ...props }: Record<string, unknown> & { puck?: { metadata?: unknown } }) => (
+        <CtaBandSection {...(props as AnyProps)} basePath={meta(puck).basePath} />
+      ),
+    },
+    Spacer: {
+      label: "Witruimte",
+      fields: {
+        size: {
+          type: "radio",
+          label: "Hoogte",
+          options: [
+            { label: "Klein", value: "small" },
+            { label: "Middel", value: "medium" },
+            { label: "Groot", value: "large" },
+          ],
+        },
+      },
+      defaultProps: { size: "medium" },
+      render: ({ size }: { size?: "small" | "medium" | "large" }) => <SpacerSection size={size} />,
+    },
+  };
+
+  return {
+    categories: {
+      opening: { title: "Opening", components: ["Hero", "StatsBar"] },
+      inhoud: { title: "Inhoud", components: ["FeatureSplit", "Columns", "TextBlock", "Faq", "Location"] },
+      verkoop: { title: "Verkoop", components: ["Products", "CtaBand"] },
+      beeld: { title: "Beeld en ruimte", components: ["Gallery", "ImageBlock", "Spacer"] },
+    },
+    root: {
+      fields: {
+        headingFont: {
+          type: "radio",
+          label: "Lettertype koppen",
+          options: [
+            { label: "Thema", value: "theme" },
+            { label: "Klassiek (schreef)", value: "serif" },
+          ],
+        },
+      },
+      defaultProps: { headingFont: "theme" },
+      render: ({
+        children,
+        headingFont,
+        puck,
+      }: {
+        children: React.ReactNode;
+        headingFont?: "theme" | "serif";
+        puck?: { metadata?: unknown };
+      }) => (
+        <PageRoot headingFont={headingFont} metadata={meta(puck)}>
+          {children}
+        </PageRoot>
+      ),
+    },
+    components,
+  } as unknown as Config;
+}
+
+/** Lege pagina als startpunt. */
+export const EMPTY_PAGE = { root: { props: { headingFont: "theme" } }, content: [] } as unknown as Data;

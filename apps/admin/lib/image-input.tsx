@@ -8,7 +8,7 @@ const KEEP_ORIGINAL_BYTES = 900 * 1024;
 /** Verkleint een foto in de browser (max. 1600 px, JPEG) voordat hij wordt geüpload. Telefoonfoto's
  * zijn al snel meerdere MB's — groter dan wat een Server Action (en Vercel) aanneemt, en onnodig
  * zwaar voor de webshop. Kleine of niet-verkleinbare bestanden (GIF, SVG) blijven ongewijzigd. */
-async function shrinkImage(file: File): Promise<File> {
+export async function shrinkImage(file: File): Promise<File> {
   if (!file.type.startsWith("image/") || /gif|svg/.test(file.type)) return file;
   const bitmap = await createImageBitmap(file);
   const scale = Math.min(1, MAX_SIZE_PX / Math.max(bitmap.width, bitmap.height));

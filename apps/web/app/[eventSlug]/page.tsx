@@ -3,6 +3,8 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { prisma, getAvailableTicketCount } from "@lions/core";
 import { PageBlocksList, HeroFrame, buttonVariants } from "@lions/ui";
+import { Render, type Data } from "@puckeditor/core";
+import { createPageConfig, type PageBuilderMetadata } from "@lions/ui/page-builder";
 import { getPublicEvent } from "@/lib/get-event";
 import { eventHref, getEventBasePath } from "@/lib/event-path";
 import { UnsubscribeSuccessDialog } from "./unsubscribe-success-dialog";
@@ -26,6 +28,44 @@ export default async function EventPage({
   const event = await getPublicEvent(eventSlug);
   if (!event) notFound();
   const basePath = await getEventBasePath(event);
+
+  // Startpagina gebouwd met de paginabouwer (admin): die heeft voorrang op de oude blokken.
+  const builtPage = await prisma.eventPage.findUnique({
+    where: { eventId_path: { eventId: event.id, path: "" } },
+    select: { publishedData: true },
+  });
+  if (builtPage?.publishedData) {
+    const products = await prisma.product.findMany({
+      where: { eventId: event.id, isActive: true, kind: { in: ["TICKET", "MERCHANDISE"] } },
+      orderBy: [{ kind: "asc" }, { priceCents: "asc" }],
+      select: { id: true, name: true, priceCents: true, imageUrl: true, totalStock: true, reservedStock: true, soldStock: true },
+    });
+    const metadata: PageBuilderMetadata = {
+      basePath,
+      products: products.map((p) => ({
+        id: p.id,
+        name: p.name,
+        priceCents: p.priceCents,
+        imageUrl: p.imageUrl,
+        soldOut: p.totalStock - p.reservedStock - p.soldStock <= 0,
+      })),
+    };
+    return (
+      <main>
+        {error === "stock" && (
+          <p className="mx-auto mt-4 max-w-6xl rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
+            Helaas, er zijn niet meer genoeg artikelen beschikbaar. Pas je winkelwagen aan.
+          </p>
+        )}
+        <Render config={createPageConfig()} data={builtPage.publishedData as unknown as Data} metadata={metadata as Record<string, unknown>} />
+        <Suspense fallback={null}>
+          <UnsubscribeSuccessDialog />
+          <SongRequestSuccessDialog />
+          <OrderConfirmationDialog />
+        </Suspense>
+      </main>
+    );
+  }
 
   const [pageBlocks, availableTickets, donationProduct, ticketProductCount] = await Promise.all([
     prisma.pageBlock.findMany({

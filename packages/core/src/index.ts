@@ -52,3 +52,4 @@ export * from "./utils/datetime";
 export * from "./utils/event-theme";
 export * from "./utils/base-url";
 export * from "./utils/event-domain";
+export * from "./utils/event-theme-style";

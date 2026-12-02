@@ -1,0 +1,49 @@
+import { notFound } from "next/navigation";
+import type { Data } from "@puckeditor/core";
+import { prisma, scopeEventsForActor, getEventThemeStyle, getEventPublicUrl } from "@lions/core";
+import { requireStaffRole } from "@/lib/require-role";
+import { PageEditor } from "./page-editor";
+
+export const metadata = { title: "Paginabouwer — Lionsclub Voorschoten" };
+
+/** Volledig scherm (eigen routegroep, zonder admin-menu): de visuele paginabouwer voor de
+ * startpagina van één evenement. */
+export default async function PageBuilderPage({ params }: { params: Promise<{ eventId: string }> }) {
+  const actor = await requireStaffRole(["ADMIN", "EDITOR"]);
+  const { eventId } = await params;
+
+  const found = await prisma.event.findFirst({ where: { id: eventId, organizationId: actor.organizationId } });
+  const [event] = found ? await scopeEventsForActor(actor, [found]) : [];
+  if (!event) notFound();
+
+  const page = await prisma.eventPage.findUnique({ where: { eventId_path: { eventId, path: "" } } });
+  const products = await prisma.product.findMany({
+    where: { eventId, isActive: true, kind: { in: ["TICKET", "MERCHANDISE"] } },
+    orderBy: [{ kind: "asc" }, { priceCents: "asc" }],
+    select: { id: true, name: true, kind: true, priceCents: true, imageUrl: true, totalStock: true, reservedStock: true, soldStock: true },
+  });
+  const { style, isDark } = getEventThemeStyle(event.theme);
+
+  return (
+    <PageEditor
+      eventId={event.id}
+      eventName={event.name}
+      initialData={(page?.draftData as Data | undefined) ?? null}
+      isPublished={Boolean(page?.publishedData)}
+      hasTickets={products.some((p) => p.kind === "TICKET")}
+      siteUrl={getEventPublicUrl(event)}
+      metadata={{
+        basePath: "",
+        themeStyle: style,
+        isDark,
+        products: products.map((p) => ({
+          id: p.id,
+          name: p.name,
+          priceCents: p.priceCents,
+          imageUrl: p.imageUrl,
+          soldOut: p.totalStock - p.reservedStock - p.soldStock <= 0,
+        })),
+      }}
+    />
+  );
+}

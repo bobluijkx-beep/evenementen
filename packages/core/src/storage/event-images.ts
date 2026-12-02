@@ -32,3 +32,9 @@ export async function uploadEventLogoImage(eventId: string, file: File): Promise
   const ext = file.name.split(".").pop()?.toLowerCase() || "png";
   return uploadToEventImages(`${eventId}-logo-${Date.now()}.${ext}`, file, "Uploaden van logo");
 }
+
+/** Foto voor een sectie van de paginabouwer (apps/admin paginabouwer). Eigen map per evenement. */
+export async function uploadEventPageImage(eventId: string, file: File): Promise<string> {
+  const ext = file.name.split(".").pop()?.toLowerCase() || "jpg";
+  return uploadToEventImages(`${eventId}/pagina-${Date.now()}.${ext}`, file, "Uploaden van foto");
+}
