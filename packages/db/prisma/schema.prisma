@@ -802,10 +802,14 @@ model StallSale {
   totalCents    Int
   soldAt        DateTime
   voidedAt      DateTime?
+  // Inactief (admin → Kraamverkopen): telt niet mee in dashboard en analyse; alleen inactieve verkopen
+  // kunnen definitief verwijderd worden (bv. testverkopen). Zelfde patroon als Order.isVisible.
+  isVisible     Boolean            @default(true)
   items         StallSaleItem[]
   createdAt     DateTime           @default(now())
 
   @@index([eventId, soldAt])
+  @@index([isVisible])
   @@map("stall_sales")
 }
 

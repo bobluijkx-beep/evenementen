@@ -6,9 +6,12 @@ import { Select } from "@lions/ui";
 export function EventFilter({
   events,
   selectedId,
+  basePath = "/orders",
 }: {
   events: { id: string; name: string }[];
   selectedId?: string;
+  /** Pagina waar de filter op staat (bv. /kraamverkopen). */
+  basePath?: string;
 }) {
   const router = useRouter();
 
@@ -17,7 +20,7 @@ export function EventFilter({
       value={selectedId ?? ""}
       onChange={(e) => {
         const value = e.target.value;
-        router.push(value ? `/orders?eventId=${value}` : "/orders");
+        router.push(value ? `${basePath}?eventId=${value}` : basePath);
       }}
       className="w-64"
     >

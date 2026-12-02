@@ -66,9 +66,9 @@ async function SalesDashboard({ actor, eventIdParam }: { actor: AppUser; eventId
   ]);
 
   // Kraamverkoop (scanner-app → Kraamverkoop): apart van de online bestellingen; ongedaan gemaakte
-  // verkopen (voidedAt) tellen niet mee.
+  // (voidedAt) en inactieve (admin → Kraamverkopen) verkopen tellen niet mee.
   const stallSales = await prisma.stallSale.findMany({
-    where: { eventId: event.id, voidedAt: null },
+    where: { eventId: event.id, voidedAt: null, isVisible: true },
     select: {
       paymentMethod: true,
       totalCents: true,
