@@ -132,6 +132,8 @@ export async function updateProduct(
   const name = String(formData.get("name") ?? "").trim();
   const description = String(formData.get("description") ?? "").trim();
   const isActive = formData.get("isActive") === "on";
+  const infoTitle = String(formData.get("infoTitle") ?? "").trim();
+  const infoText = String(formData.get("infoText") ?? "").trim();
 
   if (!id) return { error: "Ontbrekend id." };
   if (!VALID_KINDS.includes(kind)) return { error: "Ongeldige soort." };
@@ -189,6 +191,8 @@ export async function updateProduct(
       donationPresetsCents,
       isActive,
       imageUrl,
+      infoTitle: infoTitle || null,
+      infoText: infoText || null,
     },
   });
 

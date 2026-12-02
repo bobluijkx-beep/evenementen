@@ -28,6 +28,8 @@ interface EventDefaults {
   heroImageUrl: string;
   dark: boolean;
   preset: string;
+  fontHeading: string;
+  fontBody: string;
 }
 
 export function EditEventForm({ event }: { event: EventDefaults }) {

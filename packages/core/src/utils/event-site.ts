@@ -1,0 +1,83 @@
+/* Website-instellingen per evenement (Event.site, vrije JSON) en de lettertypekeuze per evenement
+ * (Event.theme.fontHeading / fontBody). Zonder imports en zonder "server-only": ook de admin-
+ * formulieren (client) gebruiken de lijsten. */
+
+export interface SiteLink {
+  label: string;
+  link: string;
+}
+
+export interface EventSite {
+  /** Menu in de kopbalk; leeg = standaard (Producten, Contact). De winkelwagen staat er altijd. */
+  menu: SiteLink[];
+  phone: string;
+  ctaLabel: string;
+  ctaLink: string;
+  footerText: string;
+  footerLinks: SiteLink[];
+  /** Korte voordelen onder de bestelknop op elke productpagina (bv. "Vers gebakken"). */
+  usps: string[];
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function str(value: unknown): string {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+function links(value: unknown): SiteLink[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter(isRecord)
+    .map((l) => ({ label: str(l.label), link: str(l.link) }))
+    .filter((l) => l.label && l.link);
+}
+
+export function readEventSite(site: unknown): EventSite {
+  const raw = isRecord(site) ? site : {};
+  return {
+    menu: links(raw.menu),
+    phone: str(raw.phone),
+    ctaLabel: str(raw.ctaLabel),
+    ctaLink: str(raw.ctaLink),
+    footerText: str(raw.footerText),
+    footerLinks: links(raw.footerLinks),
+    usps: Array.isArray(raw.usps) ? raw.usps.map(str).filter(Boolean) : [],
+  };
+}
+
+/** Lettertypen om uit te kiezen per evenement. `key` correspondeert met de CSS-variabele
+ * --font-<key> die apps/web en apps/admin (lib/fonts.ts) via next/font laden. `weight` is het
+ * gewicht voor koppen (Anton/Bebas hebben er maar één). */
+export const HEADING_FONTS = [
+  { key: "anton", label: "Anton (smal, krachtig)", weight: 400 },
+  { key: "fraunces", label: "Fraunces (klassiek, zwaar)", weight: 800 },
+  { key: "playfair", label: "Playfair Display (elegant)", weight: 800 },
+  { key: "dmserif", label: "DM Serif Display (verfijnd)", weight: 400 },
+  { key: "bebas", label: "Bebas Neue (hoofdletters)", weight: 400 },
+  { key: "montserrat", label: "Montserrat (modern, vet)", weight: 800 },
+  { key: "baloo", label: "Baloo 2 (vriendelijk, rond)", weight: 800 },
+] as const;
+
+export const BODY_FONTS = [
+  { key: "manrope", label: "Manrope (standaard)" },
+  { key: "inter", label: "Inter (strak)" },
+  { key: "nunito", label: "Nunito (zacht, rond)" },
+  { key: "lora", label: "Lora (schreef, leesbaar)" },
+] as const;
+
+/** CSS-variabelen voor de gekozen lettertypen; leeg als er niets (geldigs) is gekozen. */
+export function fontStyleVars(theme: unknown): Record<string, string> {
+  const raw = isRecord(theme) ? theme : {};
+  const style: Record<string, string> = {};
+  const heading = HEADING_FONTS.find((f) => f.key === raw.fontHeading);
+  const body = BODY_FONTS.find((f) => f.key === raw.fontBody);
+  if (heading) {
+    style["--font-display"] = `var(--font-${heading.key})`;
+    style["--pb-heading-weight"] = String(heading.weight);
+  }
+  if (body) style["--font-sans"] = `var(--font-${body.key})`;
+  return style;
+}

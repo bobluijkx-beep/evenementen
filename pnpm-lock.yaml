@@ -166,6 +166,9 @@ importers:
       dotenv:
         specifier: ^16.4.5
         version: 16.6.1
+      lucide-react:
+        specifier: 1.28.0
+        version: 1.28.0(react@19.2.8)
       next:
         specifier: ^15.1.0
         version: 15.5.21(react-dom@19.2.8(react@19.2.8))(react@19.2.8)

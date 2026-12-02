@@ -1,3 +1,5 @@
+import { fontStyleVars } from "./event-site";
+
 export interface EventThemeStyle {
   /** CSS-vars om als inline style op de themawrapper te zetten (zie theme.css). */
   style: Record<string, string>;
@@ -55,7 +57,12 @@ export function getEventThemeStyle(theme: unknown): EventThemeStyle {
   const preset = PRESETS[str(themeRaw.preset) ?? ""];
   if (preset) {
     // Een preset bepaalt alle kleuren en is altijd donker; de losse kleurvelden tellen dan niet.
-    return { style: { ...preset.style }, isDark: true, logoUrl: str(themeRaw.logoUrl), decoration: preset.decoration };
+    return {
+      style: { ...preset.style, ...fontStyleVars(themeRaw) },
+      isDark: true,
+      logoUrl: str(themeRaw.logoUrl),
+      decoration: preset.decoration,
+    };
   }
   const style: Record<string, string> = {};
   const primaryColor = str(themeRaw.primaryColor);
@@ -64,6 +71,7 @@ export function getEventThemeStyle(theme: unknown): EventThemeStyle {
   if (primaryColor) style["--primary"] = primaryColor;
   if (backgroundColor) style["--background"] = backgroundColor;
   if (accentColor) style["--accent"] = accentColor;
+  Object.assign(style, fontStyleVars(themeRaw));
 
   return {
     style,

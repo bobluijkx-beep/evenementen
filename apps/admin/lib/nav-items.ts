@@ -13,6 +13,7 @@ import {
   BookUser,
   CalendarX,
   LayoutTemplate,
+  Globe,
   type LucideIcon,
 } from "lucide-react";
 import type { UserRole } from "@lions/db";
@@ -37,6 +38,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/settings", label: "Instellingen", icon: Settings, roles: ["ADMIN", "FINANCE"] },
   { href: "/content/emails", label: "E-mailtemplates", icon: Mail, roles: ["ADMIN", "EDITOR"] },
   { href: "/paginabouwer", label: "Paginabouwer", icon: LayoutTemplate, roles: ["ADMIN", "EDITOR"] },
+  { href: "/website", label: "Website", icon: Globe, roles: ["ADMIN", "EDITOR"] },
   { href: "/content/pages", label: "Paginabeheer", icon: FileText, roles: ["ADMIN", "EDITOR"] },
   { href: "/contacts", label: "Adresboek", icon: BookUser, roles: ["ADMIN", "EDITOR"] },
   { href: "/mailings", label: "Mailings", icon: Send, roles: ["ADMIN", "EDITOR"] },

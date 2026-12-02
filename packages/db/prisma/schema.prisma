@@ -160,6 +160,10 @@ model Event {
   // logoUrl }) — zelfde Json-patroon als PageBlock.content, zodat een nieuwe thema-optie
   // geen migratie kost. Zie docs/architectuurvoorstel.md ("Per-event huisstijl").
   theme          Json?
+  // Website-instellingen van dit evenement (admin → Website): kopbalk (menu-items, telefoon, knop),
+  // voettekst en de voordelen-regel op productpagina's. Vrije JSON, zie
+  // packages/core/src/utils/event-site.ts (readEventSite) voor de vorm en standaardwaarden.
+  site           Json?
   // Of dit event in de dagelijkse admin-pickers verschijnt (dashboard, e-mailtemplates,
   // paginabeheer) — los van `status`, dat de publieke zichtbaarheid regelt. `/events`
   // zelf en de bestellingen-filter tonen altijd alles, ook onzichtbare events.
@@ -205,6 +209,9 @@ model Product {
   description          String?
   imageUrl             String?
   priceCents           Int
+  // Infoblok op de productpagina (bv. "Allergeneninformatie"), optioneel.
+  infoTitle            String?
+  infoText             String?
   // Kostprijs (inkoop) per stuk, optioneel — alleen voor het dashboard (inkoopwaarde en resultaat).
   costPriceCents       Int?
   currency             String      @default("EUR")

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Input, Label, Select } from "@lions/ui";
+import { BODY_FONTS, HEADING_FONTS } from "@lions/core/utils/event-site";
 import { HtmlEditor } from "../content/emails/html-editor";
 
 export function EventFormFields({
@@ -27,6 +28,8 @@ export function EventFormFields({
     heroImageUrl: string;
     dark: boolean;
     preset: string;
+    fontHeading: string;
+    fontBody: string;
   };
 }) {
   const d = defaults ?? {
@@ -49,6 +52,8 @@ export function EventFormFields({
     heroImageUrl: "",
     dark: false,
     preset: "",
+    fontHeading: "",
+    fontBody: "",
   };
 
   const [description, setDescription] = useState(d.description);
@@ -168,6 +173,30 @@ export function EventFormFields({
             Een kant-en-klaar thema bepaalt alle kleuren; de kleuren en &quot;Donker thema&quot; hieronder tellen dan niet
             mee. Logo en sfeerfoto blijven gewoon werken.
           </p>
+        </div>
+        <div className="flex flex-wrap gap-4">
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="fontHeading">Lettertype koppen</Label>
+            <Select id="fontHeading" name="fontHeading" defaultValue={d.fontHeading} className="w-64">
+              <option value="">Standaard (Anton)</option>
+              {HEADING_FONTS.map((f) => (
+                <option key={f.key} value={f.key}>
+                  {f.label}
+                </option>
+              ))}
+            </Select>
+          </div>
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="fontBody">Lettertype tekst</Label>
+            <Select id="fontBody" name="fontBody" defaultValue={d.fontBody} className="w-64">
+              <option value="">Standaard (Manrope)</option>
+              {BODY_FONTS.map((f) => (
+                <option key={f.key} value={f.key}>
+                  {f.label}
+                </option>
+              ))}
+            </Select>
+          </div>
         </div>
         <label htmlFor="dark" className="flex items-center gap-2 text-sm">
           <input

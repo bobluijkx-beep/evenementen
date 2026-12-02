@@ -11,6 +11,7 @@ import {
   uploadEventLogoImage,
 } from "@lions/core";
 import type { EventStatus } from "@lions/db";
+import { BODY_FONTS, HEADING_FONTS } from "@lions/core/utils/event-site";
 import { requireStaffRole } from "@/lib/require-role";
 
 export interface EventActionState {
@@ -67,6 +68,10 @@ function parseEventForm(formData: FormData): ParsedEventForm | { error: string }
   const dark = formData.get("dark") === "true" ? "true" : "";
   // Kant-en-klaar thema (zie apps/web/lib/event-theme-style.ts); leeg = de eigen kleuren hieronder.
   const preset = ["oud-en-nieuw"].includes(String(formData.get("preset") ?? "")) ? String(formData.get("preset")) : "";
+  const fontHeadingRaw = String(formData.get("fontHeading") ?? "");
+  const fontBodyRaw = String(formData.get("fontBody") ?? "");
+  const fontHeading = HEADING_FONTS.some((f) => f.key === fontHeadingRaw) ? fontHeadingRaw : "";
+  const fontBody = BODY_FONTS.some((f) => f.key === fontBodyRaw) ? fontBodyRaw : "";
 
   if (!name) return { error: "Vul een naam in." };
   if (!SLUG_PATTERN.test(slug)) {
@@ -95,7 +100,7 @@ function parseEventForm(formData: FormData): ParsedEventForm | { error: string }
     endsAt: endsAtRaw ? parseAmsterdamDatetimeLocal(endsAtRaw) : null,
     status,
     isVisible,
-    theme: { primaryColor, backgroundColor, accentColor, dark, preset },
+    theme: { primaryColor, backgroundColor, accentColor, dark, preset, fontHeading, fontBody },
   };
 }
 

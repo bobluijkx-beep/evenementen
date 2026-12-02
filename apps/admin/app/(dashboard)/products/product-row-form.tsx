@@ -30,6 +30,8 @@ interface Product {
   imageUrl: string | null;
   priceCents: number;
   costPriceCents: number | null;
+  infoTitle: string | null;
+  infoText: string | null;
   totalStock: number;
   reservedStock: number;
   soldStock: number;
@@ -244,6 +246,25 @@ function ProductEditDialog({ product, onClose }: { product: Product; onClose: ()
               />
             )}
           </section>
+
+          {!isDonation && (
+            <section className="flex flex-col gap-3">
+              <h3 className="text-sm font-semibold">Infoblok op de productpagina (optioneel)</h3>
+              <Input
+                id={`infoTitle-${product.id}`}
+                name="infoTitle"
+                defaultValue={product.infoTitle ?? ""}
+                placeholder="Titel, bv. Allergeneninformatie"
+              />
+              <Textarea
+                id={`infoText-${product.id}`}
+                name="infoText"
+                defaultValue={product.infoText ?? ""}
+                placeholder="Tekst, bv. Bevat gluten. Kan sporen van melk bevatten."
+                rows={3}
+              />
+            </section>
+          )}
 
           {isDonation ? (
             <section className="flex flex-col gap-3">

@@ -1,9 +1,17 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
-import { prisma, describeTierGroup } from "@lions/core";
+import { Check, Info } from "lucide-react";
+import { prisma, describeTierGroup, readEventSite } from "@lions/core";
 import { Badge } from "@lions/ui";
 import { getPublicEvent } from "@/lib/get-event";
+import { eventHref, getEventBasePath } from "@/lib/event-path";
 import { AddToCartButton } from "./add-to-cart-button";
 
+const euro = (cents: number) => `€${(cents / 100).toFixed(2).replace(".", ",")}`;
+
+/** Productpagina: grote foto links, rechts naam, prijs, (staffel)korting, omschrijving, aantal en
+ * bestelknop, de voordelen van het evenement (admin → Website) en het infoblok van het product
+ * (bv. allergenen). Volgt het thema en de lettertypen van het evenement. */
 export default async function ProductDetailPage({
   params,
 }: {
@@ -12,6 +20,8 @@ export default async function ProductDetailPage({
   const { eventSlug, productId } = await params;
   const event = await getPublicEvent(eventSlug);
   if (!event) notFound();
+  const basePath = await getEventBasePath(event);
+  const site = readEventSite(event.site);
 
   const product = await prisma.product.findUnique({
     where: { id: productId },
@@ -25,9 +35,21 @@ export default async function ProductDetailPage({
   const available = product.totalStock - product.reservedStock - product.soldStock;
 
   return (
-    <main className="mx-auto max-w-2xl px-4 py-8 md:max-w-4xl lg:max-w-6xl">
-      <div className="mx-auto max-w-xl">
-        <div className="aspect-square w-full overflow-hidden rounded-2xl bg-muted">
+    <main className="mx-auto max-w-6xl px-4 py-8">
+      <nav className="mb-5 text-sm text-muted-foreground">
+        <Link href={eventHref(basePath)} className="hover:text-primary">
+          Home
+        </Link>
+        <span className="mx-2">/</span>
+        <Link href={eventHref(basePath, "/producten")} className="hover:text-primary">
+          Producten
+        </Link>
+        <span className="mx-2">/</span>
+        <span className="text-foreground">{product.name}</span>
+      </nav>
+
+      <div className="grid gap-8 md:grid-cols-[1.15fr_1fr] md:gap-12">
+        <div className="aspect-square w-full overflow-hidden rounded-3xl bg-white shadow-lg">
           {product.imageUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={product.imageUrl} alt="" className="size-full object-cover" />
@@ -36,33 +58,64 @@ export default async function ProductDetailPage({
           )}
         </div>
 
-        <h1 className="mt-6 font-display text-2xl">{product.name}</h1>
-        {product.description && <p className="mt-2 text-sm text-muted-foreground">{product.description}</p>}
-        <p className="mt-2 text-lg font-medium">€{(product.priceCents / 100).toFixed(2)}</p>
-        {product.priceTierGroup && (
-          <p className="mt-1 text-sm font-medium text-primary">
-            Staffelprijs: {describeTierGroup({ ...product.priceTierGroup, tiers: product.priceTierGroup.tiers })}
-          </p>
-        )}
+        <div className="flex flex-col">
+          <h1 className="font-display text-3xl leading-tight [font-weight:var(--pb-heading-weight,400)] sm:text-4xl">
+            {product.name}
+          </h1>
+          <p className="mt-3 text-2xl">{euro(product.priceCents)}</p>
+          {product.priceTierGroup && (
+            <p className="mt-2 w-fit rounded-full bg-primary/15 px-3 py-1 text-sm font-semibold text-primary">
+              {describeTierGroup({ ...product.priceTierGroup, tiers: product.priceTierGroup.tiers })}
+            </p>
+          )}
+          {product.description && (
+            <p className="mt-5 whitespace-pre-line text-base text-muted-foreground">{product.description}</p>
+          )}
 
-        {available <= 0 ? (
-          <Badge variant="secondary" className="mt-4">
-            Uitverkocht
-          </Badge>
-        ) : (
-          <AddToCartButton
-            product={{
-              productId: product.id,
-              name: product.name,
-              priceCents: product.priceCents,
-              imageUrl: product.imageUrl,
-              kind: product.kind,
-              tierGroupId: product.priceTierGroupId ?? undefined,
-            }}
-            available={available}
-            eventSlug={eventSlug}
-          />
-        )}
+          <div className="mt-6 border-t border-border pt-6">
+            {available <= 0 ? (
+              <Badge variant="secondary">Uitverkocht</Badge>
+            ) : (
+              <AddToCartButton
+                product={{
+                  productId: product.id,
+                  name: product.name,
+                  priceCents: product.priceCents,
+                  imageUrl: product.imageUrl,
+                  kind: product.kind,
+                  tierGroupId: product.priceTierGroupId ?? undefined,
+                }}
+                available={available}
+                eventSlug={eventSlug}
+              />
+            )}
+          </div>
+
+          {site.usps.length > 0 && (
+            <ul className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-sm font-medium text-primary">
+              {site.usps.map((usp) => (
+                <li key={usp} className="flex items-center gap-1.5">
+                  <Check aria-hidden className="size-4" />
+                  {usp}
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {(product.infoTitle || product.infoText) && (
+            <div className="mt-6 rounded-2xl border border-border border-l-4 border-l-primary bg-card p-5 text-card-foreground">
+              {product.infoTitle && (
+                <p className="flex items-center gap-2 font-semibold">
+                  <Info aria-hidden className="size-5 text-primary" />
+                  {product.infoTitle}
+                </p>
+              )}
+              {product.infoText && (
+                <p className="mt-2 whitespace-pre-line text-sm text-muted-foreground">{product.infoText}</p>
+              )}
+            </div>
+          )}
+        </div>
       </div>
     </main>
   );

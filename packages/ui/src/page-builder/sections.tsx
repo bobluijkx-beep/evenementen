@@ -617,7 +617,7 @@ export function PageRoot({
   const style: CSSProperties = {
     ...(metadata?.themeStyle as CSSProperties | undefined),
     ...(headingFont === "serif"
-      ? ({ "--font-display": "var(--font-serif)", "--pb-heading-weight": "800" } as CSSProperties)
+      ? ({ "--font-display": "var(--font-fraunces)", "--pb-heading-weight": "800" } as CSSProperties)
       : {}),
   };
   return (

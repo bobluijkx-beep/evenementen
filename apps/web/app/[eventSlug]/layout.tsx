@@ -1,12 +1,13 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { cn, Fireworks, Starfield } from "@lions/ui";
-import { getTierGroupConfigs, readEventThemeAssets } from "@lions/core";
+import { getTierGroupConfigs, readEventSite, readEventThemeAssets } from "@lions/core";
 import { getPublicEvent } from "@/lib/get-event";
 import { getEventThemeStyle } from "@/lib/event-theme-style";
 import { stripHtml } from "@/lib/strip-html";
 import { CartProvider } from "./cart-context";
 import { StorefrontHeader } from "./storefront-header";
+import { EventFooter } from "./event-footer";
 import { EventPathProvider } from "./event-path-context";
 import { getEventBasePath } from "@/lib/event-path";
 
@@ -50,6 +51,7 @@ export default async function EventLayout({
   const { style, isDark, logoUrl, decoration } = getEventThemeStyle(event.theme);
   const tierGroups = await getTierGroupConfigs(event.id);
   const basePath = await getEventBasePath(event);
+  const site = readEventSite(event.site);
 
   // Bij "donker thema" hergebruiken we bewust de bestaande .dark-klasse uit
   // packages/ui/src/theme.css i.p.v. losse tokens te overschrijven — die klasse geeft al
@@ -58,7 +60,7 @@ export default async function EventLayout({
   // een donkere pagina te staan. primary/accent hierboven overschrijven daarna alsnog de
   // tint (bv. richting zilver) zonder de rest van de balans te breken.
   return (
-    <div className={cn("min-h-screen bg-background text-foreground", isDark && "dark")} style={style}>
+    <div className={cn("min-h-screen bg-background font-sans text-foreground", isDark && "dark")} style={style}>
       {/* Alleen bij donker thema — een sterrenhemel past niet bij een lichte huisstijl
           (bv. de oliebollenverkoop). position: fixed, z-0: blijft op zijn plek terwijl de
           pagina scrolt, "achter" de content. */}
@@ -73,7 +75,15 @@ export default async function EventLayout({
       <div className="relative z-0">
         <EventPathProvider basePath={basePath}>
           <CartProvider eventSlug={eventSlug} tierGroups={tierGroups}>
-            <StorefrontHeader eventSlug={eventSlug} eventName={event.name} logoUrl={logoUrl} />
+            <StorefrontHeader
+              eventSlug={eventSlug}
+              eventName={event.name}
+              logoUrl={logoUrl}
+              menu={site.menu}
+              phone={site.phone}
+              ctaLabel={site.ctaLabel}
+              ctaLink={site.ctaLink}
+            />
             {/* Vaste destructive-rood (net als de badge-blok, page-block-view.tsx) i.p.v. de
               per event overschrijfbare primary/accent: moet op elk thema opvallen. */}
             {event.isCancelled && (
@@ -82,6 +92,7 @@ export default async function EventLayout({
               </div>
             )}
             {children}
+            <EventFooter site={site} eventName={event.name} basePath={basePath} />
           </CartProvider>
         </EventPathProvider>
       </div>
