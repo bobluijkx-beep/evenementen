@@ -13,7 +13,7 @@ en de afmeldingen zijn gedeeld.
 | Vercel-project | App | Domeinen |
 |---|---|---|
 | `evenementen` | `apps/web` | lionsfeest.nl (hoofddomein, feest + clubpagina's), oliebollenlions.nl |
-| `evenementen-admin` | `apps/admin` | feest-admin.vercel.app |
+| `evenementen-admin` | `apps/admin` | evenementen-admin.vercel.app (oud adres feest-admin.vercel.app werkt ook) |
 | `evenementen-scanner` | `apps/scanner` | apps-scanner.vercel.app |
 
 ## Structuur

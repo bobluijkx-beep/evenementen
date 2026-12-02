@@ -180,8 +180,8 @@ export function PageEditor({
     const preferred = hasTickets ? "evenement" : "verkoop";
     return (
       <main style={{ maxWidth: 960, margin: "0 auto", padding: "48px 20px", fontFamily: "var(--font-sans)" }}>
-        <Link href="/content/pages" style={{ fontSize: 14, color: "#555" }}>
-          ← Terug naar paginabeheer
+        <Link href="/" style={{ fontSize: 14, color: "#555" }}>
+          ← Terug naar de admin
         </Link>
         <h1 style={{ fontSize: 28, fontWeight: 700, margin: "16px 0 4px" }}>Startpagina van {eventName}</h1>
         <p style={{ color: "#555", marginBottom: 24 }}>
@@ -232,8 +232,11 @@ export function PageEditor({
       renderHeaderActions={({ state }) => (
         <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}>
           {status.kind !== "idle" && <span style={{ color: statusColor }}>{status.text}</span>}
-          <Link href="/content/pages" style={{ color: "#555" }}>
-            Terug
+          <Link
+            href="/"
+            style={{ padding: "6px 12px", borderRadius: 6, border: "1px solid #d4d4d4", background: "#f5f5f5", color: "#111", fontWeight: 600, textDecoration: "none" }}
+          >
+            ← Terug naar de admin
           </Link>
           <a href={siteUrl} target="_blank" rel="noreferrer" style={{ color: "#555" }}>
             Bekijk site
