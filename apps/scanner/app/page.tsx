@@ -1,22 +1,53 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { ScanLine, ShoppingBasket } from "lucide-react";
 import { Button } from "@lions/ui";
-import { requireStaffRole } from "@/lib/require-role";
-import { signOut } from "./actions/auth";
-import { ScannerClient } from "./scanner-client";
+import { getScannerActor } from "@/lib/actor";
+import { signOut, staffSignOut } from "./actions/auth";
 
-export default async function ScannerHomePage() {
-  const user = await requireStaffRole(["ADMIN", "DOOR_STAFF"]);
+/** Startscherm: kies Scanner (tickets en afhaalbewijzen) of Kraamverkoop (kassa). Verkopers komen
+ * hier via hun QR-code, beheerders/deurpersoneel via de inlog. */
+export default async function StartPage() {
+  const actor = await getScannerActor();
+  if (!actor) redirect("/login");
 
   return (
-    <main className="mx-auto max-w-md p-4">
-      <div className="mb-4 flex items-center justify-between">
-        <span className="text-sm text-muted-foreground">{user.email}</span>
-        <form action={signOut}>
+    <main className="mx-auto flex min-h-screen max-w-md flex-col gap-6 p-5">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <p className="text-sm text-muted-foreground">Ingelogd als</p>
+          <p className="font-semibold">{actor.label}</p>
+          {actor.kind === "staff" && <p className="text-xs text-muted-foreground">{actor.staff.event.name}</p>}
+        </div>
+        <form action={actor.kind === "staff" ? staffSignOut : signOut}>
           <Button type="submit" variant="outline" size="sm">
-            Uitloggen
+            Afmelden
           </Button>
         </form>
       </div>
-      <ScannerClient />
+
+      <Link
+        href="/scan"
+        className="flex flex-1 flex-col items-center justify-center gap-3 rounded-3xl bg-primary p-8 text-2xl font-bold text-primary-foreground shadow-lg active:scale-[0.99]"
+      >
+        <ScanLine aria-hidden className="size-14" />
+        Scanner
+        <span className="text-sm font-normal opacity-90">Tickets en afhaalbewijzen</span>
+      </Link>
+      {actor.kind === "staff" ? (
+        <Link
+          href="/kassa"
+          className="flex flex-1 flex-col items-center justify-center gap-3 rounded-3xl bg-amber-500 p-8 text-2xl font-bold text-black shadow-lg active:scale-[0.99]"
+        >
+          <ShoppingBasket aria-hidden className="size-14" />
+          Kraamverkoop
+          <span className="text-sm font-normal opacity-80">Verkoop in de kraam registreren</span>
+        </Link>
+      ) : (
+        <p className="rounded-2xl border border-border p-4 text-center text-sm text-muted-foreground">
+          De kraamverkoop opent via de persoonlijke QR-code van een verkoper (admin → Verkopers).
+        </p>
+      )}
     </main>
   );
 }

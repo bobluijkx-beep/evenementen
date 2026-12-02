@@ -20,6 +20,8 @@ interface Product {
   soldStock: number;
   donationPresetsCents: number[];
   isActive: boolean;
+  availableOnline: boolean;
+  availableInStall: boolean;
   eventName: string;
 }
 

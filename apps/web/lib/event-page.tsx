@@ -20,7 +20,7 @@ export async function renderEventPage(params: {
   if (!page?.publishedData) return null;
 
   const products = await prisma.product.findMany({
-    where: { eventId: params.event.id, isActive: true, kind: { in: ["TICKET", "MERCHANDISE"] } },
+    where: { eventId: params.event.id, isActive: true, availableOnline: true, kind: { in: ["TICKET", "MERCHANDISE"] } },
     orderBy: [{ kind: "asc" }, { priceCents: "asc" }],
     select: {
       id: true,

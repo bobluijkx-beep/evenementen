@@ -37,6 +37,8 @@ interface Product {
   soldStock: number;
   donationPresetsCents: number[];
   isActive: boolean;
+  availableOnline: boolean;
+  availableInStall: boolean;
   eventName: string;
 }
 
@@ -116,6 +118,10 @@ export function ProductRowForm({
         <Badge variant="outline" className="hidden sm:inline-flex">
           {product.eventName}
         </Badge>
+        {product.isActive && !product.availableOnline && <Badge variant="outline">Alleen kraam</Badge>}
+        {product.isActive && !product.availableInStall && product.kind === "MERCHANDISE" && (
+          <Badge variant="outline">Alleen webshop</Badge>
+        )}
         {!product.isActive && <Badge variant="secondary">Inactief</Badge>}
         <Button
           type="button"
@@ -198,8 +204,29 @@ function ProductEditDialog({ product, onClose }: { product: Product; onClose: ()
                 defaultChecked={product.isActive}
                 className="size-4 rounded border-input"
               />
-              Actief (te koop in de webshop)
+              Actief
             </label>
+            <div className="flex flex-wrap gap-4 text-sm">
+              <span className="text-muted-foreground">Te koop in:</span>
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  name="availableOnline"
+                  defaultChecked={product.availableOnline}
+                  className="size-4 rounded border-input"
+                />
+                Webshop
+              </label>
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  name="availableInStall"
+                  defaultChecked={product.availableInStall}
+                  className="size-4 rounded border-input"
+                />
+                Kraam (kassa)
+              </label>
+            </div>
           </section>
 
           <section className="flex flex-col gap-3">

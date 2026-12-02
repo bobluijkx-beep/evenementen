@@ -140,9 +140,10 @@ export async function createOrder(params: {
         reservedStock: number;
         soldStock: number;
         isActive: boolean;
+        availableOnline: boolean;
         priceTierGroupId: string | null;
       }[]
-    >`SELECT id, kind, "priceCents", currency, "totalStock", "reservedStock", "soldStock", "isActive", "priceTierGroupId"
+    >`SELECT id, kind, "priceCents", currency, "totalStock", "reservedStock", "soldStock", "isActive", "availableOnline", "priceTierGroupId"
       FROM "products" WHERE id = ANY(${productIds}) ORDER BY id FOR UPDATE`;
 
     const byId = new Map(lockedProducts.map((product) => [product.id, product]));
@@ -157,7 +158,7 @@ export async function createOrder(params: {
     }
     for (const [productId, requestedQty] of requestedQtyByProduct) {
       const product = byId.get(productId);
-      if (!product || !product.isActive) throw new Error("Artikel niet beschikbaar.");
+      if (!product || !product.isActive || !product.availableOnline) throw new Error("Artikel niet beschikbaar.");
       const available = product.totalStock - product.reservedStock - product.soldStock;
       if (available < requestedQty) throw new InsufficientStockError(productId);
     }

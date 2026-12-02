@@ -4,11 +4,7 @@ import { Button, Card, CardContent, CardHeader, CardTitle, CardDescription, Inpu
 import { getSupabaseServerClient } from "@/lib/supabase-server";
 import { setNewPassword } from "../actions/auth";
 
-export default async function ResetPasswordPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ error?: string }>;
-}) {
+export default async function ResetPasswordPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const { error } = await searchParams;
   const supabase = await getSupabaseServerClient();
   const user = await getCurrentUser(supabase);

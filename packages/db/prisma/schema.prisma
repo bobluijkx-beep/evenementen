@@ -187,6 +187,8 @@ model Event {
   emailCampaigns EmailCampaign[]
   pageBlocks     PageBlock[]
   pages          EventPage[]
+  stallStaff     StallStaff[]
+  stallSales     StallSale[]
   userAccess     EventAccess[]
   songRequests   SongRequest[]
   createdAt      DateTime        @default(now())
@@ -219,12 +221,16 @@ model Product {
   reservedStock        Int         @default(0)
   soldStock            Int         @default(0)
   isActive             Boolean     @default(true)
+  // Waar het product te koop is: de webshop en/of de kraam (kassa in apps/scanner). Standaard allebei.
+  availableOnline      Boolean     @default(true)
+  availableInStall     Boolean     @default(true)
   // Alleen relevant voor kind=DONATION: de 3 voorgestelde bedragen (in centen) die als
   // knoppen op de site verschijnen naast het vrij-in-te-vullen "ander bedrag"-veld. Voor
   // TICKET/MERCHANDISE altijd leeg. Zie packages/core/src/checkout/donation.ts voor de
   // (server-side gevalideerde) minimumgrens van een vrij bedrag.
   donationPresetsCents Int[]       @default([])
   orderItems           OrderItem[]
+  stallSaleItems       StallSaleItem[]
   tickets              Ticket[]
   bundleItems          ProductBundleItem[]
   // Staffelprijs: producten met dezelfde groep tellen voor de staffel samen (bv. oliebollen met
@@ -731,4 +737,62 @@ model AuditLog {
 
   @@index([organizationId])
   @@map("audit_logs")
+}
+
+// Verkoper/medewerker van een evenement zonder eigen account: opent de scanner-app (scannen +
+// kraamverkoop) via een persoonlijke QR-code met `token` (apps/scanner/app/m/[token]). Uitzetten
+// (isActive) of een nieuwe code maken trekt de oude code direct in.
+model StallStaff {
+  id        String      @id @default(cuid())
+  eventId   String
+  event     Event       @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  name      String
+  token     String      @unique
+  isActive  Boolean     @default(true)
+  sales     StallSale[]
+  createdAt DateTime    @default(now())
+
+  @@index([eventId])
+  @@map("stall_staff")
+}
+
+enum StallPaymentMethod {
+  CASH
+  CARD
+}
+
+// Verkoop in de kraam (geen bestelling: geen e-mail, geen afhaalbewijs, geen voorraad van de
+// webshop). Alleen voor de statistiek op het dashboard. `clientId` maakt opnieuw versturen na een
+// wegvallende verbinding veilig; `voidedAt` = ongedaan gemaakt.
+model StallSale {
+  id            String             @id @default(cuid())
+  eventId       String
+  event         Event              @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  staffId       String?
+  staff         StallStaff?        @relation(fields: [staffId], references: [id], onDelete: SetNull)
+  staffName     String
+  clientId      String             @unique
+  paymentMethod StallPaymentMethod
+  totalCents    Int
+  soldAt        DateTime
+  voidedAt      DateTime?
+  items         StallSaleItem[]
+  createdAt     DateTime           @default(now())
+
+  @@index([eventId, soldAt])
+  @@map("stall_sales")
+}
+
+model StallSaleItem {
+  id        String    @id @default(cuid())
+  saleId    String
+  sale      StallSale @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product   @relation(fields: [productId], references: [id])
+  quantity  Int
+  lineCents Int
+
+  @@index([saleId])
+  @@index([productId])
+  @@map("stall_sale_items")
 }

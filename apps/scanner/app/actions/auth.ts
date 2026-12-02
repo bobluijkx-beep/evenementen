@@ -1,6 +1,8 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
+import { STAFF_COOKIE } from "@lions/core";
 import { getSupabaseServerClient } from "@/lib/supabase-server";
 
 export async function signIn(formData: FormData): Promise<void> {
@@ -15,6 +17,12 @@ export async function signIn(formData: FormData): Promise<void> {
   }
 
   redirect("/");
+}
+
+/** Verkoper afmelden op dit apparaat (de QR-code blijft geldig; scan hem opnieuw om terug te komen). */
+export async function staffSignOut(): Promise<void> {
+  (await cookies()).delete(STAFF_COOKIE);
+  redirect("/login");
 }
 
 export async function signOut(): Promise<void> {

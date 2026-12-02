@@ -33,7 +33,7 @@ export default async function PageBuilderPage({
 
   const page = await prisma.eventPage.findUnique({ where: { eventId_path: { eventId, path } } });
   const products = await prisma.product.findMany({
-    where: { eventId, isActive: true, kind: { in: ["TICKET", "MERCHANDISE"] } },
+    where: { eventId, isActive: true, availableOnline: true, kind: { in: ["TICKET", "MERCHANDISE"] } },
     orderBy: [{ kind: "asc" }, { priceCents: "asc" }],
     select: {
       id: true,

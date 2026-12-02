@@ -1,16 +1,13 @@
 import { NextResponse } from "next/server";
-import {
-  prisma,
-  verifyQrToken,
-  verifyPickupToken,
-  isPickupToken,
-  getCurrentUser,
-  requireRole,
-  hasEventAccess,
-  AuthError,
-  type AppUser,
-} from "@lions/core";
-import { getSupabaseServerClient } from "@/lib/supabase-server";
+import { prisma, verifyQrToken, verifyPickupToken, isPickupToken, hasEventAccess } from "@lions/core";
+import { getScannerActor, type ScannerActor } from "@/lib/actor";
+
+/** Verkoper: alleen zijn eigen evenement; DOOR_STAFF: evenementen met toegang; ADMIN: alles. */
+async function canAccessEvent(actor: ScannerActor, eventId: string): Promise<boolean> {
+  if (actor.kind === "staff") return actor.staff.eventId === eventId;
+  if (actor.user.role === "ADMIN") return true;
+  return hasEventAccess(actor.user, eventId);
+}
 
 interface TicketInfo {
   buyerName: string;
@@ -18,24 +15,12 @@ interface TicketInfo {
   extraItems: { productName: string; quantity: number }[];
 }
 
-/** Valideert + verwerkt een gescande ticket-QR. Gebruikt hier bewust getCurrentUser/
- * requireRole rechtstreeks in plaats van requireStaffRole() uit lib/require-role.ts:
- * die laatste doet een redirect() bij een auth-fout, wat voor een JSON-API-endpoint
- * (aangeroepen vanuit de scanner-client-JS, ook met een offline-wachtrij) een verwarrende
- * HTML-redirect-response zou geven in plaats van een nette foutstatus. */
+/** Valideert + verwerkt een gescande ticket-QR of afhaalbewijs. Geeft bij geen toegang een nette
+ * JSON-status (geen redirect), want de scanner-client (met offline-wachtrij) roept dit aan. */
 export async function POST(request: Request) {
-  const supabase = await getSupabaseServerClient();
-  const user = await getCurrentUser(supabase);
-
-  let actor;
-  try {
-    actor = requireRole(user, ["ADMIN", "DOOR_STAFF"]);
-  } catch (err) {
-    if (err instanceof AuthError) {
-      return NextResponse.json({ status: "invalid", error: err.message }, { status: err.status });
-    }
-    throw err;
-  }
+  // Ingelogde ADMIN/DOOR_STAFF of een verkoper via zijn QR-code (lib/actor.ts).
+  const actor = await getScannerActor();
+  if (!actor) return NextResponse.json({ status: "invalid", error: "Niet ingelogd." }, { status: 401 });
 
   const body = await request.json().catch(() => null);
   const qrToken = typeof body?.qrToken === "string" ? body.qrToken : null;
@@ -53,7 +38,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ status: "invalid" });
   }
 
-  if (actor.role === "DOOR_STAFF") {
+  {
     const ticketPreview = await prisma.ticket.findUnique({
       where: { id: verified.ticketId },
       select: { order: { select: { eventId: true } } },
@@ -61,7 +46,7 @@ export async function POST(request: Request) {
     if (!ticketPreview) {
       return NextResponse.json({ status: "invalid" });
     }
-    if (!(await hasEventAccess(actor, ticketPreview.order.eventId))) {
+    if (!(await canAccessEvent(actor, ticketPreview.order.eventId))) {
       return NextResponse.json({ status: "no_access" });
     }
   }
@@ -78,7 +63,7 @@ export async function POST(request: Request) {
     if (ticket.status === "CHECKED_IN") return { status: "already_checked_in" as const };
 
     await tx.ticket.update({ where: { id: ticket.id }, data: { status: "CHECKED_IN" } });
-    await tx.checkIn.create({ data: { ticketId: ticket.id, scannedBy: actor.email, device } });
+    await tx.checkIn.create({ data: { ticketId: ticket.id, scannedBy: actor.label, device } });
 
     return { status: "ok" as const };
   });
@@ -108,13 +93,13 @@ export async function POST(request: Request) {
 /** Scan van een afhaalbewijs (packages/core/src/orders/pickup.ts): eerste scan zet de bestelling op
  * "afgehaald" en toont wat er meegegeven moet worden; een volgende scan waarschuwt. Zelfde
  * FOR UPDATE-slot als bij tickets, zodat twee gelijktijdige scans niet allebei "eerste" zijn. */
-async function handlePickup(actor: AppUser, qrToken: string) {
+async function handlePickup(actor: ScannerActor, qrToken: string) {
   const verified = verifyPickupToken(qrToken);
   if (!verified) return NextResponse.json({ status: "invalid" });
 
   const preview = await prisma.order.findUnique({ where: { id: verified.orderId }, select: { eventId: true } });
   if (!preview) return NextResponse.json({ status: "invalid" });
-  if (actor.role === "DOOR_STAFF" && !(await hasEventAccess(actor, preview.eventId))) {
+  if (!(await canAccessEvent(actor, preview.eventId))) {
     return NextResponse.json({ status: "no_access" });
   }
 
@@ -125,7 +110,7 @@ async function handlePickup(actor: AppUser, qrToken: string) {
     if (!order) return { status: "invalid" as const };
     if (order.status !== "PAID") return { status: "not_paid" as const };
     if (order.pickedUpAt) return { status: "already_picked_up" as const, pickedUpAt: order.pickedUpAt };
-    await tx.order.update({ where: { id: order.id }, data: { pickedUpAt: new Date(), pickedUpBy: actor.email } });
+    await tx.order.update({ where: { id: order.id }, data: { pickedUpAt: new Date(), pickedUpBy: actor.label } });
     return { status: "picked_up" as const };
   });
 

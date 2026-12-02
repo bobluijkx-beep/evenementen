@@ -14,6 +14,7 @@ import {
   CalendarX,
   LayoutTemplate,
   Globe,
+  QrCode,
   type LucideIcon,
 } from "lucide-react";
 import type { UserRole } from "@lions/db";
@@ -34,6 +35,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/events", label: "Evenementen", icon: CalendarDays, roles: ["ADMIN"] },
   { href: "/annulering", label: "Annulering", icon: CalendarX, roles: ["ADMIN", "FINANCE"], ticketsOnly: true },
   { href: "/products", label: "Producten", icon: Package, roles: ["ADMIN", "FINANCE"] },
+  { href: "/verkopers", label: "Verkopers (kraam)", icon: QrCode, roles: ["ADMIN"] },
   { href: "/song-requests", label: "Muziekverzoeken", icon: Music, roles: ["ADMIN", "EDITOR"], ticketsOnly: true },
   { href: "/settings", label: "Instellingen", icon: Settings, roles: ["ADMIN", "FINANCE"] },
   { href: "/content/emails", label: "E-mailtemplates", icon: Mail, roles: ["ADMIN", "EDITOR"] },

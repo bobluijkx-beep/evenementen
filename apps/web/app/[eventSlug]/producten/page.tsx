@@ -26,7 +26,7 @@ export default async function ProductsPage({ params }: { params: Promise<{ event
 
   const [products, bundles] = await Promise.all([
     prisma.product.findMany({
-      where: { eventId: event.id, isActive: true },
+      where: { eventId: event.id, isActive: true, availableOnline: true },
       orderBy: { priceCents: "asc" },
     }),
     listActiveBundlesForEvent(event.id),

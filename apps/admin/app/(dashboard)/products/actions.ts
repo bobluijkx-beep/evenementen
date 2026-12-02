@@ -132,6 +132,12 @@ export async function updateProduct(
   const name = String(formData.get("name") ?? "").trim();
   const description = String(formData.get("description") ?? "").trim();
   const isActive = formData.get("isActive") === "on";
+  // Waar te koop: webshop en/of kraam (minstens één; anders allebei).
+  const availableOnlineRaw = formData.get("availableOnline") === "on";
+  const availableInStallRaw = formData.get("availableInStall") === "on";
+  const bothOff = !availableOnlineRaw && !availableInStallRaw;
+  const availableOnline = bothOff || availableOnlineRaw;
+  const availableInStall = bothOff || availableInStallRaw;
   const infoTitle = String(formData.get("infoTitle") ?? "").trim();
   const infoText = String(formData.get("infoText") ?? "").trim();
 
@@ -190,6 +196,8 @@ export async function updateProduct(
       totalStock,
       donationPresetsCents,
       isActive,
+      availableOnline,
+      availableInStall,
       imageUrl,
       infoTitle: infoTitle || null,
       infoText: infoText || null,

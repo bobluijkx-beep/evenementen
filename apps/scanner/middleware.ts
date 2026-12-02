@@ -31,9 +31,14 @@ export async function middleware(request: NextRequest) {
     isLoginPage ||
     request.nextUrl.pathname.startsWith("/wachtwoord-vergeten") ||
     request.nextUrl.pathname.startsWith("/wachtwoord-resetten") ||
-    request.nextUrl.pathname.startsWith("/auth/reset-callback");
+    request.nextUrl.pathname.startsWith("/auth/reset-callback") ||
+    // Persoonlijke QR-code van een verkoper (zet de verkoperscookie).
+    request.nextUrl.pathname.startsWith("/m/");
+  // Verkoper via QR-code: de pagina's/API's controleren de code zelf (getScannerActor); hier alleen
+  // niet naar /login sturen.
+  const hasStaffCode = request.cookies.has("lions_staff");
 
-  if (!user && !isPublicPage) {
+  if (!user && !isPublicPage && !hasStaffCode) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     return NextResponse.redirect(url);

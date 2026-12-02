@@ -1,0 +1,79 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { prisma, logAudit, scopeEventsForActor, generateStaffToken, type AppUser } from "@lions/core";
+import { requireStaffRole } from "@/lib/require-role";
+
+async function editableEvent(actor: AppUser, eventId: string) {
+  const event = await prisma.event.findFirst({ where: { id: eventId, organizationId: actor.organizationId } });
+  if (!event) return null;
+  const [scoped] = await scopeEventsForActor(actor, [event]);
+  return scoped ?? null;
+}
+
+async function staffOfOrg(actor: AppUser, staffId: string) {
+  const staff = await prisma.stallStaff.findUnique({ where: { id: staffId }, include: { event: true } });
+  return staff && staff.event.organizationId === actor.organizationId ? staff : null;
+}
+
+export async function addStaff(formData: FormData): Promise<void> {
+  const actor = await requireStaffRole(["ADMIN"]);
+  const eventId = String(formData.get("eventId") ?? "");
+  const names = String(formData.get("names") ?? "")
+    .split(/\n|,/)
+    .map((n) => n.trim().slice(0, 80))
+    .filter(Boolean);
+  if (!(await editableEvent(actor, eventId)) || names.length === 0) return;
+  for (const name of names.slice(0, 50)) {
+    await prisma.stallStaff.create({ data: { eventId, name, token: generateStaffToken() } });
+  }
+  await logAudit({
+    organizationId: actor.organizationId,
+    actorUserId: actor.id,
+    action: "stall_staff_added",
+    entityType: "event",
+    entityId: eventId,
+    metadata: { names },
+  });
+  revalidatePath("/verkopers");
+}
+
+/** Aan/uit: een uitgezette verkoper kan de app niet meer openen (ook niet met zijn oude QR-code). */
+export async function toggleStaff(formData: FormData): Promise<void> {
+  const actor = await requireStaffRole(["ADMIN"]);
+  const staff = await staffOfOrg(actor, String(formData.get("staffId") ?? ""));
+  if (!staff) return;
+  await prisma.stallStaff.update({ where: { id: staff.id }, data: { isActive: !staff.isActive } });
+  revalidatePath("/verkopers");
+}
+
+/** Nieuwe QR-code (bv. kwijtgeraakt): de oude werkt direct niet meer. */
+export async function renewStaffCode(formData: FormData): Promise<void> {
+  const actor = await requireStaffRole(["ADMIN"]);
+  const staff = await staffOfOrg(actor, String(formData.get("staffId") ?? ""));
+  if (!staff) return;
+  await prisma.stallStaff.update({ where: { id: staff.id }, data: { token: generateStaffToken() } });
+  await logAudit({
+    organizationId: actor.organizationId,
+    actorUserId: actor.id,
+    action: "stall_staff_code_renewed",
+    entityType: "stall_staff",
+    entityId: staff.id,
+    metadata: { name: staff.name },
+  });
+  revalidatePath("/verkopers");
+}
+
+/** Verwijderen kan alleen als er nog geen verkopen op zijn naam staan; anders uitzetten. */
+export async function deleteStaff(formData: FormData): Promise<void> {
+  const actor = await requireStaffRole(["ADMIN"]);
+  const staff = await staffOfOrg(actor, String(formData.get("staffId") ?? ""));
+  if (!staff) return;
+  const sales = await prisma.stallSale.count({ where: { staffId: staff.id } });
+  if (sales > 0) {
+    await prisma.stallStaff.update({ where: { id: staff.id }, data: { isActive: false } });
+  } else {
+    await prisma.stallStaff.delete({ where: { id: staff.id } });
+  }
+  revalidatePath("/verkopers");
+}

@@ -64,6 +64,47 @@ async function SalesDashboard({ actor, eventIdParam }: { actor: AppUser; eventId
     }),
   ]);
 
+  // Kraamverkoop (scanner-app → Kraamverkoop): apart van de online bestellingen; ongedaan gemaakte
+  // verkopen (voidedAt) tellen niet mee.
+  const stallSales = await prisma.stallSale.findMany({
+    where: { eventId: event.id, voidedAt: null },
+    select: {
+      paymentMethod: true,
+      totalCents: true,
+      soldAt: true,
+      items: { select: { productId: true, quantity: true, lineCents: true } },
+    },
+  });
+  const perStall = new Map<string, { quantity: number; cents: number }>();
+  for (const sale of stallSales) {
+    for (const item of sale.items) {
+      const row = perStall.get(item.productId) ?? { quantity: 0, cents: 0 };
+      row.quantity += item.quantity;
+      row.cents += item.lineCents;
+      perStall.set(item.productId, row);
+    }
+  }
+  const hasStall = stallSales.length > 0;
+  const stallRevenueCents = stallSales.reduce((sum, s) => sum + s.totalCents, 0);
+  const byMethod = (m: "CASH" | "CARD") => {
+    const list = stallSales.filter((s) => s.paymentMethod === m);
+    return { count: list.length, cents: list.reduce((sum, s) => sum + s.totalCents, 0) };
+  };
+  const cash = byMethod("CASH");
+  const card = byMethod("CARD");
+  const dayKey = (d: Date) =>
+    d.toLocaleDateString("nl-NL", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Amsterdam" });
+  const perDay = new Map<string, { at: number; count: number; cash: number; card: number }>();
+  for (const sale of stallSales) {
+    const key = dayKey(sale.soldAt);
+    const row = perDay.get(key) ?? { at: sale.soldAt.getTime(), count: 0, cash: 0, card: 0 };
+    row.count += 1;
+    if (sale.paymentMethod === "CASH") row.cash += sale.totalCents;
+    else row.card += sale.totalCents;
+    row.at = Math.min(row.at, sale.soldAt.getTime());
+    perDay.set(key, row);
+  }
+
   const perProduct = new Map<string, { quantity: number; cents: number }>();
   for (const item of paidItems) {
     const row = perProduct.get(item.productId) ?? { quantity: 0, cents: 0 };
@@ -90,6 +131,7 @@ async function SalesDashboard({ actor, eventIdParam }: { actor: AppUser; eventId
   const donations = totalsFor("DONATION");
 
   const revenueCents = paidAgg._sum.totalCents ?? 0;
+  const totalRevenueCents = revenueCents + stallRevenueCents;
   const paidOrderCount = paidAgg._count;
   const totalCapacity = ticketProducts.reduce((sum, t) => sum + t.totalStock, 0);
   const remainingCapacity = ticketProducts.reduce((sum, t) => sum + (t.totalStock - t.reservedStock - t.soldStock), 0);
@@ -100,18 +142,23 @@ async function SalesDashboard({ actor, eventIdParam }: { actor: AppUser; eventId
   const merchLabel = hasTickets ? "feestartikelen" : "producten";
   // Per-product-overzicht: bij een productverkoop de kern van het dashboard; bij een feest alleen
   // als er naast tickets ook iets anders verkocht wordt.
-  const tableProducts = products.filter((p) => p.kind !== "DONATION" && (p.isActive || perProduct.has(p.id)));
+  const tableProducts = products.filter(
+    (p) => p.kind !== "DONATION" && (p.isActive || perProduct.has(p.id) || perStall.has(p.id)),
+  );
+  const soldQty = (id: string) => (perProduct.get(id)?.quantity ?? 0) + (perStall.get(id)?.quantity ?? 0);
+  const soldCents = (id: string) => (perProduct.get(id)?.cents ?? 0) + (perStall.get(id)?.cents ?? 0);
 
   // Inkoopwaarde = verkochte stuks × de (huidige) kostprijs per product; resultaat = omzet − inkoop.
   // Alleen tonen zodra er voor minstens één product een kostprijs is ingevuld. Donaties hebben geen
   // inkoop. Verkochte producten zonder kostprijs tellen niet mee en worden apart genoemd.
   const costFor = (p: (typeof products)[number]) =>
-    p.costPriceCents === null ? null : (perProduct.get(p.id)?.quantity ?? 0) * p.costPriceCents;
+    p.costPriceCents === null ? null : soldQty(p.id) * p.costPriceCents;
   const showCost = products.some((p) => p.kind !== "DONATION" && p.costPriceCents !== null);
   const costCents = products.reduce((sum, p) => sum + (p.kind === "DONATION" ? 0 : (costFor(p) ?? 0)), 0);
-  const resultCents = revenueCents - costCents;
+  // Omzet en resultaat bovenaan: online en kraam samen.
+  const resultCents = totalRevenueCents - costCents;
   const soldWithoutCost = products.filter(
-    (p) => p.kind !== "DONATION" && p.costPriceCents === null && perProduct.has(p.id),
+    (p) => p.kind !== "DONATION" && p.costPriceCents === null && (perProduct.has(p.id) || perStall.has(p.id)),
   );
 
   return (
@@ -119,7 +166,13 @@ async function SalesDashboard({ actor, eventIdParam }: { actor: AppUser; eventId
       <EventTabs events={events} selectedId={event.id} basePath="/" />
       <p className="text-sm text-muted-foreground">Event: {event.name}</p>
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
-        <StatTile label="Omzet" value={euro(revenueCents)} />
+        <StatTile label={hasStall ? "Omzet totaal" : "Omzet"} value={euro(totalRevenueCents)} />
+        {hasStall && (
+          <>
+            <StatTile label="Online omzet" value={euro(revenueCents)} />
+            <StatTile label="Kraamomzet" value={euro(stallRevenueCents)} />
+          </>
+        )}
         {showCost && (
           <>
             <StatTile label="Inkoopwaarde" value={euro(costCents)} />
@@ -174,11 +227,18 @@ async function SalesDashboard({ actor, eventIdParam }: { actor: AppUser; eventId
               <TableHeader>
                 <TableRow>
                   <TableHead>Product</TableHead>
-                  <TableHead className="text-right">Verkocht</TableHead>
+                  {hasStall ? (
+                    <>
+                      <TableHead className="text-right">Online</TableHead>
+                      <TableHead className="text-right">Kraam</TableHead>
+                    </>
+                  ) : (
+                    <TableHead className="text-right">Verkocht</TableHead>
+                  )}
                   <TableHead className="text-right">Omzet</TableHead>
                   {showCost && <TableHead className="text-right">Inkoop</TableHead>}
                   {showCost && <TableHead className="text-right">Resultaat</TableHead>}
-                  <TableHead className="text-right">Nog op voorraad</TableHead>
+                  <TableHead className="text-right">Voorraad webshop</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -191,7 +251,10 @@ async function SalesDashboard({ actor, eventIdParam }: { actor: AppUser; eventId
                         {!p.isActive && <span className="ml-1 text-xs text-muted-foreground">(inactief)</span>}
                       </TableCell>
                       <TableCell className="text-right tabular-nums">{row?.quantity ?? 0}</TableCell>
-                      <TableCell className="text-right tabular-nums">{euro(row?.cents ?? 0)}</TableCell>
+                      {hasStall && (
+                        <TableCell className="text-right tabular-nums">{perStall.get(p.id)?.quantity ?? 0}</TableCell>
+                      )}
+                      <TableCell className="text-right tabular-nums">{euro(soldCents(p.id))}</TableCell>
                       {showCost && (
                         <TableCell className="text-right tabular-nums">
                           {costFor(p) === null ? "—" : euro(costFor(p)!)}
@@ -199,7 +262,7 @@ async function SalesDashboard({ actor, eventIdParam }: { actor: AppUser; eventId
                       )}
                       {showCost && (
                         <TableCell className="text-right tabular-nums">
-                          {costFor(p) === null ? "—" : euro((row?.cents ?? 0) - costFor(p)!)}
+                          {costFor(p) === null ? "—" : euro(soldCents(p.id) - costFor(p)!)}
                         </TableCell>
                       )}
                       <TableCell className="text-right tabular-nums">
@@ -212,6 +275,82 @@ async function SalesDashboard({ actor, eventIdParam }: { actor: AppUser; eventId
             </Table>
           </CardContent>
         </Card>
+      )}
+
+      {hasStall && (
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Card>
+            <CardHeader>
+              <CardTitle>Betaalmethoden</CardTitle>
+            </CardHeader>
+            <CardContent className="p-0">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Methode</TableHead>
+                    <TableHead className="text-right">Aantal</TableHead>
+                    <TableHead className="text-right">Bedrag</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  <TableRow>
+                    <TableCell>Online (bestellingen)</TableCell>
+                    <TableCell className="text-right tabular-nums">{paidOrderCount}</TableCell>
+                    <TableCell className="text-right tabular-nums">{euro(revenueCents)}</TableCell>
+                  </TableRow>
+                  <TableRow>
+                    <TableCell>Kraam — contant</TableCell>
+                    <TableCell className="text-right tabular-nums">{cash.count}</TableCell>
+                    <TableCell className="text-right tabular-nums">{euro(cash.cents)}</TableCell>
+                  </TableRow>
+                  <TableRow>
+                    <TableCell>Kraam — kaart</TableCell>
+                    <TableCell className="text-right tabular-nums">{card.count}</TableCell>
+                    <TableCell className="text-right tabular-nums">{euro(card.cents)}</TableCell>
+                  </TableRow>
+                  <TableRow>
+                    <TableCell className="font-semibold">Totaal</TableCell>
+                    <TableCell className="text-right font-semibold tabular-nums">
+                      {paidOrderCount + cash.count + card.count}
+                    </TableCell>
+                    <TableCell className="text-right font-semibold tabular-nums">{euro(totalRevenueCents)}</TableCell>
+                  </TableRow>
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle>Kraamverkoop per dag</CardTitle>
+            </CardHeader>
+            <CardContent className="p-0">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Dag</TableHead>
+                    <TableHead className="text-right">Verkopen</TableHead>
+                    <TableHead className="text-right">Contant</TableHead>
+                    <TableHead className="text-right">Kaart</TableHead>
+                    <TableHead className="text-right">Totaal</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {[...perDay]
+                    .sort((a, b) => a[1].at - b[1].at)
+                    .map(([day, row]) => (
+                      <TableRow key={day}>
+                        <TableCell>{day}</TableCell>
+                        <TableCell className="text-right tabular-nums">{row.count}</TableCell>
+                        <TableCell className="text-right tabular-nums">{euro(row.cash)}</TableCell>
+                        <TableCell className="text-right tabular-nums">{euro(row.card)}</TableCell>
+                        <TableCell className="text-right tabular-nums">{euro(row.cash + row.card)}</TableCell>
+                      </TableRow>
+                    ))}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+        </div>
       )}
     </div>
   );

@@ -30,7 +30,7 @@ export default async function ProductDetailPage({
   // Een donatieproduct heeft geen vaste prijs en dus geen zinvolle detailpagina met deze
   // sjabloon (AddToCartButton kent geen "ander bedrag"-veld) — die leeft alleen als
   // DonationModule op /producten zelf, nooit op deze route.
-  if (!product || product.eventId !== event.id || !product.isActive || product.kind === "DONATION") notFound();
+  if (!product || product.eventId !== event.id || !product.isActive || !product.availableOnline || product.kind === "DONATION") notFound();
 
   const available = product.totalStock - product.reservedStock - product.soldStock;
 
