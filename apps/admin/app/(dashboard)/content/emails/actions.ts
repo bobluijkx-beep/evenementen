@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma, logAudit, uploadEmailAsset } from "@lions/core";
-import type { EmailTemplateType } from "@lions/db";
+import { Prisma, type EmailTemplateType } from "@lions/db";
 import { requireStaffRole } from "@/lib/require-role";
 
 export interface SaveTemplateState {
@@ -43,7 +43,8 @@ export async function saveEmailTemplate(
   const template = await prisma.emailTemplate.upsert({
     where: { eventId_type_language: { eventId, type, language: "nl" } },
     create: { eventId, type, language: "nl", subject, bodyHtml, layoutId },
-    update: { subject, bodyHtml, layoutId },
+    // Handmatige HTML: een eerder ontwerp uit de e-mailbouwer klopt dan niet meer.
+    update: { subject, bodyHtml, layoutId, design: Prisma.DbNull },
   });
 
   await logAudit({

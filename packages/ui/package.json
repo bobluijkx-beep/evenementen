@@ -7,7 +7,9 @@
   "exports": {
     ".": "./src/index.ts",
     "./theme.css": "./src/theme.css",
-    "./page-builder": "./src/page-builder/index.ts"
+    "./page-builder": "./src/page-builder/index.ts",
+    "./email-builder": "./src/email-builder/index.ts",
+    "./email-builder/server": "./src/email-builder/server.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.6.0",

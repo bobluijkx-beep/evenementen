@@ -1,5 +1,6 @@
 "use server";
 
+import { Prisma } from "@lions/db";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { prisma, logAudit } from "@lions/core";
@@ -32,7 +33,7 @@ export async function saveTemplate(_prevState: TemplateActionState, formData: Fo
     const existing = await prisma.mailingTemplate.findUnique({ where: { id } });
     if (!existing || existing.organizationId !== actor.organizationId) return { error: "Template niet gevonden." };
 
-    await prisma.mailingTemplate.update({ where: { id }, data: { name, subject, bodyHtml, layoutId, eventId } });
+    await prisma.mailingTemplate.update({ where: { id }, data: { name, subject, bodyHtml, layoutId, eventId, design: Prisma.DbNull } });
     await logAudit({
       organizationId: actor.organizationId,
       actorUserId: actor.id,
@@ -72,6 +73,7 @@ export async function duplicateTemplate(formData: FormData): Promise<void> {
       bodyHtml: existing.bodyHtml,
       layoutId: existing.layoutId,
       eventId: existing.eventId,
+      design: existing.design ?? Prisma.DbNull,
     },
   });
 

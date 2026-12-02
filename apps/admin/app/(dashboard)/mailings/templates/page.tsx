@@ -22,7 +22,13 @@ export default async function MailingTemplatesPage() {
   const allTemplates = await prisma.mailingTemplate.findMany({
     where: { organizationId: actor.organizationId },
     orderBy: { updatedAt: "desc" },
-    select: { id: true, name: true, subject: true, updatedAt: true, event: { select: { name: true, isVisible: true } } },
+    select: {
+      id: true,
+      name: true,
+      subject: true,
+      updatedAt: true,
+      event: { select: { name: true, isVisible: true } },
+    },
   });
   // Templates van een inactief evenement (bv. de keuzemail van een afgelopen feest) niet tonen.
   const templates = allTemplates.filter((t) => !t.event || t.event.isVisible);
@@ -32,12 +38,17 @@ export default async function MailingTemplatesPage() {
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between">
         <p className="text-sm text-muted-foreground">
-          Herbruikbare mailing-inhoud, los van een doelgroep — kies &apos;m pas bij het versturen zelf (Doelgroep
-          &amp; versturen).
+          Herbruikbare mailing-inhoud, los van een doelgroep — kies &apos;m pas bij het versturen zelf (Doelgroep &amp;
+          versturen).
         </p>
-        <Link href="/mailings/templates/new" className={buttonVariants({ size: "sm" })}>
-          + Nieuwe template
-        </Link>
+        <div className="flex gap-2">
+          <Link href="/mailings/templates/new" className={buttonVariants({ size: "sm", variant: "outline" })}>
+            + Nieuwe template (HTML)
+          </Link>
+          <Link href="/emailbouwer/mailing/nieuw" className={buttonVariants({ size: "sm" })}>
+            + Nieuwe mailing ontwerpen
+          </Link>
+        </div>
       </div>
 
       <Card>
@@ -65,6 +76,12 @@ export default async function MailingTemplatesPage() {
                   <TableCell>{t.updatedAt.toLocaleString("nl-NL", { timeZone: "Europe/Amsterdam" })}</TableCell>
                   <TableCell>
                     <div className="flex items-center gap-2">
+                      <Link
+                        href={`/emailbouwer/mailing/${t.id}`}
+                        className={buttonVariants({ size: "sm", variant: "outline" })}
+                      >
+                        E-mailbouwer
+                      </Link>
                       <form action={duplicateTemplate}>
                         <input type="hidden" name="id" value={t.id} />
                         <Button type="submit" variant="outline" size="sm">

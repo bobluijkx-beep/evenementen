@@ -494,6 +494,9 @@ model EmailTemplate {
   language  String            @default("nl")
   subject   String
   bodyHtml  String
+  // Ontwerp uit de e-mailbouwer (Puck-data); bodyHtml is daar dan de verzendklare uitvoer van.
+  // Null = met de HTML-editor gemaakt.
+  design    Json?
   // Optioneel: welke EmailLayout deze specifieke mail omlijst. Leeg = de standaard-lay-out
   // van de organisatie (EmailLayout.isDefault), zie packages/core/src/email/get-layout.ts.
   layoutId  String?
@@ -517,6 +520,8 @@ model MailingTemplate {
   name           String
   subject        String
   bodyHtml       String
+  // Ontwerp uit de e-mailbouwer (zie EmailTemplate.design).
+  design         Json?
   layoutId       String?
   layout         EmailLayout?    @relation(fields: [layoutId], references: [id])
   // Optioneel: de template hoort bij één evenement (bv. de keuzemail van een geannuleerd feest).
