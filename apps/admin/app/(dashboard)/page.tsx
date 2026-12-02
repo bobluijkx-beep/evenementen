@@ -156,6 +156,13 @@ async function SalesDashboard({ actor, eventIdParam }: { actor: AppUser; eventId
       );
     }
   }
+  // Bezorgkosten als eigen "product" in de analyse (de omzet bovenaan bevat ze al via Order.totalCents).
+  const feeOrders = await prisma.order.findMany({
+    where: { eventId: event.id, status: "PAID", isVisible: true, deliveryFeeCents: { gt: 0 } },
+    select: { createdAt: true, deliveryFeeCents: true },
+  });
+  nameById.set("__delivery", "Bezorgkosten");
+  for (const o of feeOrders) addRow(o.createdAt, "Website", "Website", "__delivery", 1, o.deliveryFeeCents);
   const analysisRows = [...analysis.values()];
 
   const perProduct = new Map<string, { quantity: number; cents: number }>();

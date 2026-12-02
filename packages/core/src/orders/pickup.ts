@@ -110,6 +110,8 @@ export async function generatePickupPdf(params: {
   pickupInfo?: string;
   /** Bezorgen aan huis: het adres staat dan op het bewijs i.p.v. de afhaalinformatie. */
   deliveryAddressLines?: string[];
+  /** Bezorgkosten (alleen bij bezorgen; 0 = gratis). */
+  deliveryFeeCents?: number;
 }): Promise<Uint8Array> {
   const isDelivery = !!params.deliveryAddressLines?.length;
   const pdf = await PDFDocument.create();
@@ -131,7 +133,7 @@ export async function generatePickupPdf(params: {
     MARGIN +
     (logo ? 70 : 0) +
     110 + // titel, status, gegevens
-    params.lines.length * 20 +
+    (params.lines.length + (isDelivery ? 1 : 0)) * 20 +
     60 + // totaal
     (pickupLines.length > 0 ? 30 + pickupLines.length * 15 : 0) +
     QR_SIZE +
@@ -185,6 +187,12 @@ export async function generatePickupPdf(params: {
       font,
       color: TEXT,
     });
+    y -= 20;
+  }
+  if (isDelivery) {
+    page.drawText("Bezorgkosten", { x: MARGIN, y, size: 11, font, color: TEXT });
+    const fee = params.deliveryFeeCents ? euro(params.deliveryFeeCents) : "gratis";
+    page.drawText(fee, { x: PAGE_WIDTH - MARGIN - font.widthOfTextAtSize(fee, 11), y, size: 11, font, color: TEXT });
     y -= 20;
   }
   y -= 2;

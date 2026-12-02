@@ -27,11 +27,14 @@ export function AddressFields({
   defaults,
   required = false,
   namePrefix = "",
+  onPostcodeChange,
 }: {
   lookup: (postcode: string, houseNumber: string) => Promise<AddressLookupResponse>;
   defaults?: AddressFieldValues;
   required?: boolean;
   namePrefix?: string;
+  /** Krijgt elke wijziging van het postcodeveld (bv. om het bezorggebied te controleren). */
+  onPostcodeChange?: (postcode: string) => void;
 }) {
   const [postcode, setPostcode] = useState(defaults?.postcode ?? "");
   const [houseNumber, setHouseNumber] = useState(defaults?.houseNumber ?? "");
@@ -87,7 +90,10 @@ export function AddressFields({
             id={id("postcode")}
             name={n("postcode")}
             value={postcode}
-            onChange={(e) => setPostcode(e.target.value)}
+            onChange={(e) => {
+              setPostcode(e.target.value);
+              onPostcodeChange?.(e.target.value);
+            }}
             placeholder="1234 AB"
             autoComplete="postal-code"
             required={required}

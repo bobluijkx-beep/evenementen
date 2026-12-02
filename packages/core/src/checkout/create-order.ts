@@ -1,7 +1,8 @@
 import "server-only";
 import { prisma } from "../db";
 import { createMolliePayment } from "../mollie/client";
-import { EventCancelledError, InsufficientStockError, InvalidDonationAmountError } from "./errors";
+import { DeliveryAreaError, EventCancelledError, InsufficientStockError, InvalidDonationAmountError } from "./errors";
+import { isPostcodeInDeliveryArea } from "../utils/address";
 import { isValidDonationAmountCents } from "./donation";
 import { scheduleOrderExpiry } from "./qstash";
 import { splitBundlePriceCents } from "../products/bundles";
@@ -86,6 +87,11 @@ export async function createOrder(params: {
   const event = await prisma.event.findUniqueOrThrow({ where: { id: params.eventId } });
   if (event.isCancelled) throw new EventCancelledError();
   if (params.delivery && !event.deliveryEnabled) throw new Error("Bezorgen is voor dit evenement niet mogelijk.");
+  if (params.delivery && !isPostcodeInDeliveryArea(params.delivery.postcode, event.deliveryPostcodes)) {
+    throw new DeliveryAreaError();
+  }
+  // Bezorgkosten altijd uit het evenement zelf, nooit van de client.
+  const deliveryFeeCents = params.delivery ? Math.max(0, event.deliveryFeeCents) : 0;
 
   const mailingCampaignId = params.mailingCampaignId
     ? (await prisma.emailCampaign.findUnique({ where: { id: params.mailingCampaignId }, select: { id: true } }))?.id
@@ -268,6 +274,8 @@ export async function createOrder(params: {
       currency = product.currency;
     }
 
+    totalCents += deliveryFeeCents;
+
     for (const line of resolvedLines) {
       await tx.product.update({
         where: { id: line.productId },
@@ -287,6 +295,7 @@ export async function createOrder(params: {
         deliveryHouseNumberAddition: params.delivery?.houseNumberAddition || null,
         deliveryPostcode: params.delivery?.postcode ?? null,
         deliveryCity: params.delivery?.city ?? null,
+        deliveryFeeCents,
         totalCents,
         currency,
         mailingCampaignId,

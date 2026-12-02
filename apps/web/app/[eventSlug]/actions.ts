@@ -12,6 +12,7 @@ import {
   normalizePostcode,
   type DeliveryAddress,
   EventCancelledError,
+  DeliveryAreaError,
   InsufficientStockError,
   prisma,
   getEventPublicUrl,
@@ -143,6 +144,7 @@ export async function startCheckout(formData: FormData): Promise<void> {
   } catch (err) {
     if (err instanceof InsufficientStockError) redirect(checkoutPage("stock"));
     if (err instanceof EventCancelledError) redirect(checkoutPage("cancelled"));
+    if (err instanceof DeliveryAreaError) redirect(checkoutPage("area"));
     console.error("Checkout mislukt", err);
     redirect(checkoutPage("unknown"));
   }

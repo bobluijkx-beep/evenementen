@@ -352,6 +352,7 @@ export interface OrderDetail {
   /** Bezorgen aan huis; dan staat het adres in deliveryAddressLines (anders leeg). */
   isDelivery: boolean;
   deliveryAddressLines: string[];
+  deliveryFeeCents: number;
   emailOptedOut: boolean;
   createdAt: string;
   updatedAt: string;
@@ -428,6 +429,7 @@ export async function getOrderDetail(orderId: string): Promise<OrderDetail | nul
           city: order.deliveryCity,
         })
       : [],
+    deliveryFeeCents: order.deliveryFeeCents,
     emailOptedOut: optOut !== null,
     createdAt: order.createdAt.toISOString(),
     updatedAt: order.updatedAt.toISOString(),

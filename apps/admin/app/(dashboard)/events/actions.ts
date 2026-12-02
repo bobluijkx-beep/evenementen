@@ -7,6 +7,8 @@ import {
   logAudit,
   normalizeEventDomain,
   parseAmsterdamDatetimeLocal,
+  parseEuroToCents,
+  parsePostcodeRules,
   uploadEventHeroImage,
   uploadEventLogoImage,
 } from "@lions/core";
@@ -36,6 +38,8 @@ interface ParsedEventForm {
   status: EventStatus;
   isVisible: boolean;
   deliveryEnabled: boolean;
+  deliveryFeeCents: number;
+  deliveryPostcodes: string | null;
   theme: Prisma.InputJsonValue;
 }
 
@@ -60,6 +64,9 @@ function parseEventForm(formData: FormData): ParsedEventForm | { error: string }
   const status = String(formData.get("status") ?? "DRAFT") as EventStatus;
   const isVisible = formData.get("isVisible") === "true";
   const deliveryEnabled = formData.get("deliveryEnabled") === "true";
+  const deliveryFeeCents = parseEuroToCents(String(formData.get("deliveryFee") ?? ""));
+  const deliveryPostcodes = String(formData.get("deliveryPostcodes") ?? "").trim();
+  const postcodeRules = parsePostcodeRules(deliveryPostcodes);
   const primaryColor = String(formData.get("primaryColor") ?? "").trim();
   // Alleen meesturen als expliciet aangevinkt — zie de toelichting bij het checkbox-veld
   // in event-form-fields.tsx. Ongevinkt = geen override, de pagina valt terug op de
@@ -87,6 +94,10 @@ function parseEventForm(formData: FormData): ParsedEventForm | { error: string }
     return { error: "Ongeldig antwoordadres." };
   }
   if (!startsAtRaw) return { error: "Vul een startdatum/-tijd in." };
+  if (deliveryFeeCents === null) return { error: "Ongeldige bezorgkosten — vul een bedrag in, bv. 2,50." };
+  if (postcodeRules.invalid.length > 0) {
+    return { error: `Onbekende postcode(s) bij bezorgen: ${postcodeRules.invalid.join(", ")}.` };
+  }
   if (!VALID_STATUSES.includes(status)) return { error: "Ongeldige status." };
 
   return {
@@ -103,6 +114,8 @@ function parseEventForm(formData: FormData): ParsedEventForm | { error: string }
     status,
     isVisible,
     deliveryEnabled,
+    deliveryFeeCents,
+    deliveryPostcodes: deliveryPostcodes || null,
     theme: { primaryColor, backgroundColor, accentColor, dark, preset, fontHeading, fontBody },
   };
 }

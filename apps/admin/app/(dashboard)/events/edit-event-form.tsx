@@ -22,6 +22,8 @@ interface EventDefaults {
   status: string;
   isVisible: boolean;
   deliveryEnabled: boolean;
+  deliveryFee: string;
+  deliveryPostcodes: string;
   primaryColor: string;
   backgroundColor: string;
   accentColor: string;

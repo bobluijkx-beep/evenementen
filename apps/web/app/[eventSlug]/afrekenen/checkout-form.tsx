@@ -5,7 +5,10 @@ import { Fragment, useState } from "react";
 import Link from "next/link";
 import { AddressFields, Button, Card, CardContent, Input, Label, buttonVariants } from "@lions/ui";
 import { useCart } from "../cart-context";
+import { isPostcodeInDeliveryArea, normalizePostcode } from "@lions/core/utils/address";
 import { lookupAddress, startCheckout } from "../actions";
+
+const euro = (cents: number) => `€${(cents / 100).toFixed(2).replace(".", ",")}`;
 
 export function CheckoutForm({
   eventId,
@@ -13,6 +16,8 @@ export function CheckoutForm({
   error,
   deliveryEnabled = false,
   pickupInfo = "",
+  deliveryFeeCents = 0,
+  deliveryPostcodes = "",
 }: {
   eventId: string;
   eventSlug: string;
@@ -21,11 +26,19 @@ export function CheckoutForm({
   deliveryEnabled?: boolean;
   /** Waar en wanneer ophalen (admin → Website), getoond bij de keuze "Afhalen". */
   pickupInfo?: string;
+  /** Bezorgkosten per bestelling (0 = gratis). */
+  deliveryFeeCents?: number;
+  /** Bezorggebied als tekst, bv. "2251-2253, 2235"; leeg = overal. */
+  deliveryPostcodes?: string;
 }) {
   const { items, totalCents, tierSummaries } = useCart();
   const href = useEventHref(eventSlug);
   const [method, setMethod] = useState<"pickup" | "delivery">("pickup");
   const delivery = deliveryEnabled && method === "delivery";
+  const [postcode, setPostcode] = useState("");
+  const outsideArea =
+    delivery && !!normalizePostcode(postcode) && !isPostcodeInDeliveryArea(postcode, deliveryPostcodes);
+  const feeCents = delivery ? deliveryFeeCents : 0;
 
   if (items.length === 0) {
     return (
@@ -73,9 +86,15 @@ export function CheckoutForm({
                   <span>−€{(summary.discountCents / 100).toFixed(2)}</span>
                 </div>
               ))}
+              {delivery && (
+                <div className="flex items-center justify-between text-sm">
+                  <span>Bezorgkosten</span>
+                  <span>{feeCents > 0 ? `€${(feeCents / 100).toFixed(2)}` : "gratis"}</span>
+                </div>
+              )}
               <div className="mt-2 flex items-center justify-between border-t border-border pt-2 text-sm font-medium">
                 <span>Totaal</span>
-                <span>€{(totalCents / 100).toFixed(2)}</span>
+                <span>€{((totalCents + feeCents) / 100).toFixed(2)}</span>
               </div>
             </CardContent>
           </Card>
@@ -99,6 +118,11 @@ export function CheckoutForm({
           {error === "address" && (
             <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
               Vul je volledige bezorgadres in: postcode, huisnummer, straat en plaats.
+            </p>
+          )}
+          {error === "area" && (
+            <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
+              Op dit adres bezorgen we helaas niet. Kies voor afhalen of een ander adres.
             </p>
           )}
           {error === "unknown" && (
@@ -155,7 +179,16 @@ export function CheckoutForm({
                   {(
                     [
                       ["pickup", "Afhalen", pickupInfo || "Je haalt de bestelling zelf op."],
-                      ["delivery", "Thuisbezorgen", "We bezorgen de bestelling bij je thuis."],
+                      [
+                        "delivery",
+                        "Thuisbezorgen",
+                        [
+                          `We bezorgen de bestelling bij je thuis (${deliveryFeeCents > 0 ? `bezorgkosten ${euro(deliveryFeeCents)}` : "gratis"}).`,
+                          deliveryPostcodes.trim() ? `Alleen in postcodegebied ${deliveryPostcodes.trim()}.` : "",
+                        ]
+                          .filter(Boolean)
+                          .join("\n"),
+                      ],
                     ] as const
                   ).map(([value, label, info]) => (
                     <label
@@ -182,7 +215,12 @@ export function CheckoutForm({
                 {delivery && (
                   <div className="flex flex-col gap-2">
                     <h3 className="text-sm font-medium">Bezorgadres</h3>
-                    <AddressFields lookup={lookupAddress} required />
+                    <AddressFields lookup={lookupAddress} required onPostcodeChange={setPostcode} />
+                    {outsideArea && (
+                      <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
+                        Op deze postcode bezorgen we helaas niet. Kies voor afhalen.
+                      </p>
+                    )}
                   </div>
                 )}
               </CardContent>
@@ -195,7 +233,7 @@ export function CheckoutForm({
               leesbare lichte-op-lichte combinatie opleverde. primary/primary-foreground is
               wél altijd als bij elkaar passend paar ontworpen (zie de toelichting in
               layout.tsx over donkere thema's). */}
-          <Button type="submit" size="lg">
+          <Button type="submit" size="lg" disabled={outsideArea}>
             Afrekenen met iDeal
           </Button>
           {/* eslint-disable-next-line @next/next/no-img-element */}

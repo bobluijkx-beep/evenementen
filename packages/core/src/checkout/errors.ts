@@ -18,3 +18,11 @@ export class InvalidDonationAmountError extends Error {
     this.name = "InvalidDonationAmountError";
   }
 }
+
+/** Bezorgen gekozen voor een postcode buiten het bezorggebied van het evenement. */
+export class DeliveryAreaError extends Error {
+  constructor() {
+    super("Op deze postcode wordt niet bezorgd.");
+    this.name = "DeliveryAreaError";
+  }
+}

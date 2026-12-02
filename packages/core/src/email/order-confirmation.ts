@@ -30,6 +30,7 @@ type OrderWithRelations = {
   deliveryHouseNumberAddition: string | null;
   deliveryPostcode: string | null;
   deliveryCity: string | null;
+  deliveryFeeCents: number;
   eventId: string;
   totalCents: number;
   event: {
@@ -111,6 +112,15 @@ function orderLinesTableHtml(order: OrderWithRelations): string {
       `</tr>`
     );
   });
+  if (order.isDelivery) {
+    rows.push(
+      `<tr>` +
+        `<td style="padding:4px 12px 4px 0;vertical-align:middle;width:48px;"><div style="width:48px;height:1px;"></div></td>` +
+        `<td style="padding:4px 12px 4px 0;vertical-align:middle;">Bezorgkosten</td>` +
+        `<td style="padding:4px 0;vertical-align:middle;text-align:right;white-space:nowrap;">${order.deliveryFeeCents > 0 ? euro(order.deliveryFeeCents) : "gratis"}</td>` +
+        `</tr>`,
+    );
+  }
   return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;margin:4px 0 12px;">${rows.join("")}</table>`;
 }
 
@@ -306,6 +316,7 @@ export async function sendOrderConfirmationEmail(orderId: string): Promise<void>
         totalCents: order.totalCents,
         pickupInfo: readEventSite(order.event.site).pickupInfo,
         deliveryAddressLines: order.isDelivery ? deliveryLines(order) : undefined,
+        deliveryFeeCents: order.isDelivery ? order.deliveryFeeCents : undefined,
       });
       attachments.push({
         filename: `${order.isDelivery ? "bezorgbewijs" : "afhaalbewijs"}-${shortOrderNumber(order.id)}.pdf`,

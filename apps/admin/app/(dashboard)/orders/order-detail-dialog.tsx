@@ -237,6 +237,14 @@ export function OrderDetailDialog({ orderId }: { orderId: string }) {
                     <span className="text-muted-foreground">{fmtEuro(item.unitPriceCents * item.quantity)}</span>
                   </li>
                 ))}
+                {detail.isDelivery && (
+                  <li className="flex items-center justify-between">
+                    <span>Bezorgkosten</span>
+                    <span className="text-muted-foreground">
+                      {detail.deliveryFeeCents > 0 ? fmtEuro(detail.deliveryFeeCents) : "gratis"}
+                    </span>
+                  </li>
+                )}
               </ul>
             </div>
 

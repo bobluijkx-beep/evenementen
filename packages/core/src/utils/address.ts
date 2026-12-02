@@ -57,3 +57,53 @@ export function formatAddressLines(a: AddressParts): string[] {
   const line2 = [a.postcode ? formatPostcode(a.postcode) : "", a.city].filter(Boolean).join(" ");
   return [line1, line2].filter(Boolean);
 }
+
+/* ---- Bezorggebied ------------------------------------------------------------------------------ */
+
+interface PostcodeRule {
+  /** 4 = alleen de cijfers vergelijken, 6 = de hele postcode. */
+  length: 4 | 6;
+  from: string;
+  to: string;
+}
+
+/** Leest een lijst als "2251-2253, 2235, 2252AB, 2252AA-2252AZ" (komma, puntkomma of nieuwe regel
+ * ertussen). Geeft de regels en de stukken die niet te lezen waren. */
+export function parsePostcodeRules(text: string): { rules: PostcodeRule[]; invalid: string[] } {
+  const rules: PostcodeRule[] = [];
+  const invalid: string[] = [];
+  for (const raw of text.split(/[,;\n]+/)) {
+    const token = raw.trim();
+    if (!token) continue;
+    const t = token.toUpperCase().replace(/\s+/g, "").replace(/[–—]/g, "-");
+    let m: RegExpMatchArray | null;
+    if ((m = t.match(/^([1-9][0-9]{3})$/))) rules.push({ length: 4, from: m[1], to: m[1] });
+    else if ((m = t.match(/^([1-9][0-9]{3})-([1-9][0-9]{3})$/)))
+      rules.push({ length: 4, from: m[1] < m[2] ? m[1] : m[2], to: m[1] < m[2] ? m[2] : m[1] });
+    else if ((m = t.match(/^([1-9][0-9]{3}[A-Z]{2})$/))) rules.push({ length: 6, from: m[1], to: m[1] });
+    else if ((m = t.match(/^([1-9][0-9]{3}[A-Z]{2})-([1-9][0-9]{3}[A-Z]{2})$/)))
+      rules.push({ length: 6, from: m[1] < m[2] ? m[1] : m[2], to: m[1] < m[2] ? m[2] : m[1] });
+    else invalid.push(token);
+  }
+  return { rules, invalid };
+}
+
+/** Valt de postcode binnen het bezorggebied? Een leeg gebied = overal bezorgen. */
+export function isPostcodeInDeliveryArea(postcodeInput: string, areaText: string | null | undefined): boolean {
+  const { rules } = parsePostcodeRules(areaText ?? "");
+  if (rules.length === 0) return true;
+  const pc = normalizePostcode(postcodeInput);
+  if (!pc) return false;
+  return rules.some((r) => {
+    const value = r.length === 4 ? pc.slice(0, 4) : pc;
+    return value >= r.from && value <= r.to;
+  });
+}
+
+/** "€ 2,50" -> 250; null als het geen bedrag is. Leeg = 0. */
+export function parseEuroToCents(input: string): number | null {
+  const t = input.trim().replace(/[€\s]/g, "").replace(",", ".");
+  if (!t) return 0;
+  if (!/^[0-9]+(\.[0-9]{1,2})?$/.test(t)) return null;
+  return Math.round(Number(t) * 100);
+}

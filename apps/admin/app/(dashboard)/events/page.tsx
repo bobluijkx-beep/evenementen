@@ -43,6 +43,8 @@ export default async function EventsPage() {
               status: event.status,
               isVisible: event.isVisible,
               deliveryEnabled: event.deliveryEnabled,
+              deliveryFee: event.deliveryFeeCents ? (event.deliveryFeeCents / 100).toFixed(2).replace(".", ",") : "",
+              deliveryPostcodes: event.deliveryPostcodes ?? "",
               primaryColor: str(theme.primaryColor),
               backgroundColor: str(theme.backgroundColor),
               accentColor: str(theme.accentColor),

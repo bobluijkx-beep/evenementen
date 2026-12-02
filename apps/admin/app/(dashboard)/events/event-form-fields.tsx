@@ -22,6 +22,8 @@ export function EventFormFields({
     status: string;
     isVisible: boolean;
     deliveryEnabled: boolean;
+    deliveryFee: string;
+    deliveryPostcodes: string;
     primaryColor: string;
     backgroundColor: string;
     accentColor: string;
@@ -47,6 +49,8 @@ export function EventFormFields({
     status: "DRAFT",
     isVisible: true,
     deliveryEnabled: false,
+    deliveryFee: "",
+    deliveryPostcodes: "",
     primaryColor: "#1d4ed8",
     backgroundColor: "#ffffff",
     accentColor: "#f59e0b",
@@ -186,6 +190,35 @@ export function EventFormFields({
           Aan: bij afrekenen kiest de koper tussen afhalen en bezorgen aan huis. Bij bezorgen vragen we het adres
           (ingevuld via postcode en huisnummer) en een telefoonnummer. Uit: alleen afhalen.
         </p>
+        <div className="mt-2 flex flex-wrap gap-4">
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="deliveryFee">Bezorgkosten per bestelling (€)</Label>
+            <Input
+              id="deliveryFee"
+              type="text"
+              inputMode="decimal"
+              name="deliveryFee"
+              defaultValue={d.deliveryFee}
+              placeholder="0,00 = gratis"
+              className="w-40"
+            />
+          </div>
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="deliveryPostcodes">Alleen bezorgen in postcodes</Label>
+            <Input
+              id="deliveryPostcodes"
+              type="text"
+              name="deliveryPostcodes"
+              defaultValue={d.deliveryPostcodes}
+              placeholder="bv. 2251-2253, 2235"
+              className="w-80"
+            />
+            <p className="max-w-sm text-xs text-muted-foreground">
+              Komma ertussen. Een cijfergroep (2252), een reeks (2251-2253) of een hele postcode (2252AB). Leeg = overal
+              bezorgen.
+            </p>
+          </div>
+        </div>
       </div>
       <fieldset className="flex w-full flex-col gap-3 rounded-lg border border-border p-3">
         <legend className="px-1 text-xs font-medium text-muted-foreground">Huisstijl</legend>
