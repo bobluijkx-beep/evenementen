@@ -1,5 +1,6 @@
 "use client";
 
+import { useEventHref } from "../../event-path-context";
 import Link from "next/link";
 import { useState } from "react";
 import { Button, buttonVariants } from "@lions/ui";
@@ -16,6 +17,7 @@ export function AddToCartButton({
   eventSlug: string;
 }) {
   const { addItem } = useCart();
+  const href = useEventHref(eventSlug);
   const [quantity, setQuantity] = useState(1);
   const [added, setAdded] = useState(false);
 
@@ -33,7 +35,7 @@ export function AddToCartButton({
       {added && (
         <>
           <span className="text-sm text-primary">Toegevoegd!</span>
-          <Link href={`/${eventSlug}/winkelwagen`} className={buttonVariants()}>
+          <Link href={href("/winkelwagen")} className={buttonVariants()}>
             Naar de winkelwagen
           </Link>
         </>

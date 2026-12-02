@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { prisma, getAvailableTicketCount } from "@lions/core";
 import { PageBlocksList, HeroFrame, buttonVariants } from "@lions/ui";
 import { getPublicEvent } from "@/lib/get-event";
+import { eventHref, getEventBasePath } from "@/lib/event-path";
 import { UnsubscribeSuccessDialog } from "./unsubscribe-success-dialog";
 import { OrderConfirmationDialog } from "./order-confirmation-dialog";
 import { SongRequestSuccessDialog } from "./song-request-success-dialog";
@@ -24,6 +25,7 @@ export default async function EventPage({
 
   const event = await getPublicEvent(eventSlug);
   if (!event) notFound();
+  const basePath = await getEventBasePath(event);
 
   const [pageBlocks, availableTickets, donationProduct, ticketProductCount] = await Promise.all([
     prisma.pageBlock.findMany({
@@ -60,7 +62,7 @@ export default async function EventPage({
           {event.startsAt.toLocaleDateString("nl-NL", { dateStyle: "full", timeZone: "Europe/Amsterdam" })}
           {event.venue ? ` — ${event.venue}` : ""}
         </p>
-        <Link href={`/${eventSlug}/producten`} className={buttonVariants({ size: "lg", className: "mt-6" })}>
+        <Link href={eventHref(basePath, "/producten")} className={buttonVariants({ size: "lg", className: "mt-6" })}>
           {/* Een productverkoop zonder tickets (bv. oliebollen) heeft het niet over tickets. */}
           {ticketProductCount > 0 ? "Bekijk tickets & producten" : "Bekijk producten"}
         </Link>
@@ -71,7 +73,7 @@ export default async function EventPage({
           event daadwerkelijk een actief donatieproduct heeft. */}
       {donationProduct && (
         <div className="mt-6 text-center">
-          <Link href={`/${eventSlug}/producten#donaties`} className={buttonVariants({ size: "lg" })}>
+          <Link href={eventHref(basePath, "/producten#donaties")} className={buttonVariants({ size: "lg" })}>
             Doe een donatie
           </Link>
         </div>

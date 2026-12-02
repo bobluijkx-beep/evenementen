@@ -54,6 +54,8 @@ export async function createOrder(params: {
   // onderliggende producten, zodat voorraad/tickets/dashboardcijfers via de bestaande
   // per-Product-logica blijven lopen (zie packages/core/src/products/bundles.ts).
   bundleItems?: CreateOrderBundleItem[];
+  /** Publieke URL van het evenement (getEventPublicUrl), bv. https://www.oliebollenlions.nl of
+   * https://lionsfeest.nl/feest — Mollie stuurt de koper terug naar <redirectBaseUrl>/bedankt. */
   redirectBaseUrl: string;
   webhookBaseUrl: string;
   // Afkomstig uit het feest_ref-cookie (zie apps/web/middleware.ts), dus onbetrouwbare
@@ -291,7 +293,7 @@ export async function createOrder(params: {
       totalCents,
       currency,
       description: `${event.name} — bestelling ${orderId}`,
-      redirectUrl: `${params.redirectBaseUrl}/${event.slug}/bedankt?order=${orderId}`,
+      redirectUrl: `${params.redirectBaseUrl}/bedankt?order=${orderId}`,
       webhookUrl: `${params.webhookBaseUrl}/api/mollie/webhook`,
     });
 

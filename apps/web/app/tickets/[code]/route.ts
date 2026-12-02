@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { prisma, getEventBaseUrl, getWebBaseUrl, readEventThemeAssets } from "@lions/core";
+import { prisma, getEventPublicUrl, getWebBaseUrl, readEventThemeAssets } from "@lions/core";
 import { stripHtml } from "@/lib/strip-html";
 
 const REF_COOKIE_NAME = "feest_ref";
@@ -41,7 +41,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
   if (!campaign) return NextResponse.redirect(new URL("/", getWebBaseUrl()));
 
-  const destination = new URL(`/${campaign.event.slug}/producten`, getEventBaseUrl(campaign.event));
+  const destination = new URL(`${getEventPublicUrl(campaign.event)}/producten`);
 
   const userAgent = request.headers.get("user-agent") ?? "";
   if (CRAWLER_UA_PATTERN.test(userAgent)) {

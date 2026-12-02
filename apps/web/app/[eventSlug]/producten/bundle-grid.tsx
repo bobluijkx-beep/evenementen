@@ -2,14 +2,14 @@ import Link from "next/link";
 import { Card, CardContent, Badge } from "@lions/ui";
 import type { StorefrontBundle } from "@lions/core";
 
-export function BundleGrid({ bundles, eventSlug }: { bundles: StorefrontBundle[]; eventSlug: string }) {
+export function BundleGrid({ bundles, basePath }: { bundles: StorefrontBundle[]; basePath: string }) {
   return (
     <div className="flex flex-wrap justify-center gap-4">
       {bundles.map((bundle) => (
         <Link
           className="w-[calc(50%-0.5rem)] sm:w-[calc(33.333%-0.667rem)] lg:w-[calc(25%-0.75rem)]"
           key={bundle.id}
-          href={`/${eventSlug}/producten/combi/${bundle.id}`}
+          href={`${basePath}/producten/combi/${bundle.id}`}
         >
           <Card className="h-full gap-0 overflow-hidden p-0">
             <div className="aspect-square w-full bg-muted">

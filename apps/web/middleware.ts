@@ -4,12 +4,13 @@ import { isSameSiteHost } from "@lions/core/utils/event-domain";
 /**
  * Domeinrouting per evenement (Event.domain, in te stellen in de admin bij Evenementen):
  *
- * - Op het eigen domein van een evenement (bv. www.oliebollenlions.nl) toont "/" meteen dat
- *   evenement; de paden eronder blijven /<slug>/... zoals op het hoofddomein. Paden van andere
- *   evenementen gaan naar het hoofddomein, zodat elk domein alleen "zijn" evenement laat zien.
+ * - Op het eigen domein van een evenement (bv. www.oliebollenlions.nl) staat alles zonder slug:
+ *   /, /producten, /winkelwagen worden intern /<slug>, /<slug>/producten, ... (rewrite). Een oud
+ *   adres mét slug gaat met een redirect naar het korte adres; paden van andere evenementen gaan
+ *   naar het domein waar ze thuishoren, zodat elk domein alleen "zijn" evenement laat zien.
  * - Op het hoofddomein (NEXT_PUBLIC_WEB_URL, lionsfeest.nl) gaat /<slug>/... van een evenement mét
- *   eigen domein door naar dat domein, met hetzelfde pad (oude links en Mollie-terugkeer blijven
- *   dus werken).
+ *   eigen domein door naar dat domein, als kort adres (oude links en Mollie-terugkeer blijven
+ *   dus werken). Links in de site zelf kiezen het juiste voorvoegsel via lib/event-path.ts.
  * - Gedeelde pagina's (afmelden, contact, ticketlinks, songverzoeken) werken op elk domein.
  * - Lokaal en op *.vercel.app gebeurt niets, en als de domeinlijst niet op te halen is ook niet.
  */
@@ -29,7 +30,8 @@ const CACHE_MS = 60_000;
 
 interface EventDomain {
   slug: string;
-  domain: string;
+  /** Null = geen eigen domein (alleen bereikbaar als hoofddomein/<slug>). */
+  domain: string | null;
 }
 
 let cache: { at: number; events: EventDomain[] } | null = null;
@@ -55,6 +57,12 @@ function firstSegment(pathname: string): string {
   return pathname.split("/")[1] ?? "";
 }
 
+/** "/oliebol/producten" -> "/producten", "/oliebol" -> "/". */
+function stripFirstSegment(pathname: string): string {
+  const rest = pathname.split("/").slice(2).join("/");
+  return `/${rest}`;
+}
+
 export async function middleware(request: NextRequest) {
   const host = (request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? "").toLowerCase();
   if (!host || host.startsWith("localhost") || host.startsWith("127.0.0.1") || host.endsWith(".vercel.app")) {
@@ -68,25 +76,36 @@ export async function middleware(request: NextRequest) {
   if (events.length === 0) return NextResponse.next();
 
   const mainUrl = process.env.NEXT_PUBLIC_WEB_URL ?? "";
-  const ownEvent = events.find((e) => isSameSiteHost(host, e.domain));
+  const ownEvent = events.find((e) => e.domain && isSameSiteHost(host, e.domain));
+  const segment = firstSegment(pathname);
 
   if (ownEvent) {
-    if (pathname === "/") {
-      return NextResponse.rewrite(new URL(`/${ownEvent.slug}`, request.url));
+    // Oude link met slug (www.oliebollenlions.nl/oliebol/producten): naar het korte adres.
+    if (segment === ownEvent.slug) {
+      return NextResponse.redirect(new URL(`${stripFirstSegment(pathname)}${search}`, request.url), 308);
     }
-    if (firstSegment(pathname) === ownEvent.slug) return NextResponse.next();
-    // Pad van een ander evenement of van de clubsite: naar het domein waar het thuishoort.
-    const other = events.find((e) => e.slug === firstSegment(pathname));
-    const target = other ? `https://${other.domain}` : mainUrl;
-    if (!target) return NextResponse.next();
-    return NextResponse.redirect(new URL(`${pathname}${search}`, target), 307);
+    // Pad van een ander evenement: naar het domein waar het thuishoort.
+    const other = events.find((e) => e.slug === segment);
+    if (other) {
+      const target = other.domain
+        ? new URL(`${stripFirstSegment(pathname)}${search}`, `https://${other.domain}`)
+        : mainUrl
+          ? new URL(`${pathname}${search}`, mainUrl)
+          : null;
+      return target ? NextResponse.redirect(target, 307) : NextResponse.next();
+    }
+    // Kort adres (/, /producten, /winkelwagen, ...): intern de pagina van dit evenement tonen; de
+    // adresbalk blijft kort. Query (?bestelling=...) blijft behouden.
+    const url = request.nextUrl.clone();
+    url.pathname = `/${ownEvent.slug}${pathname === "/" ? "" : pathname}`;
+    return NextResponse.rewrite(url);
   }
 
   // Hoofddomein (of een ander domein dat naar deze site wijst): evenementen met een eigen domein
-  // daarheen sturen.
-  const moved = events.find((e) => e.slug === firstSegment(pathname));
+  // daarheen sturen, met het korte adres.
+  const moved = events.find((e) => e.domain && e.slug === segment);
   if (moved) {
-    return NextResponse.redirect(new URL(`${pathname}${search}`, `https://${moved.domain}`), 307);
+    return NextResponse.redirect(new URL(`${stripFirstSegment(pathname)}${search}`, `https://${moved.domain}`), 307);
   }
   return NextResponse.next();
 }

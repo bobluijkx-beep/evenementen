@@ -1,5 +1,6 @@
 "use client";
 
+import { useEventHref } from "../event-path-context";
 import Link from "next/link";
 import { useState } from "react";
 import { Button, Card, CardContent, Input, Label, buttonVariants } from "@lions/ui";
@@ -33,6 +34,7 @@ export function DonationModule({
   eventSlug: string;
 }) {
   const { items, setItem, removeItem } = useCart();
+  const href = useEventHref(eventSlug);
   const inCart = items.find((i) => i.productId === productId);
 
   const [selectedPreset, setSelectedPreset] = useState<number | null>(null);
@@ -131,7 +133,7 @@ export function DonationModule({
           {added && (
             <>
               <span className="text-sm text-primary">Toegevoegd!</span>
-              <Link href={`/${eventSlug}/winkelwagen`} className={buttonVariants()}>
+              <Link href={href("/winkelwagen")} className={buttonVariants()}>
                 Naar de winkelwagen
               </Link>
             </>

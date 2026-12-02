@@ -6,11 +6,11 @@ import { prisma } from "@lions/core";
 // gewijzigd domein in de admin mag best even duren voordat het meetelt.
 export const dynamic = "force-dynamic";
 
-/** Welke evenementen een eigen domein hebben (Event.domain), voor de domeinrouting in
- * middleware.ts. Alleen slug + domein — beide zijn toch al openbaar. */
+/** Slug en eventueel eigen domein (Event.domain) van de gepubliceerde evenementen, voor de
+ * domeinrouting in middleware.ts. Alleen slug + domein — beide zijn toch al openbaar. */
 export async function GET() {
   const events = await prisma.event.findMany({
-    where: { domain: { not: null } },
+    where: { OR: [{ status: "PUBLISHED" }, { domain: { not: null } }] },
     select: { slug: true, domain: true },
   });
   return NextResponse.json(events, {

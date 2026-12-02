@@ -12,6 +12,16 @@ export function getWebBaseUrl(): string {
  * keuzelink, terugkeer na betalen): het eigen domein van het evenement als dat is ingesteld, anders
  * het hoofddomein. Paden blijven gelijk (/<slug>/...), zodat beide domeinen dezelfde links bedienen.
  * Lokaal (localhost) altijd het hoofddomein, anders zou een test naar het live domein springen. */
+/** Volledige publieke URL van een evenement, zonder afsluitende slash: het eigen domein
+ * (https://www.oliebollenlions.nl — daar staat alles zonder /<slug>) of het hoofddomein met de
+ * slug (https://lionsfeest.nl/feest). Lokaal altijd het hoofddomein + slug. Paden binnen het
+ * evenement plak je erachter: `${getEventPublicUrl(event)}/producten`. */
+export function getEventPublicUrl(event: { slug: string; domain: string | null }): string {
+  const base = getWebBaseUrl();
+  if (event.domain && !base.includes("localhost")) return `https://${event.domain}`;
+  return `${base}/${event.slug}`;
+}
+
 export function getEventBaseUrl(event: { domain: string | null } | null | undefined): string {
   const base = getWebBaseUrl();
   if (!event?.domain || base.includes("localhost")) return base;

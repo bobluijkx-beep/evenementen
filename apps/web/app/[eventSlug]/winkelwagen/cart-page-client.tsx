@@ -1,5 +1,6 @@
 "use client";
 
+import { useEventHref } from "../event-path-context";
 import Link from "next/link";
 import { Button, Card, CardContent, buttonVariants } from "@lions/ui";
 import { useCart } from "../cart-context";
@@ -15,12 +16,13 @@ export function CartPageClient({
   reminderText: string;
 }) {
   const { items, updateQuantity, removeItem, totalCents, tierSummaries } = useCart();
+  const href = useEventHref(eventSlug);
 
   if (items.length === 0) {
     return (
       <main className="mx-auto max-w-2xl px-4 py-12 text-center md:max-w-4xl lg:max-w-6xl">
         <p className="text-sm text-muted-foreground">Je winkelwagen is leeg.</p>
-        <Link href={`/${eventSlug}/producten`} className={buttonVariants({ className: "mt-4" })}>
+        <Link href={href("/producten")} className={buttonVariants({ className: "mt-4" })}>
           Bekijk producten
         </Link>
       </main>
@@ -45,7 +47,7 @@ export function CartPageClient({
             <CardContent className="flex flex-wrap items-center justify-between gap-3 text-sm">
               <span>{reminderText}</span>
               <Link
-                href={`/${eventSlug}/producten#feestartikelen`}
+                href={href("/producten#feestartikelen")}
                 className={buttonVariants({ size: "sm", variant: "outline" })}
               >
                 Bekijk feestartikelen
@@ -95,12 +97,12 @@ export function CartPageClient({
         </div>
 
         <Link
-          href={`/${eventSlug}/producten`}
+          href={href("/producten")}
           className={buttonVariants({ variant: "outline", size: "lg", className: "mt-6 w-full" })}
         >
           Verder winkelen
         </Link>
-        <Link href={`/${eventSlug}/afrekenen`} className={buttonVariants({ size: "lg", className: "mt-3 w-full" })}>
+        <Link href={href("/afrekenen")} className={buttonVariants({ size: "lg", className: "mt-3 w-full" })}>
           Verder naar afrekenen
         </Link>
       </div>

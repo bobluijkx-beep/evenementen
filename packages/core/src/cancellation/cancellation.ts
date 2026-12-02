@@ -9,7 +9,7 @@ import { getEmailLayoutHtml } from "../email/get-layout";
 import { eventBrandingVars } from "../email/event-branding";
 import { getCustomPlaceholderVars } from "../email/custom-placeholders";
 import { defaultEmailTemplates } from "../email/default-templates";
-import { getEventBaseUrl } from "../utils/base-url";
+import { getEventPublicUrl } from "../utils/base-url";
 import type { SegmentRecipient } from "../email/segment";
 
 const TOKEN_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
@@ -362,13 +362,13 @@ export async function attachCancellationLinks(
     where: { id: eventId },
     select: { slug: true, cancellationDeadline: true, domain: true },
   });
-  const base = getEventBaseUrl(event);
+  const eventUrl = getEventPublicUrl(event);
   const tokenByEmail = new Map(notices.map((n) => [n.email.toLowerCase(), n.token]));
   const deadline = event.cancellationDeadline ? formatDeadline(event.cancellationDeadline) : "zo snel mogelijk";
 
   return recipients.map((r) => {
     const token = tokenByEmail.get(r.email.toLowerCase());
-    const keuzelink = token ? `${base}/${event.slug}/annulering/${token}` : `${base}/${event.slug}`;
+    const keuzelink = token ? `${eventUrl}/annulering/${token}` : eventUrl;
     return { ...r, personalization: { ...r.personalization, keuzelink, deadline } };
   });
 }

@@ -2,7 +2,15 @@
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { createOrder, EventCancelledError, InsufficientStockError, prisma, getEventBaseUrl, getWebBaseUrl } from "@lions/core";
+import { eventHref, getEventBasePath } from "@/lib/event-path";
+import {
+  createOrder,
+  EventCancelledError,
+  InsufficientStockError,
+  prisma,
+  getEventPublicUrl,
+  getWebBaseUrl,
+} from "@lions/core";
 
 export async function startCheckout(formData: FormData): Promise<void> {
   const eventId = String(formData.get("eventId") ?? "");
@@ -37,8 +45,16 @@ export async function startCheckout(formData: FormData): Promise<void> {
     .filter((entry) => entry.id.startsWith("bundle-"))
     .map((entry) => ({ bundleId: entry.id.slice("bundle-".length), quantity: entry.quantity }));
 
+  // Links terug naar de afrekenpagina: met of zonder /<slug>, afhankelijk van het domein.
+  const eventForPath = await prisma.event.findUnique({
+    where: { id: eventId || "-" },
+    select: { slug: true, domain: true },
+  });
+  const basePath = eventForPath ? await getEventBasePath(eventForPath) : `/${eventSlug}`;
+  const checkoutPage = (error: string) => eventHref(basePath, `/afrekenen?error=${error}`);
+
   if (!eventId || !buyerName || !buyerEmail || (items.length === 0 && bundleItems.length === 0)) {
-    redirect(`/${eventSlug}/afrekenen?error=stock`);
+    redirect(checkoutPage("stock"));
   }
 
   // Los van of de bestelling zelf lukt: de voorkeur die de koper nu aangeeft is meteen
@@ -52,9 +68,9 @@ export async function startCheckout(formData: FormData): Promise<void> {
 
   // Terug na betalen naar het domein van het evenement; de webhook (server-tot-server) blijft op het
   // hoofddomein, dat altijd werkt.
-  const redirectBaseUrl = getEventBaseUrl(
-    await prisma.event.findUnique({ where: { id: eventId }, select: { domain: true } }),
-  );
+  // Publieke basis-URL van het evenement: https://www.oliebollenlions.nl (eigen domein) of
+  // https://lionsfeest.nl/<slug>; Mollie stuurt de koper terug naar <basis>/bedankt.
+  const redirectBaseUrl = eventForPath ? getEventPublicUrl(eventForPath) : `${getWebBaseUrl()}/${eventSlug}`;
   const webhookBaseUrl = getWebBaseUrl();
   const mailingCampaignId = (await cookies()).get("feest_ref")?.value;
   let checkoutUrl: string | null = null;
@@ -72,11 +88,11 @@ export async function startCheckout(formData: FormData): Promise<void> {
     });
     checkoutUrl = result.checkoutUrl;
   } catch (err) {
-    if (err instanceof InsufficientStockError) redirect(`/${eventSlug}/afrekenen?error=stock`);
-    if (err instanceof EventCancelledError) redirect(`/${eventSlug}/afrekenen?error=cancelled`);
+    if (err instanceof InsufficientStockError) redirect(checkoutPage("stock"));
+    if (err instanceof EventCancelledError) redirect(checkoutPage("cancelled"));
     console.error("Checkout mislukt", err);
-    redirect(`/${eventSlug}/afrekenen?error=unknown`);
+    redirect(checkoutPage("unknown"));
   }
 
-  redirect(checkoutUrl ?? `/${eventSlug}/afrekenen?error=unknown`);
+  redirect(checkoutUrl ?? checkoutPage("unknown"));
 }

@@ -11,7 +11,7 @@ interface GridProduct {
   soldStock: number;
 }
 
-export function ProductGrid({ products, eventSlug }: { products: GridProduct[]; eventSlug: string }) {
+export function ProductGrid({ products, basePath }: { products: GridProduct[]; basePath: string }) {
   return (
     <div className="flex flex-wrap justify-center gap-4">
       {products.map((product) => {
@@ -20,7 +20,7 @@ export function ProductGrid({ products, eventSlug }: { products: GridProduct[]; 
           <Link
             className="w-[calc(50%-0.5rem)] sm:w-[calc(33.333%-0.667rem)] lg:w-[calc(25%-0.75rem)]"
             key={product.id}
-            href={`/${eventSlug}/producten/${product.id}`}
+            href={`${basePath}/producten/${product.id}`}
           >
             <Card className="h-full gap-0 overflow-hidden p-0">
               <div className="aspect-square w-full bg-muted">

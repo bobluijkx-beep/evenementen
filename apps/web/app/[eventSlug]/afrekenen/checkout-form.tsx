@@ -1,5 +1,6 @@
 "use client";
 
+import { useEventHref } from "../event-path-context";
 import { Fragment } from "react";
 import Link from "next/link";
 import { Button, Card, CardContent, Input, Label, buttonVariants } from "@lions/ui";
@@ -16,12 +17,13 @@ export function CheckoutForm({
   error?: string;
 }) {
   const { items, totalCents, tierSummaries } = useCart();
+  const href = useEventHref(eventSlug);
 
   if (items.length === 0) {
     return (
       <main className="mx-auto max-w-2xl px-4 py-12 text-center md:max-w-4xl lg:max-w-6xl">
         <p className="text-sm text-muted-foreground">Je winkelwagen is leeg.</p>
-        <Link href={`/${eventSlug}/producten`} className={buttonVariants({ className: "mt-4" })}>
+        <Link href={href("/producten")} className={buttonVariants({ className: "mt-4" })}>
           Bekijk producten
         </Link>
       </main>

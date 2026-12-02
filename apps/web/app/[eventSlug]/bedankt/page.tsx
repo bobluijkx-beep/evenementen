@@ -1,6 +1,8 @@
 import { notFound, redirect } from "next/navigation";
 import { prisma, processMolliePaymentWebhook } from "@lions/core";
 import { Card, CardContent } from "@lions/ui";
+import { getPublicEvent } from "@/lib/get-event";
+import { eventHref, getEventBasePath } from "@/lib/event-path";
 
 const PENDING_COPY = {
   title: "Betaling wordt verwerkt…",
@@ -55,7 +57,9 @@ export default async function ThankYouPage({
     // onderweg" zou dan misleidend zijn, vandaar de aparte "paid_no_tickets"-sleutel.
     const statusKey =
       status === "PAID" && order?._count.tickets === 0 ? "paid_no_tickets" : (TERMINAL_STATUS_KEY[status] ?? "paid");
-    redirect(`/${eventSlug}?bestelling=${statusKey}`);
+    const event = await getPublicEvent(eventSlug);
+    const basePath = event ? await getEventBasePath(event) : `/${eventSlug}`;
+    redirect(eventHref(basePath, `?bestelling=${statusKey}`));
   }
 
   return (

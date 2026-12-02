@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { prisma, listActiveBundlesForEvent } from "@lions/core";
 import { getPublicEvent } from "@/lib/get-event";
+import { getEventBasePath } from "@/lib/event-path";
 import { ProductGrid } from "./product-grid";
 import { BundleGrid } from "./bundle-grid";
 import { DonationModule } from "./donation-module";
@@ -9,6 +10,7 @@ export default async function ProductsPage({ params }: { params: Promise<{ event
   const { eventSlug } = await params;
   const event = await getPublicEvent(eventSlug);
   if (!event) notFound();
+  const basePath = await getEventBasePath(event);
 
   if (event.isCancelled) {
     return (
@@ -44,14 +46,14 @@ export default async function ProductsPage({ params }: { params: Promise<{ event
       {bundles.length > 0 && (
         <div className="mt-6">
           <h2 className="mb-3 font-heading text-base font-medium">Combi&apos;s</h2>
-          <BundleGrid bundles={bundles} eventSlug={eventSlug} />
+          <BundleGrid bundles={bundles} basePath={basePath} />
         </div>
       )}
 
       {ticketProducts.length > 0 && (
         <div className="mt-6">
           <h2 className="mb-3 font-heading text-base font-medium">Tickets</h2>
-          <ProductGrid products={ticketProducts} eventSlug={eventSlug} />
+          <ProductGrid products={ticketProducts} basePath={basePath} />
         </div>
       )}
 
@@ -64,7 +66,7 @@ export default async function ProductsPage({ params }: { params: Promise<{ event
           {ticketProducts.length > 0 && (
             <h2 className="mb-3 font-heading text-base font-medium">Feestartikelen</h2>
           )}
-          <ProductGrid products={merchProducts} eventSlug={eventSlug} />
+          <ProductGrid products={merchProducts} basePath={basePath} />
         </div>
       )}
 

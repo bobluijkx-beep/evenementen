@@ -5,6 +5,8 @@ import { getEventThemeStyle } from "@/lib/event-theme-style";
 import { HOME_EVENT_SLUG } from "@/lib/site-config";
 import { CartProvider } from "../[eventSlug]/cart-context";
 import { StorefrontHeader } from "../[eventSlug]/storefront-header";
+import { EventPathProvider } from "../[eventSlug]/event-path-context";
+import { getEventBasePath } from "@/lib/event-path";
 
 // Voorkomt dat Next.js deze route-groep tijdens `next build` probeert statisch te
 // prerenderen: getPublicEvent hieronder doet een echte databasequery, en Turborepo geeft
@@ -32,16 +34,19 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
 
   const { style, isDark, logoUrl, decoration } = getEventThemeStyle(homeEvent.theme);
   const tierGroups = await getTierGroupConfigs(homeEvent.id);
+  const basePath = await getEventBasePath(homeEvent);
 
   return (
     <div className={cn("min-h-screen bg-background text-foreground", isDark && "dark")} style={style}>
       {isDark && <Starfield />}
       {decoration === "fireworks" && <Fireworks />}
       <div className="relative z-0">
-        <CartProvider eventSlug={HOME_EVENT_SLUG} tierGroups={tierGroups}>
-          <StorefrontHeader eventSlug={HOME_EVENT_SLUG} eventName={homeEvent.name} logoUrl={logoUrl} />
-          {children}
-        </CartProvider>
+        <EventPathProvider basePath={basePath}>
+          <CartProvider eventSlug={HOME_EVENT_SLUG} tierGroups={tierGroups}>
+            <StorefrontHeader eventSlug={HOME_EVENT_SLUG} eventName={homeEvent.name} logoUrl={logoUrl} />
+            {children}
+          </CartProvider>
+        </EventPathProvider>
       </div>
     </div>
   );

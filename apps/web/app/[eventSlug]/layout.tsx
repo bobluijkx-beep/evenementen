@@ -7,24 +7,20 @@ import { getEventThemeStyle } from "@/lib/event-theme-style";
 import { stripHtml } from "@/lib/strip-html";
 import { CartProvider } from "./cart-context";
 import { StorefrontHeader } from "./storefront-header";
+import { EventPathProvider } from "./event-path-context";
+import { getEventBasePath } from "@/lib/event-path";
 
 /** Open Graph-tags voor deze event-tak — zonder deze had elke gedeelde link (WhatsApp/
  * Facebook-deellinks, share-links.ts) een lege/generieke voorbeeldkaart in plaats van de
  * eventnaam + sfeerfoto, wat een "deel dit met vrienden"-link in een mailing nogal
  * onaantrekkelijk zou maken. */
-export async function generateMetadata({
-  params,
-}: {
-  params: Promise<{ eventSlug: string }>;
-}): Promise<Metadata> {
+export async function generateMetadata({ params }: { params: Promise<{ eventSlug: string }> }): Promise<Metadata> {
   const { eventSlug } = await params;
   const event = await getPublicEvent(eventSlug);
   if (!event) return {};
 
   const { heroImageUrl } = readEventThemeAssets(event.theme);
-  const description = event.description
-    ? stripHtml(event.description).slice(0, 160)
-    : `Doe mee met ${event.name}!`;
+  const description = event.description ? stripHtml(event.description).slice(0, 160) : `Doe mee met ${event.name}!`;
 
   return {
     title: event.name,
@@ -53,6 +49,7 @@ export default async function EventLayout({
   // event (producten/winkelwagen/afrekenen/bedankt), niet meer alleen de landingspagina.
   const { style, isDark, logoUrl, decoration } = getEventThemeStyle(event.theme);
   const tierGroups = await getTierGroupConfigs(event.id);
+  const basePath = await getEventBasePath(event);
 
   // Bij "donker thema" hergebruiken we bewust de bestaande .dark-klasse uit
   // packages/ui/src/theme.css i.p.v. losse tokens te overschrijven — die klasse geeft al
@@ -74,17 +71,19 @@ export default async function EventLayout({
           op hetzelfde stackniveau zetten lost het op (DOM-volgorde bepaalt dan, en dit
           staat na de sterrenhemel). */}
       <div className="relative z-0">
-        <CartProvider eventSlug={eventSlug} tierGroups={tierGroups}>
-          <StorefrontHeader eventSlug={eventSlug} eventName={event.name} logoUrl={logoUrl} />
-          {/* Vaste destructive-rood (net als de badge-blok, page-block-view.tsx) i.p.v. de
+        <EventPathProvider basePath={basePath}>
+          <CartProvider eventSlug={eventSlug} tierGroups={tierGroups}>
+            <StorefrontHeader eventSlug={eventSlug} eventName={event.name} logoUrl={logoUrl} />
+            {/* Vaste destructive-rood (net als de badge-blok, page-block-view.tsx) i.p.v. de
               per event overschrijfbare primary/accent: moet op elk thema opvallen. */}
-          {event.isCancelled && (
-            <div className="bg-destructive px-4 py-3 text-center text-sm font-semibold text-white">
-              {event.name} gaat helaas niet door. Heb je al een ticket? Kijk in je e-mail voor je mogelijkheden.
-            </div>
-          )}
-          {children}
-        </CartProvider>
+            {event.isCancelled && (
+              <div className="bg-destructive px-4 py-3 text-center text-sm font-semibold text-white">
+                {event.name} gaat helaas niet door. Heb je al een ticket? Kijk in je e-mail voor je mogelijkheden.
+              </div>
+            )}
+            {children}
+          </CartProvider>
+        </EventPathProvider>
       </div>
     </div>
   );
