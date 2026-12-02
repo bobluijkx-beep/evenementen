@@ -39,6 +39,7 @@ interface ParsedEventForm {
   isVisible: boolean;
   deliveryEnabled: boolean;
   deliveryFeeCents: number;
+  deliveryFreeFromCents: number | null;
   deliveryPostcodes: string | null;
   theme: Prisma.InputJsonValue;
 }
@@ -65,6 +66,8 @@ function parseEventForm(formData: FormData): ParsedEventForm | { error: string }
   const isVisible = formData.get("isVisible") === "true";
   const deliveryEnabled = formData.get("deliveryEnabled") === "true";
   const deliveryFeeCents = parseEuroToCents(String(formData.get("deliveryFee") ?? ""));
+  const deliveryFreeFromRaw = String(formData.get("deliveryFreeFrom") ?? "").trim();
+  const deliveryFreeFromCents = deliveryFreeFromRaw ? parseEuroToCents(deliveryFreeFromRaw) : null;
   const deliveryPostcodes = String(formData.get("deliveryPostcodes") ?? "").trim();
   const postcodeRules = parsePostcodeRules(deliveryPostcodes);
   const primaryColor = String(formData.get("primaryColor") ?? "").trim();
@@ -95,6 +98,9 @@ function parseEventForm(formData: FormData): ParsedEventForm | { error: string }
   }
   if (!startsAtRaw) return { error: "Vul een startdatum/-tijd in." };
   if (deliveryFeeCents === null) return { error: "Ongeldige bezorgkosten — vul een bedrag in, bv. 2,50." };
+  if (deliveryFreeFromRaw && deliveryFreeFromCents === null) {
+    return { error: "Ongeldig bedrag bij 'Gratis bezorgen vanaf' — vul een bedrag in, bv. 25,00, of laat het leeg." };
+  }
   if (postcodeRules.invalid.length > 0) {
     return { error: `Onbekende postcode(s) bij bezorgen: ${postcodeRules.invalid.join(", ")}.` };
   }
@@ -115,6 +121,7 @@ function parseEventForm(formData: FormData): ParsedEventForm | { error: string }
     isVisible,
     deliveryEnabled,
     deliveryFeeCents,
+    deliveryFreeFromCents,
     deliveryPostcodes: deliveryPostcodes || null,
     theme: { primaryColor, backgroundColor, accentColor, dark, preset, fontHeading, fontBody },
   };

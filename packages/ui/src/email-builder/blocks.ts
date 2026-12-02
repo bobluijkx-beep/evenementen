@@ -59,7 +59,8 @@ export function richText(text: string | undefined, theme: EmailTheme, size = 16)
         .replace(/\n/g, "<br>");
       // Losse placeholders die zelf HTML opleveren ({{bestelling}}, {{tickets_sectie}}, ...) niet in
       // een <p> laten staan.
-      if (/^\{\{[a-z_]+\}\}$/.test(p)) return html;
+      // {{afhaal_instructie}} is gewone tekst en krijgt dus wél de alinea-opmaak.
+      if (/^\{\{[a-z_]+\}\}$/.test(p) && p !== "{{afhaal_instructie}}") return html;
       html = `<p style="margin:0 0 14px;font-size:${size}px;line-height:1.55;color:${theme.textColor};">${html}</p>`;
       return html;
     })

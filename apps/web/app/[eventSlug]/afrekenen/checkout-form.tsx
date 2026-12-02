@@ -5,7 +5,7 @@ import { Fragment, useState } from "react";
 import Link from "next/link";
 import { AddressFields, Button, Card, CardContent, Input, Label, buttonVariants } from "@lions/ui";
 import { useCart } from "../cart-context";
-import { isPostcodeInDeliveryArea, normalizePostcode } from "@lions/core/utils/address";
+import { deliveryFeeFor, isPostcodeInDeliveryArea, normalizePostcode } from "@lions/core/utils/address";
 import { lookupAddress, startCheckout } from "../actions";
 
 const euro = (cents: number) => `€${(cents / 100).toFixed(2).replace(".", ",")}`;
@@ -17,6 +17,7 @@ export function CheckoutForm({
   deliveryEnabled = false,
   pickupInfo = "",
   deliveryFeeCents = 0,
+  deliveryFreeFromCents = null,
   deliveryPostcodes = "",
 }: {
   eventId: string;
@@ -28,6 +29,8 @@ export function CheckoutForm({
   pickupInfo?: string;
   /** Bezorgkosten per bestelling (0 = gratis). */
   deliveryFeeCents?: number;
+  /** Gratis bezorgen vanaf dit bestelbedrag (zonder donaties); null = nooit gratis. */
+  deliveryFreeFromCents?: number | null;
   /** Bezorggebied als tekst, bv. "2251-2253, 2235"; leeg = overal. */
   deliveryPostcodes?: string;
 }) {
@@ -38,7 +41,15 @@ export function CheckoutForm({
   const [postcode, setPostcode] = useState("");
   const outsideArea =
     delivery && !!normalizePostcode(postcode) && !isPostcodeInDeliveryArea(postcode, deliveryPostcodes);
-  const feeCents = delivery ? deliveryFeeCents : 0;
+  // Bestelbedrag zonder donaties (de drempel voor gratis bezorgen telt alleen producten).
+  const donationCents = items
+    .filter((item) => item.kind === "DONATION")
+    .reduce((sum, item) => sum + item.priceCents * item.quantity, 0);
+  const productsCents = totalCents - donationCents;
+  const feeSettings = { deliveryFeeCents, deliveryFreeFromCents };
+  const feeCents = delivery ? deliveryFeeFor(productsCents, feeSettings) : 0;
+  const freeFromApplies = deliveryFeeCents > 0 && deliveryFreeFromCents != null;
+  const missingForFree = freeFromApplies ? Math.max(0, deliveryFreeFromCents! - productsCents) : 0;
 
   if (items.length === 0) {
     return (
@@ -91,6 +102,11 @@ export function CheckoutForm({
                   <span>Bezorgkosten</span>
                   <span>{feeCents > 0 ? `€${(feeCents / 100).toFixed(2)}` : "gratis"}</span>
                 </div>
+              )}
+              {delivery && freeFromApplies && missingForFree > 0 && (
+                <p className="text-xs text-muted-foreground">
+                  Bestel nog voor {euro(missingForFree)} en we bezorgen gratis.
+                </p>
               )}
               <div className="mt-2 flex items-center justify-between border-t border-border pt-2 text-sm font-medium">
                 <span>Totaal</span>
@@ -183,7 +199,12 @@ export function CheckoutForm({
                         "delivery",
                         "Thuisbezorgen",
                         [
-                          `We bezorgen de bestelling bij je thuis (${deliveryFeeCents > 0 ? `bezorgkosten ${euro(deliveryFeeCents)}` : "gratis"}).`,
+                          `We bezorgen de bestelling bij je thuis (${
+                            deliveryFeeCents > 0
+                              ? `bezorgkosten ${euro(deliveryFeeCents)}${freeFromApplies ? `, gratis vanaf ${euro(deliveryFreeFromCents!)}` : ""}`
+                              : "gratis"
+                          }).`,
+                          freeFromApplies && missingForFree === 0 ? "Je bestelling wordt gratis bezorgd!" : "",
                           deliveryPostcodes.trim() ? `Alleen in postcodegebied ${deliveryPostcodes.trim()}.` : "",
                         ]
                           .filter(Boolean)

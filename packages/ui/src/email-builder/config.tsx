@@ -34,7 +34,7 @@ const align = {
 } as Field;
 
 const placeholderHelp =
-  "Tekst. Lege regel = nieuwe alinea, **vet**, [linktekst](https://...). Placeholders: {{voornaam}}, {{event_naam}}, {{bestelnummer}}, {{totaalbedrag}}, {{afhaalinfo}}, ...";
+  "Tekst. Lege regel = nieuwe alinea, **vet**, [linktekst](https://...). Placeholders: {{voornaam}}, {{event_naam}}, {{bestelnummer}}, {{totaalbedrag}}, {{afhaalinfo}}, {{afhaal_instructie}}, ...";
 
 type ImageFieldFactory = (label: string) => Field;
 
@@ -136,8 +136,8 @@ export function createEmailConfig(options: { imageField?: ImageFieldFactory; def
       label: "Infoblok (bv. afhalen)",
       fields: { title: { type: "text", label: "Titel" }, text: { type: "textarea", label: placeholderHelp } },
       defaultProps: {
-        title: "Afhalen",
-        text: "{{afhaalinfo}}\n\nNeem het afhaalbewijs (bijlage) mee; we scannen de QR-code.",
+        title: "{{afhaal_titel}}",
+        text: "{{afhaalinfo}}\n\n{{afhaal_instructie}}",
       },
       render: render("InfoBox"),
     },

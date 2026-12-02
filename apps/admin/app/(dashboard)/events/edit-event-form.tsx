@@ -23,6 +23,7 @@ interface EventDefaults {
   isVisible: boolean;
   deliveryEnabled: boolean;
   deliveryFee: string;
+  deliveryFreeFrom: string;
   deliveryPostcodes: string;
   primaryColor: string;
   backgroundColor: string;

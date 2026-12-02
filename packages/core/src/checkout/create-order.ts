@@ -2,7 +2,7 @@ import "server-only";
 import { prisma } from "../db";
 import { createMolliePayment } from "../mollie/client";
 import { DeliveryAreaError, EventCancelledError, InsufficientStockError, InvalidDonationAmountError } from "./errors";
-import { isPostcodeInDeliveryArea } from "../utils/address";
+import { deliveryFeeFor, isPostcodeInDeliveryArea } from "../utils/address";
 import { isValidDonationAmountCents } from "./donation";
 import { scheduleOrderExpiry } from "./qstash";
 import { splitBundlePriceCents } from "../products/bundles";
@@ -90,8 +90,6 @@ export async function createOrder(params: {
   if (params.delivery && !isPostcodeInDeliveryArea(params.delivery.postcode, event.deliveryPostcodes)) {
     throw new DeliveryAreaError();
   }
-  // Bezorgkosten altijd uit het evenement zelf, nooit van de client.
-  const deliveryFeeCents = params.delivery ? Math.max(0, event.deliveryFeeCents) : 0;
 
   const mailingCampaignId = params.mailingCampaignId
     ? (await prisma.emailCampaign.findUnique({ where: { id: params.mailingCampaignId }, select: { id: true } }))?.id
@@ -274,6 +272,12 @@ export async function createOrder(params: {
       currency = product.currency;
     }
 
+    // Bezorgkosten altijd uit het evenement zelf, nooit van de client; gratis boven de drempel
+    // (bestelbedrag zonder donaties).
+    const productsCents = resolvedLines
+      .filter((line) => byId.get(line.productId)?.kind !== "DONATION")
+      .reduce((sum, line) => sum + line.unitPriceCents * line.quantity, 0);
+    const deliveryFeeCents = params.delivery ? deliveryFeeFor(productsCents, event) : 0;
     totalCents += deliveryFeeCents;
 
     for (const line of resolvedLines) {

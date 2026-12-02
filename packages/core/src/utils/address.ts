@@ -107,3 +107,21 @@ export function parseEuroToCents(input: string): number | null {
   if (!/^[0-9]+(\.[0-9]{1,2})?$/.test(t)) return null;
   return Math.round(Number(t) * 100);
 }
+
+/** Bezorgkosten voor een bestelling: gratis als het bestelbedrag (producten, zonder donaties) de drempel
+ * haalt, anders de vaste bezorgkosten. Gedeeld door createOrder (de echte berekening) en het
+ * afrekenformulier (alleen weergave). */
+export function deliveryFeeFor(
+  subtotalCents: number,
+  event: { deliveryFeeCents: number; deliveryFreeFromCents?: number | null },
+): number {
+  const fee = Math.max(0, event.deliveryFeeCents);
+  if (
+    event.deliveryFreeFromCents != null &&
+    event.deliveryFreeFromCents >= 0 &&
+    subtotalCents >= event.deliveryFreeFromCents
+  ) {
+    return 0;
+  }
+  return fee;
+}

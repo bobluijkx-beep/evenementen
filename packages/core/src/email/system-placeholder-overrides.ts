@@ -2,7 +2,7 @@ import "server-only";
 import { prisma } from "../db";
 
 export interface SystemPlaceholderDef {
-  key: "locatie" | "tickets_sectie" | "merchandise" | "songverzoek";
+  key: "locatie" | "tickets_sectie" | "merchandise" | "songverzoek" | "afhaal_instructie" | "bezorg_instructie";
   label: string;
   /** Of het template het {{waarde}}-token gebruikt om de berekende waarde in te voegen
    * (locatie/merchandise) — tickets_sectie heeft geen losse waarde, is puur aan/uit. */
@@ -37,15 +37,33 @@ export const SYSTEM_PLACEHOLDER_DEFS: SystemPlaceholderDef[] = [
     hasValue: true,
     defaultTemplate: "<p>Ook besteld: {{waarde}}.</p>",
     helpText:
-      "{{waarde}} wordt vervangen door de lijst bestelde feestartikelen, elk op een eigen regel (bv. \"2x Muntje\" en \"1x Waaier\" onder elkaar) — net als op het ticket-PDF. Wordt alleen getoond als de bestelling ook echt feestartikelen bevat.",
+      '{{waarde}} wordt vervangen door de lijst bestelde feestartikelen, elk op een eigen regel (bv. "2x Muntje" en "1x Waaier" onder elkaar) — net als op het ticket-PDF. Wordt alleen getoond als de bestelling ook echt feestartikelen bevat.',
   },
   {
     key: "songverzoek",
     label: "Muziekverzoek-uitnodiging ({{songverzoek}})",
     hasValue: true,
-    defaultTemplate: '<p>Wil je een nummer horen op het feest? <a href="{{waarde}}">Vraag hier max. 2 nummers aan</a>.</p>',
+    defaultTemplate:
+      '<p>Wil je een nummer horen op het feest? <a href="{{waarde}}">Vraag hier max. 2 nummers aan</a>.</p>',
     helpText:
       "{{waarde}} wordt vervangen door de unieke verzoeklink van deze koper. Wordt alleen getoond bij een geslaagde bestelling met tickets.",
+  },
+  {
+    key: "afhaal_instructie",
+    label: "Instructie bij afhalen ({{afhaal_instructie}})",
+    hasValue: false,
+    defaultTemplate: "Neem het afhaalbewijs uit de bijlage mee (op je telefoon of geprint): we scannen de QR-code.",
+    helpText:
+      "Staat op de plek van {{afhaal_instructie}} als de koper voor afhalen koos. Bij bezorgen komt daar de tekst hieronder te staan.",
+  },
+  {
+    key: "bezorg_instructie",
+    label: "Instructie bij bezorgen ({{afhaal_instructie}})",
+    hasValue: false,
+    defaultTemplate:
+      "We bezorgen je bestelling op het adres hierboven. Het bezorgbewijs zit als bijlage bij deze e-mail; je hoeft niets mee te nemen.",
+    helpText:
+      'Staat op de plek van {{afhaal_instructie}} als de koper voor thuisbezorgen koos. De titel {{afhaal_titel}} wordt dan automatisch "Bezorgen" in plaats van "Afhalen".',
   },
 ];
 

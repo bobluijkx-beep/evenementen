@@ -35,6 +35,7 @@ export default async function CheckoutPage({
         error={error}
         deliveryEnabled={event.deliveryEnabled}
         deliveryFeeCents={event.deliveryFeeCents}
+        deliveryFreeFromCents={event.deliveryFreeFromCents}
         deliveryPostcodes={event.deliveryPostcodes ?? ""}
         pickupInfo={readEventSite(event.site).pickupInfo}
       />

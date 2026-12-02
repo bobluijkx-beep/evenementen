@@ -35,8 +35,8 @@ export function emailStarter(
         }),
         b("OrderSummary", { title: "Je bestelling", showTotal: true }),
         b("InfoBox", {
-          title: "Afhalen",
-          text: "{{afhaalinfo}}\n\nNeem het afhaalbewijs uit de bijlage mee (op je telefoon of geprint): we scannen de QR-code.",
+          title: "{{afhaal_titel}}",
+          text: "{{afhaalinfo}}\n\n{{afhaal_instructie}}",
         }),
         b("Text", { text: "Met de opbrengst steunen we goede doelen. Bedankt voor je steun!", align: "left" }),
         b("Button", { label: "Naar de webshop", link: opts.eventUrl, align: "left" }),

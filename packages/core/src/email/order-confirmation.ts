@@ -19,7 +19,7 @@ import { readEventSite } from "../utils/event-site";
 import { generatePickupPdf, shortOrderNumber } from "../orders/pickup";
 import { formatAddressLines } from "../utils/address";
 
-type OrderWithRelations = {
+export type OrderWithRelations = {
   id: string;
   buyerName: string;
   buyerEmail: string;
@@ -137,7 +137,11 @@ function deliveryLines(order: OrderWithRelations): string[] {
 /** Rendert een order-mail vólledig verzendklaar: de per-type inhoud (DB-rij of
  * fallback-default) mét placeholders, omlijst met de gekozen (of standaard-)
  * EmailLayout van de organisatie. */
-async function renderOrderEmail(order: OrderWithRelations, type: EmailTemplateType): Promise<RenderableTemplate> {
+/** Ook los bruikbaar (bv. voorvertoning/tests): rendert zonder te versturen. */
+export async function renderOrderEmail(
+  order: OrderWithRelations,
+  type: EmailTemplateType,
+): Promise<RenderableTemplate> {
   const templateRow = await prisma.emailTemplate.findUnique({
     where: { eventId_type_language: { eventId: order.eventId, type, language: "nl" } },
   });
@@ -191,6 +195,9 @@ async function renderOrderEmail(order: OrderWithRelations, type: EmailTemplateTy
         ? `<strong>Wij bezorgen je bestelling op:</strong><br>${deliveryLines(order).map(escapeHtml).join("<br>")}`
         : escapeHtml(readEventSite(order.event.site).pickupInfo).split("\n").join("<br>"),
       bezorgadres: order.isDelivery ? deliveryLines(order).map(escapeHtml).join("<br>") : "",
+      // Titel en instructie van het afhaal-/bezorgblok: vanzelf de juiste variant per bestelling.
+      afhaal_titel: order.isDelivery ? "Bezorgen" : "Afhalen",
+      afhaal_instructie: order.isDelivery ? systemTemplates.bezorg_instructie : systemTemplates.afhaal_instructie,
       telefoon: escapeHtml(order.buyerPhone ?? ""),
       totaalbedrag: `€${(order.totalCents / 100).toFixed(2).replace(".", ",")}`,
       aantal_tickets: String(order.tickets.length),

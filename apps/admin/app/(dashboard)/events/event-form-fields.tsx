@@ -23,6 +23,7 @@ export function EventFormFields({
     isVisible: boolean;
     deliveryEnabled: boolean;
     deliveryFee: string;
+    deliveryFreeFrom: string;
     deliveryPostcodes: string;
     primaryColor: string;
     backgroundColor: string;
@@ -50,6 +51,7 @@ export function EventFormFields({
     isVisible: true,
     deliveryEnabled: false,
     deliveryFee: "",
+    deliveryFreeFrom: "",
     deliveryPostcodes: "",
     primaryColor: "#1d4ed8",
     backgroundColor: "#ffffff",
@@ -202,6 +204,19 @@ export function EventFormFields({
               placeholder="0,00 = gratis"
               className="w-40"
             />
+          </div>
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="deliveryFreeFrom">Gratis bezorgen vanaf (€)</Label>
+            <Input
+              id="deliveryFreeFrom"
+              type="text"
+              inputMode="decimal"
+              name="deliveryFreeFrom"
+              defaultValue={d.deliveryFreeFrom}
+              placeholder="leeg = nooit gratis"
+              className="w-40"
+            />
+            <p className="max-w-[10rem] text-xs text-muted-foreground">Bestelbedrag zonder donaties.</p>
           </div>
           <div className="flex flex-col gap-1">
             <Label htmlFor="deliveryPostcodes">Alleen bezorgen in postcodes</Label>
