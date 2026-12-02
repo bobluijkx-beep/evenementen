@@ -341,8 +341,11 @@ export function KassaClient({
 
       {screen === "confirm" && method && (
         <>
+          {/* Opvallende opdracht in hetzelfde formaat als de knoppen eronder, geel met zwarte letters. */}
+          <div className={`${big} min-h-20 bg-yellow-400 px-4 text-center text-2xl text-black shadow-md`}>
+            {method === "CASH" ? "Ontvang contant" : "Laat betalen met de kaartlezer"}
+          </div>
           <div className="rounded-2xl border border-border bg-card p-5 text-center">
-            <p className="text-lg">{method === "CASH" ? "Ontvang contant" : "Laat betalen met de kaartlezer"}</p>
             <p className="my-2 text-6xl font-bold tabular-nums">{euro(cart.totalCents)}</p>
             <p className="text-sm text-muted-foreground">{summary}</p>
           </div>

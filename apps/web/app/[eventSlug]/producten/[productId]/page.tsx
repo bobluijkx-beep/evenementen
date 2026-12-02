@@ -30,9 +30,30 @@ export default async function ProductDetailPage({
   // Een donatieproduct heeft geen vaste prijs en dus geen zinvolle detailpagina met deze
   // sjabloon (AddToCartButton kent geen "ander bedrag"-veld) — die leeft alleen als
   // DonationModule op /producten zelf, nooit op deze route.
-  if (!product || product.eventId !== event.id || !product.isActive || !product.availableOnline || product.kind === "DONATION") notFound();
+  if (
+    !product ||
+    product.eventId !== event.id ||
+    !product.isActive ||
+    !product.availableOnline ||
+    product.kind === "DONATION"
+  )
+    notFound();
 
   const available = product.totalStock - product.reservedStock - product.soldStock;
+  // Andere producten in dezelfde kortingsgroep: de stuks tellen samen.
+  const groupNames = product.priceTierGroupId
+    ? (
+        await prisma.product.findMany({
+          where: {
+            priceTierGroupId: product.priceTierGroupId,
+            id: { not: product.id },
+            isActive: true,
+            availableOnline: true,
+          },
+          select: { name: true },
+        })
+      ).map((p) => p.name)
+    : [];
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-8">
@@ -65,7 +86,7 @@ export default async function ProductDetailPage({
           <p className="mt-3 text-2xl">{euro(product.priceCents)}</p>
           {product.priceTierGroup && (
             <p className="mt-2 w-fit rounded-full bg-primary/15 px-3 py-1 text-sm font-semibold text-primary">
-              {describeTierGroup({ ...product.priceTierGroup, tiers: product.priceTierGroup.tiers })}
+              Korting: {describeTierGroup({ ...product.priceTierGroup, tiers: product.priceTierGroup.tiers })}
             </p>
           )}
           {product.description && (
@@ -87,6 +108,22 @@ export default async function ProductDetailPage({
                 }}
                 available={available}
                 eventSlug={eventSlug}
+                tierGroup={
+                  product.priceTierGroup
+                    ? {
+                        id: product.priceTierGroup.id,
+                        name: product.priceTierGroup.name,
+                        mode: product.priceTierGroup.mode,
+                        freeEvery: product.priceTierGroup.freeEvery,
+                        discountCents: product.priceTierGroup.discountCents,
+                        tiers: product.priceTierGroup.tiers.map((t) => ({
+                          quantity: t.quantity,
+                          totalCents: t.totalCents,
+                        })),
+                      }
+                    : null
+                }
+                groupProductNames={groupNames}
               />
             )}
           </div>

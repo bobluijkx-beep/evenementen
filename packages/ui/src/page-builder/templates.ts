@@ -41,7 +41,7 @@ const salesPage = (): Data => ({
       block("Products", {
         eyebrow: "Assortiment",
         title: "Kies je favorieten",
-        text: "Hoe meer je bestelt, hoe voordeliger — de staffelkorting zie je direct in de winkelwagen.",
+        text: "Hoe meer je bestelt, hoe voordeliger — de korting zie je direct bij elk product en in de winkelwagen.",
         maxItems: 8,
         buttonLabel: "Bekijk alle producten",
         background: "default",

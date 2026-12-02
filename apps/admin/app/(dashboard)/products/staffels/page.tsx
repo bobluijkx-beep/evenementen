@@ -43,8 +43,8 @@ export default async function TierGroupsPage() {
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-muted-foreground">
-        Een staffel geeft korting als iemand meer stuks koopt: &quot;elke 5e gratis&quot; of een lijst met aantallen en
-        totaalprijzen. De stuks van alle producten in één staffel tellen samen — bijvoorbeeld 10 oliebollen met en 10
+        Een korting geldt als iemand meer stuks koopt: &quot;elke 5e gratis&quot; of een lijst met aantallen en
+        totaalprijzen. De stuks van alle producten met dezelfde korting tellen samen — bijvoorbeeld 10 oliebollen met en 10
         zonder krenten krijgen samen de prijs van 20.
       </p>
 
@@ -74,11 +74,11 @@ export default async function TierGroupsPage() {
           </CardContent>
         </Card>
       ))}
-      {groups.length === 0 && <p className="text-sm text-muted-foreground">Nog geen staffels.</p>}
+      {groups.length === 0 && <p className="text-sm text-muted-foreground">Nog geen kortingen.</p>}
 
       <Card>
         <CardHeader>
-          <CardTitle>Nieuwe staffel</CardTitle>
+          <CardTitle>Nieuwe korting</CardTitle>
         </CardHeader>
         <CardContent>
           <TierGroupForm events={eventOptions} />

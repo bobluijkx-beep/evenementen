@@ -32,9 +32,9 @@ function parseForm(formData: FormData): { error: string } | { value: Parsed } {
 
   if (!name) return { error: "Vul een naam in." };
   if (mode !== "EVERY_NTH_FREE" && mode !== "TIER_TABLE" && mode !== "EVERY_NTH_DISCOUNT") {
-    return { error: "Kies een soort staffel." };
+    return { error: "Kies een soort korting." };
   }
-  if (productIds.length === 0) return { error: "Kies minstens één product voor deze staffel." };
+  if (productIds.length === 0) return { error: "Kies minstens één product voor deze korting." };
 
   if (mode === "EVERY_NTH_FREE") {
     const freeEvery = Number(formData.get("freeEvery"));
@@ -64,13 +64,13 @@ function parseForm(formData: FormData): { error: string } | { value: Parsed } {
     const quantity = Number(quantityRaw[i]);
     const totalCents = parseEuros(eurosRaw[i] ?? "");
     if (!Number.isInteger(quantity) || quantity < 2 || !Number.isInteger(totalCents) || totalCents <= 0) {
-      return { error: "Elke staffelregel heeft een aantal van minstens 2 en een totaalprijs groter dan 0 nodig." };
+      return { error: "Elke regel heeft een aantal van minstens 2 en een totaalprijs groter dan 0 nodig." };
     }
     tiers.push({ quantity, totalCents });
   }
-  if (tiers.length === 0) return { error: "Voeg minstens één staffelregel toe." };
+  if (tiers.length === 0) return { error: "Voeg minstens één regel toe." };
   if (new Set(tiers.map((t) => t.quantity)).size !== tiers.length) {
-    return { error: "Elk aantal mag maar één keer in de staffellijst staan." };
+    return { error: "Elk aantal mag maar één keer in de prijslijst staan." };
   }
   return { value: { name, mode, freeEvery: null, discountCents: null, tiers, productIds } };
 }
@@ -89,7 +89,7 @@ async function validateProducts(
   }
   const price = products[0]?.priceCents;
   if (products.some((p) => p.priceCents !== price)) {
-    return "Producten in één staffelgroep moeten dezelfde prijs per stuk hebben.";
+    return "Producten met dezelfde korting moeten dezelfde prijs per stuk hebben.";
   }
   if (price !== undefined && discountCents !== null && discountCents > price) {
     return "De korting per stuk is hoger dan de prijs van een stuk.";
@@ -154,7 +154,7 @@ export async function updateTierGroup(_prev: TierGroupActionState, formData: For
   const id = String(formData.get("id") ?? "");
   const existing = await prisma.priceTierGroup.findUnique({ where: { id }, include: { event: true } });
   if (!existing || existing.event.organizationId !== actor.organizationId)
-    return { error: "Staffelgroep niet gevonden." };
+    return { error: "Korting niet gevonden." };
 
   const parsed = parseForm(formData);
   if ("error" in parsed) return parsed;
@@ -206,7 +206,7 @@ export async function deleteTierGroup(_prev: TierGroupActionState, formData: For
   const id = String(formData.get("id") ?? "");
   const existing = await prisma.priceTierGroup.findUnique({ where: { id }, include: { event: true } });
   if (!existing || existing.event.organizationId !== actor.organizationId)
-    return { error: "Staffelgroep niet gevonden." };
+    return { error: "Korting niet gevonden." };
 
   await prisma.priceTierGroup.delete({ where: { id } });
 

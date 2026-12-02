@@ -9,6 +9,8 @@ interface GridProduct {
   totalStock: number;
   reservedStock: number;
   soldStock: number;
+  /** Bv. "Elke 5e €0,75 korting" als het product in een kortingsgroep zit. */
+  discountLabel?: string | null;
 }
 
 export function ProductGrid({ products, basePath }: { products: GridProduct[]; basePath: string }) {
@@ -38,6 +40,11 @@ export function ProductGrid({ products, basePath }: { products: GridProduct[]; b
                 <p className="text-sm text-muted-foreground">
                   €{(product.priceCents / 100).toFixed(2).replace(".", ",")}
                 </p>
+                {product.discountLabel && (
+                  <span className="w-fit rounded-full bg-primary/15 px-2 py-0.5 text-xs font-semibold text-primary">
+                    Korting: {product.discountLabel}
+                  </span>
+                )}
                 {available <= 0 && (
                   <Badge variant="secondary" className="w-fit">
                     Uitverkocht

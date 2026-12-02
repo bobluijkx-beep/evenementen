@@ -86,7 +86,7 @@ export function CartPageClient({
 
         {tierSummaries.map((summary) => (
           <div key={summary.name} className="mt-4 flex items-center justify-between text-sm text-primary">
-            <span>Staffelkorting {summary.name}</span>
+            <span>Korting {summary.name}</span>
             <span>−€{(summary.discountCents / 100).toFixed(2)}</span>
           </div>
         ))}

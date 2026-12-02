@@ -93,7 +93,7 @@ export function TierGroupForm({ events, group }: { events: EventOption[]; group?
             />
           </div>
           <div className="flex flex-col gap-1">
-            <Label htmlFor={`mode-${group?.id ?? "new"}`}>Soort staffel</Label>
+            <Label htmlFor={`mode-${group?.id ?? "new"}`}>Soort korting</Label>
             <Select
               id={`mode-${group?.id ?? "new"}`}
               name="mode"
@@ -101,7 +101,7 @@ export function TierGroupForm({ events, group }: { events: EventOption[]; group?
               onChange={(e) => setMode(e.target.value as GroupDefaults["mode"])}
               className="w-72"
             >
-              <option value="TIER_TABLE">Staffellijst (aantal → totaalprijs)</option>
+              <option value="TIER_TABLE">Prijslijst per aantal (aantal → totaalprijs)</option>
               <option value="EVERY_NTH_FREE">Elke N-de stuk gratis</option>
               <option value="EVERY_NTH_DISCOUNT">Elke N-de stuk € korting</option>
             </Select>
@@ -151,7 +151,7 @@ export function TierGroupForm({ events, group }: { events: EventOption[]; group?
 
         {mode === "TIER_TABLE" && (
           <div className="flex flex-col gap-2">
-            <Label>Staffellijst</Label>
+            <Label>Prijslijst per aantal</Label>
             <p className="text-xs text-muted-foreground">
               Per regel: bij dit aantal betaal je dit totaalbedrag. Een aantal tussen twee regels wordt de goedkoopste
               combinatie van de genoemde aantallen plus losse stuks (bv. met 5 → €4,00 en 10 → €7,50 kosten 12 stuks 10
@@ -202,7 +202,7 @@ export function TierGroupForm({ events, group }: { events: EventOption[]; group?
         )}
 
         <fieldset className="flex flex-col gap-1" key={eventId}>
-          <legend className="text-sm font-medium">Producten in deze staffel</legend>
+          <legend className="text-sm font-medium">Producten met deze korting</legend>
           <p className="text-xs text-muted-foreground">
             Alle gekozen producten moeten dezelfde prijs per stuk hebben (bv. oliebollen met en zonder krenten).
           </p>
@@ -230,7 +230,7 @@ export function TierGroupForm({ events, group }: { events: EventOption[]; group?
 
         <div className="flex items-center gap-3">
           <Button type="submit" disabled={pending}>
-            {pending ? "Opslaan…" : group ? "Opslaan" : "+ Staffel aanmaken"}
+            {pending ? "Opslaan…" : group ? "Opslaan" : "+ Korting aanmaken"}
           </Button>
           {state.error && <p className="text-sm text-destructive">{state.error}</p>}
           {state.success && <p className="text-sm text-primary">Opgeslagen.</p>}
@@ -250,7 +250,7 @@ export function TierGroupForm({ events, group }: { events: EventOption[]; group?
         >
           <input type="hidden" name="id" value={group.id} />
           <Button type="submit" variant="destructive" size="sm" disabled={deletePending}>
-            {deletePending ? "Bezig…" : "Staffel verwijderen"}
+            {deletePending ? "Bezig…" : "Korting verwijderen"}
           </Button>
           {deleteState.error && <p className="mt-1 text-sm text-destructive">{deleteState.error}</p>}
         </form>

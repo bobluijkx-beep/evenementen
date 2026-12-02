@@ -53,7 +53,7 @@ export function CheckoutForm({ eventId, eventSlug, error }: { eventId: string; e
               ))}
               {tierSummaries.map((summary) => (
                 <div key={summary.name} className="flex items-center justify-between text-sm text-primary">
-                  <span>Staffelkorting {summary.name}</span>
+                  <span>Korting {summary.name}</span>
                   <span>−€{(summary.discountCents / 100).toFixed(2)}</span>
                 </div>
               ))}

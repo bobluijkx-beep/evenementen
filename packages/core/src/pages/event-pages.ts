@@ -15,7 +15,7 @@ export interface FixedEventPage {
 export const FIXED_EVENT_PAGES: FixedEventPage[] = [
   { path: "", label: "Startpagina", description: "De eerste pagina die bezoekers zien." },
   { path: "contact", label: "Contact", description: "Contactpagina met formulier; zonder eigen ontwerp een standaardpagina." },
-  { path: "_producten", label: "Producten — secties bovenaan", description: "Boven het productoverzicht, bv. een intro of staffelkorting." },
+  { path: "_producten", label: "Producten — secties bovenaan", description: "Boven het productoverzicht, bv. een intro of de korting." },
   { path: "_winkelwagen", label: "Winkelwagen — secties onderaan", description: "Onder de winkelwagen, bv. ophaalinformatie of vragen." },
   { path: "_afrekenen", label: "Afrekenen — secties onderaan", description: "Onder het afrekenformulier, bv. veilig betalen of vragen." },
 ];

@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { prisma, listActiveBundlesForEvent } from "@lions/core";
+import { prisma, listActiveBundlesForEvent, describeTierGroup } from "@lions/core";
 import { getPublicEvent } from "@/lib/get-event";
 import { eventHref, getEventBasePath } from "@/lib/event-path";
 import { renderEventPage } from "@/lib/event-page";
@@ -28,12 +28,18 @@ export default async function ProductsPage({ params }: { params: Promise<{ event
     prisma.product.findMany({
       where: { eventId: event.id, isActive: true, availableOnline: true },
       orderBy: { priceCents: "asc" },
+      include: { priceTierGroup: { include: { tiers: true } } },
     }),
     listActiveBundlesForEvent(event.id),
   ]);
 
-  const ticketProducts = products.filter((p) => p.kind === "TICKET");
-  const merchProducts = products.filter((p) => p.kind === "MERCHANDISE");
+  // Korting al op de kaart tonen (niet pas in de winkelwagen).
+  const withDiscount = products.map((p) => ({
+    ...p,
+    discountLabel: p.priceTierGroup ? describeTierGroup({ ...p.priceTierGroup, tiers: p.priceTierGroup.tiers }) : null,
+  }));
+  const ticketProducts = withDiscount.filter((p) => p.kind === "TICKET");
+  const merchProducts = withDiscount.filter((p) => p.kind === "MERCHANDISE");
   const donationProducts = products.filter((p) => p.kind === "DONATION");
 
   // Aanvullende secties uit de paginabouwer ("Producten — secties bovenaan").
