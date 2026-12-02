@@ -121,6 +121,25 @@ export function SiteForm({ eventId, site }: { eventId: string; site: EventSite }
 
       <Card>
         <CardHeader>
+          <CardTitle>Afhalen</CardTitle>
+          <p className="text-sm text-muted-foreground">
+            Waar en wanneer kopers hun bestelling ophalen. Staat op het afhaalbewijs (pdf met QR-code) dat bij elke
+            betaalde bestelling zonder tickets wordt meegestuurd, en kan in e-mails met {"{{afhaalinfo}}"}.
+          </p>
+        </CardHeader>
+        <CardContent>
+          <Textarea
+            name="pickupInfo"
+            defaultValue={site.pickupInfo}
+            rows={3}
+            placeholder={"Ophalen op 31 december tussen 09:00 en 15:00\nAdres van de ophaallocatie, Voorschoten"}
+            className="max-w-xl"
+          />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
           <CardTitle>Voettekst</CardTitle>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">

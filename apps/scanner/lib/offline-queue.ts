@@ -18,7 +18,17 @@ export interface TicketInfo {
   extraItems: { productName: string; quantity: number }[];
 }
 
+export interface PickupInfo {
+  buyerName: string;
+  orderNumber: string;
+  items: { productName: string; quantity: number }[];
+  pickedUpAt: string | null;
+}
+
 export type CheckinResult =
+  | { status: "picked_up"; pickup: PickupInfo | null }
+  | { status: "already_picked_up"; pickup: PickupInfo | null }
+  | { status: "not_paid"; pickup?: PickupInfo | null }
   | { status: "ok"; ticket: TicketInfo | null }
   | { status: "already_checked_in"; ticket: TicketInfo | null }
   | { status: "cancelled"; ticket?: null }

@@ -10,6 +10,8 @@ type Feedback = {
   message: string;
   detail?: string;
   extraItems?: { productName: string; quantity: number }[];
+  /** Afhaalbewijs: wat er meegegeven moet worden (groot in beeld). */
+  items?: { productName: string; quantity: number }[];
 } | null;
 
 // qr-scanner tekent zelf twee overlay-SVG's rond de camerabeeld (de vier hoekjes rond het
@@ -36,7 +38,8 @@ function setRingColor(container: HTMLElement | null, color: string) {
 
 function playTone(frequency: number, durationMs: number) {
   try {
-    const AudioCtx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    const AudioCtx =
+      window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     const ctx = new AudioCtx();
     const oscillator = ctx.createOscillator();
     oscillator.frequency.value = frequency;
@@ -53,6 +56,28 @@ function playTone(frequency: number, durationMs: number) {
 
 function describeResult(result: CheckinResult): Feedback {
   switch (result.status) {
+    case "picked_up":
+      return {
+        kind: "ok",
+        message: "Bestelling meegeven",
+        detail: result.pickup ? `${result.pickup.buyerName} — bestelling ${result.pickup.orderNumber}` : undefined,
+        items: result.pickup?.items,
+      };
+    case "already_picked_up":
+      return {
+        kind: "warn",
+        message: "Al afgehaald",
+        detail: result.pickup
+          ? `${result.pickup.buyerName} — ${
+              result.pickup.pickedUpAt
+                ? new Date(result.pickup.pickedUpAt).toLocaleString("nl-NL", { dateStyle: "short", timeStyle: "short" })
+                : ""
+            }`
+          : undefined,
+        items: result.pickup?.items,
+      };
+    case "not_paid":
+      return { kind: "error", message: "Bestelling is niet betaald" };
     case "ok":
       return {
         kind: "ok",
@@ -139,7 +164,13 @@ export function ScannerClient() {
       // Alleen duurzame uitkomsten cachen: die veranderen niet meer terwijl het ticket in
       // beeld blijft. "queued"/"invalid"/"no_access" blijven vers opgevraagd (offline-
       // status of toegang kan tussentijds veranderen).
-      if (result.status === "ok" || result.status === "already_checked_in" || result.status === "cancelled") {
+      if (
+        result.status === "ok" ||
+        result.status === "already_checked_in" ||
+        result.status === "cancelled" ||
+        result.status === "picked_up" ||
+        result.status === "already_picked_up"
+      ) {
         sessionResultsRef.current.set(qrToken, described);
       }
       if (result.status === "queued") {
@@ -166,7 +197,9 @@ export function ScannerClient() {
     // het <video>-element — vandaar meteen na aanmaken opslaan, niet pas na start().
     overlayContainerRef.current = videoRef.current.parentElement;
 
-    scanner.start().catch((err) => setFeedback({ kind: "error", message: "Camera niet beschikbaar", detail: String(err) }));
+    scanner
+      .start()
+      .catch((err) => setFeedback({ kind: "error", message: "Camera niet beschikbaar", detail: String(err) }));
 
     return () => {
       if (resetRingTimeoutRef.current) clearTimeout(resetRingTimeoutRef.current);
@@ -235,6 +268,15 @@ export function ScannerClient() {
           <>
             <div className="text-xl font-bold">{feedback.message}</div>
             {feedback.detail && <div className="text-sm">{feedback.detail}</div>}
+            {feedback.items && feedback.items.length > 0 && (
+              <ul className="mt-3 flex flex-col gap-1 text-left text-lg font-semibold">
+                {feedback.items.map((item) => (
+                  <li key={item.productName}>
+                    {item.quantity}x {item.productName}
+                  </li>
+                ))}
+              </ul>
+            )}
             {feedback.extraItems && feedback.extraItems.length > 0 && (
               <div className="mt-2 text-sm font-medium">
                 Ook gekocht: {feedback.extraItems.map((item) => `${item.quantity}x ${item.productName}`).join(", ")}
@@ -242,7 +284,7 @@ export function ScannerClient() {
             )}
           </>
         ) : (
-          <div className="text-sm">Richt de camera op een ticket-QR-code.</div>
+          <div className="text-sm">Richt de camera op een ticket- of afhaal-QR-code.</div>
         )}
       </div>
     </div>

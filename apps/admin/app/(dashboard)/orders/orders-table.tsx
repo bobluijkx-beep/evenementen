@@ -48,6 +48,7 @@ export interface OrderRow {
   event: { name: string };
   items: { quantity: number; product: { name: string; kind: string } }[];
   tickets: { checkIns: { scannedAt: Date }[] }[];
+  pickedUpAt: Date | null;
 }
 
 /** Gedeeld door /orders (mode="active") en /orders/inactief (mode="inactive") — zelfde
@@ -169,7 +170,14 @@ export function OrdersTable({
                   <TableCell>{order.tickets.length > 0 ? <CheckInSummary tickets={order.tickets} /> : "—"}</TableCell>
                 </>
               ) : (
-                <TableCell className="text-sm">{orderSummary(order.items)}</TableCell>
+                <TableCell className="text-sm">
+                  {orderSummary(order.items)}
+                  {order.pickedUpAt && (
+                    <Badge variant="secondary" className="ml-2">
+                      Afgehaald
+                    </Badge>
+                  )}
+                </TableCell>
               )}
               <TableCell className="text-right">€{(order.totalCents / 100).toFixed(2).replace(".", ",")}</TableCell>
               <TableCell>{order.createdAt.toLocaleString("nl-NL", { timeZone: "Europe/Amsterdam" })}</TableCell>

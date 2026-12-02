@@ -354,6 +354,10 @@ model Order {
   buyerName          String
   buyerEmail         String
   status             OrderStatus @default(PENDING)
+  // Afhalen (productverkoop, bv. oliebollen): gezet bij het scannen van de QR-code op het
+  // afhaalbewijs (apps/scanner) of handmatig in de admin. Null = nog niet afgehaald.
+  pickedUpAt         DateTime?
+  pickedUpBy         String?
   totalCents         Int
   currency           String      @default("EUR")
   molliePaymentId    String?     @unique

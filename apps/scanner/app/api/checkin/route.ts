@@ -1,5 +1,15 @@
 import { NextResponse } from "next/server";
-import { prisma, verifyQrToken, getCurrentUser, requireRole, hasEventAccess, AuthError } from "@lions/core";
+import {
+  prisma,
+  verifyQrToken,
+  verifyPickupToken,
+  isPickupToken,
+  getCurrentUser,
+  requireRole,
+  hasEventAccess,
+  AuthError,
+  type AppUser,
+} from "@lions/core";
 import { getSupabaseServerClient } from "@/lib/supabase-server";
 
 interface TicketInfo {
@@ -34,6 +44,9 @@ export async function POST(request: Request) {
   if (!qrToken) {
     return NextResponse.json({ status: "invalid" }, { status: 400 });
   }
+
+  // Afhaalbewijs (productverkoop, bv. oliebollen): andere code, andere afhandeling.
+  if (isPickupToken(qrToken)) return handlePickup(actor, qrToken);
 
   const verified = verifyQrToken(qrToken);
   if (!verified) {
@@ -90,4 +103,50 @@ export async function POST(request: Request) {
   }
 
   return NextResponse.json({ status: result.status, ticket: ticketInfo });
+}
+
+/** Scan van een afhaalbewijs (packages/core/src/orders/pickup.ts): eerste scan zet de bestelling op
+ * "afgehaald" en toont wat er meegegeven moet worden; een volgende scan waarschuwt. Zelfde
+ * FOR UPDATE-slot als bij tickets, zodat twee gelijktijdige scans niet allebei "eerste" zijn. */
+async function handlePickup(actor: AppUser, qrToken: string) {
+  const verified = verifyPickupToken(qrToken);
+  if (!verified) return NextResponse.json({ status: "invalid" });
+
+  const preview = await prisma.order.findUnique({ where: { id: verified.orderId }, select: { eventId: true } });
+  if (!preview) return NextResponse.json({ status: "invalid" });
+  if (actor.role === "DOOR_STAFF" && !(await hasEventAccess(actor, preview.eventId))) {
+    return NextResponse.json({ status: "no_access" });
+  }
+
+  const result = await prisma.$transaction(async (tx) => {
+    const locked = await tx.$queryRaw<{ id: string; status: string; pickedUpAt: Date | null }[]>`
+      SELECT id, status, "pickedUpAt" FROM "orders" WHERE id = ${verified.orderId} FOR UPDATE`;
+    const order = locked[0];
+    if (!order) return { status: "invalid" as const };
+    if (order.status !== "PAID") return { status: "not_paid" as const };
+    if (order.pickedUpAt) return { status: "already_picked_up" as const, pickedUpAt: order.pickedUpAt };
+    await tx.order.update({ where: { id: order.id }, data: { pickedUpAt: new Date(), pickedUpBy: actor.email } });
+    return { status: "picked_up" as const };
+  });
+
+  const order = await prisma.order.findUnique({
+    where: { id: verified.orderId },
+    include: { items: { include: { product: true } } },
+  });
+  const items = new Map<string, number>();
+  for (const item of order?.items ?? []) {
+    if (item.product.kind === "DONATION") continue;
+    items.set(item.product.name, (items.get(item.product.name) ?? 0) + item.quantity);
+  }
+  return NextResponse.json({
+    status: result.status,
+    pickup: order
+      ? {
+          buyerName: order.buyerName,
+          orderNumber: order.id.slice(-8).toUpperCase(),
+          items: [...items].map(([productName, quantity]) => ({ productName, quantity })),
+          pickedUpAt: "pickedUpAt" in result && result.pickedUpAt ? result.pickedUpAt.toISOString() : null,
+        }
+      : null,
+  });
 }

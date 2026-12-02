@@ -21,10 +21,7 @@ export interface OrderActionState {
   success?: boolean;
 }
 
-export async function refundOrder(
-  _prevState: OrderActionState,
-  formData: FormData,
-): Promise<OrderActionState> {
+export async function refundOrder(_prevState: OrderActionState, formData: FormData): Promise<OrderActionState> {
   const actor = await requireStaffRole(["ADMIN", "FINANCE"]);
   const orderId = String(formData.get("orderId") ?? "");
   if (!orderId) return { error: "Ontbrekend orderId." };
@@ -52,10 +49,7 @@ export async function refundOrder(
  * eerst op inactief gezet zijn (isVisible: false) voordat hij weggegooid mag worden. Dit
  * is een echte serverside-check, niet alleen een UI-restrictie (de knop staat sowieso
  * alleen op /orders/inactief). */
-export async function deleteOrder(
-  _prevState: OrderActionState,
-  formData: FormData,
-): Promise<OrderActionState> {
+export async function deleteOrder(_prevState: OrderActionState, formData: FormData): Promise<OrderActionState> {
   const actor = await requireStaffRole(["ADMIN"]);
   const orderId = String(formData.get("orderId") ?? "");
   if (!orderId) return { error: "Ontbrekend orderId." };
@@ -87,10 +81,7 @@ export async function deleteOrder(
  * (`Order.isVisible`) die de regel uit het standaardoverzicht haalt — géén statuswijziging,
  * geen effect op tickets/voorraad. Een echte annulering/terugbetaling loopt via de aparte
  * Terugbetalen-actie; permanent verwijderen kan pas daarna, vanuit /orders/inactief. */
-export async function setOrderVisible(
-  _prevState: OrderActionState,
-  formData: FormData,
-): Promise<OrderActionState> {
+export async function setOrderVisible(_prevState: OrderActionState, formData: FormData): Promise<OrderActionState> {
   const actor = await requireStaffRole(["ADMIN", "FINANCE"]);
   const orderId = String(formData.get("orderId") ?? "");
   const isVisible = String(formData.get("isVisible") ?? "") === "true";
@@ -208,7 +199,12 @@ export async function bulkDeleteOrders(orderIds: string[]): Promise<BulkActionRe
         action: "test_order_deleted",
         entityType: "order",
         entityId: order.id,
-        metadata: { buyerEmail: order.buyerEmail, previousStatus: order.status, totalCents: order.totalCents, bulk: true },
+        metadata: {
+          buyerEmail: order.buyerEmail,
+          previousStatus: order.status,
+          totalCents: order.totalCents,
+          bulk: true,
+        },
       });
     } else {
       errors.push(`${order.buyerName}: ${result.error}`);
@@ -280,6 +276,32 @@ export async function setTicketCheckIn(_prevState: OrderActionState, formData: F
   return { success: true };
 }
 
+/** Handmatig afhalen markeren (of terugdraaien) — bv. als de koper het afhaalbewijs niet bij zich
+ * heeft. Alleen voor betaalde bestellingen. */
+export async function setOrderPickedUp(_prevState: OrderActionState, formData: FormData): Promise<OrderActionState> {
+  const actor = await requireStaffRole(["ADMIN", "FINANCE"]);
+  const orderId = String(formData.get("orderId") ?? "");
+  const pickedUp = String(formData.get("pickedUp") ?? "") === "true";
+  const order = await prisma.order.findUnique({ where: { id: orderId }, include: { event: true } });
+  if (!order || order.event.organizationId !== actor.organizationId) return { error: "Bestelling niet gevonden." };
+  if (pickedUp && order.status !== "PAID") return { error: "Alleen een betaalde bestelling kan worden afgehaald." };
+
+  await prisma.order.update({
+    where: { id: orderId },
+    data: pickedUp ? { pickedUpAt: new Date(), pickedUpBy: actor.email } : { pickedUpAt: null, pickedUpBy: null },
+  });
+  await logAudit({
+    organizationId: actor.organizationId,
+    actorUserId: actor.id,
+    action: pickedUp ? "order_picked_up_manually" : "order_pickup_undone",
+    entityType: "order",
+    entityId: orderId,
+    metadata: {},
+  });
+  revalidatePath("/orders");
+  return { success: true };
+}
+
 const SENDABLE_TYPES: EmailTemplateType[] = ["ORDER_CONFIRMATION", "PAYMENT_FAILED", "CANCELLED"];
 
 /** Eén actie voor alle (opnieuw) te versturen e-mails per order — inclusief een resend
@@ -338,6 +360,8 @@ export interface OrderDetail {
     bundleName: string | null;
   }[];
   tickets: { id: string; qrToken: string; status: string; checkedInAt: string | null }[];
+  pickedUpAt: string | null;
+  pickedUpBy: string | null;
   otherOrders: {
     id: string;
     status: string;
@@ -389,6 +413,8 @@ export async function getOrderDetail(orderId: string): Promise<OrderDetail | nul
     emailOptedOut: optOut !== null,
     createdAt: order.createdAt.toISOString(),
     updatedAt: order.updatedAt.toISOString(),
+    pickedUpAt: order.pickedUpAt?.toISOString() ?? null,
+    pickedUpBy: order.pickedUpBy,
     event: {
       id: order.event.id,
       name: order.event.name,

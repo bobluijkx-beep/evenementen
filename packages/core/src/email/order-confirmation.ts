@@ -15,6 +15,8 @@ import { getDefaultEmailTemplate } from "./default-templates";
 import { generateTicketPdf } from "../tickets/pdf";
 import { generateIcsInvite } from "../tickets/ics";
 import { readEventThemeAssets } from "../utils/event-theme";
+import { readEventSite } from "../utils/event-site";
+import { generatePickupPdf, shortOrderNumber } from "../orders/pickup";
 
 type OrderWithRelations = {
   id: string;
@@ -32,6 +34,7 @@ type OrderWithRelations = {
     senderName: string | null;
     senderEmail: string | null;
     replyToEmail: string | null;
+    site: unknown;
   };
   tickets: { qrToken: string }[];
   items: {
@@ -153,6 +156,8 @@ async function renderOrderEmail(order: OrderWithRelations, type: EmailTemplateTy
       event_naam: order.event.name,
       // Alle bestelde artikelen (incl. donaties) elk op een eigen regel, en het totaal.
       bestelling: orderLinesTableHtml(order),
+      bestelnummer: shortOrderNumber(order.id),
+      afhaalinfo: escapeHtml(readEventSite(order.event.site).pickupInfo).split("\n").join("<br>"),
       totaalbedrag: `€${(order.totalCents / 100).toFixed(2).replace(".", ",")}`,
       aantal_tickets: String(order.tickets.length),
       ticketcode: order.tickets.map((t) => t.qrToken).join(", "),
@@ -252,6 +257,38 @@ export async function sendOrderConfirmationEmail(orderId: string): Promise<void>
       endsAt: order.event.endsAt,
     });
     attachments.push({ filename: "evenement.ics", content: Buffer.from(icsContent).toString("base64") });
+  }
+
+  // Productverkoop zonder tickets (bv. oliebollen): afhaalbewijs met QR-code, te scannen bij het
+  // ophalen (apps/scanner). Best-effort: lukt de pdf niet, dan gaat de bevestiging gewoon zonder.
+  const merchandiseItems = order.items.filter((item) => item.product.kind === "MERCHANDISE");
+  if (order.tickets.length === 0 && merchandiseItems.length > 0) {
+    try {
+      const byProduct = new Map<string, { name: string; quantity: number; cents: number }>();
+      for (const item of order.items) {
+        if (item.product.kind === "DONATION") continue;
+        const row = byProduct.get(item.productId) ?? { name: item.product.name, quantity: 0, cents: 0 };
+        row.quantity += item.quantity;
+        row.cents += item.quantity * item.unitPriceCents;
+        byProduct.set(item.productId, row);
+      }
+      const pdfBytes = await generatePickupPdf({
+        eventName: order.event.name,
+        logoUrl,
+        orderId: order.id,
+        buyerName: order.buyerName,
+        orderedAt: order.createdAt,
+        lines: [...byProduct.values()],
+        totalCents: order.totalCents,
+        pickupInfo: readEventSite(order.event.site).pickupInfo,
+      });
+      attachments.push({
+        filename: `afhaalbewijs-${shortOrderNumber(order.id)}.pdf`,
+        content: Buffer.from(pdfBytes).toString("base64"),
+      });
+    } catch (err) {
+      console.error("Afhaalbewijs maken mislukt", err);
+    }
   }
 
   const result = await sendEmail({

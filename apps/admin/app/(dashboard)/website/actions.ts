@@ -33,6 +33,7 @@ export async function saveSite(_prev: SiteActionState, formData: FormData): Prom
     footerText: formData.get("footerText"),
     footerLinks: readLinks(formData, "footer"),
     usps: formData.getAll("usp"),
+    pickupInfo: formData.get("pickupInfo"),
   });
   if (site.menu.length > 8) return { error: "Maximaal 8 menu-items." };
   if ((site.ctaLabel && !site.ctaLink) || (!site.ctaLabel && site.ctaLink)) {

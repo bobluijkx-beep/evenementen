@@ -17,6 +17,8 @@ export interface EventSite {
   footerLinks: SiteLink[];
   /** Korte voordelen onder de bestelknop op elke productpagina (bv. "Vers gebakken"). */
   usps: string[];
+  /** Waar en wanneer ophalen — op het afhaalbewijs (pdf) en als {{afhaalinfo}} in e-mails. */
+  pickupInfo: string;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -45,6 +47,7 @@ export function readEventSite(site: unknown): EventSite {
     footerText: str(raw.footerText),
     footerLinks: links(raw.footerLinks),
     usps: Array.isArray(raw.usps) ? raw.usps.map(str).filter(Boolean) : [],
+    pickupInfo: str(raw.pickupInfo),
   };
 }
 

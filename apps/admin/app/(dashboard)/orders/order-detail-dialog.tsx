@@ -1,21 +1,13 @@
 "use client";
 
 import { useActionState, useEffect, useState } from "react";
-import {
-  Badge,
-  Button,
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-  Select,
-} from "@lions/ui";
+import { Badge, Button, Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, Select } from "@lions/ui";
 import {
   getOrderDetail,
   setOrderVisible,
   setOrderStatus,
   setTicketCheckIn,
+  setOrderPickedUp,
   sendOrderEmail,
   reactivateEmailSubscription,
   type OrderDetail,
@@ -120,10 +112,13 @@ export function OrderDetailDialog({ orderId }: { orderId: string }) {
   const [visibilityState, visibilityAction, visibilityPending] = useActionState(setOrderVisible, initialActionState);
   const [statusState, statusAction, statusPending] = useActionState(setOrderStatus, initialActionState);
   const [emailState, emailAction, emailPending] = useActionState(sendOrderEmail, initialActionState);
-  const [optOutState, optOutAction, optOutPending] = useActionState(
-    reactivateEmailSubscription,
-    initialActionState,
-  );
+  const [pickupState, pickupAction, pickupPending] = useActionState(setOrderPickedUp, initialActionState);
+
+  useEffect(() => {
+    if (pickupState.success) load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pickupState]);
+  const [optOutState, optOutAction, optOutPending] = useActionState(reactivateEmailSubscription, initialActionState);
 
   // Na een geslaagde wijziging/verzending de detailweergave verversen zodat de
   // knop/badge meteen klopt — de server actions doen zelf revalidatePath("/orders") al
@@ -226,6 +221,27 @@ export function OrderDetailDialog({ orderId }: { orderId: string }) {
               </ul>
             </div>
 
+            {detail.tickets.length === 0 && detail.status === "PAID" && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border p-3">
+                <div className="text-sm">
+                  <p className="font-medium">Afhalen</p>
+                  <p className="text-muted-foreground">
+                    {detail.pickedUpAt
+                      ? `Afgehaald op ${fmtDateTime(detail.pickedUpAt)}${detail.pickedUpBy ? ` (${detail.pickedUpBy})` : ""}`
+                      : "Nog niet afgehaald"}
+                  </p>
+                </div>
+                <form action={pickupAction}>
+                  <input type="hidden" name="orderId" value={orderId} />
+                  <input type="hidden" name="pickedUp" value={detail.pickedUpAt ? "false" : "true"} />
+                  <Button type="submit" variant="outline" size="sm" disabled={pickupPending}>
+                    {pickupPending ? "Bezig…" : detail.pickedUpAt ? "Ongedaan maken" : "Markeer als afgehaald"}
+                  </Button>
+                </form>
+                {pickupState.error && <p className="w-full text-sm text-destructive">{pickupState.error}</p>}
+              </div>
+            )}
+
             {detail.tickets.length > 0 && (
               <div>
                 <h3 className="mb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">
@@ -239,7 +255,7 @@ export function OrderDetailDialog({ orderId }: { orderId: string }) {
                         <span className="flex items-center gap-2">
                           <span className="font-mono text-xs">{ticket.qrToken.slice(0, 12)}…</span>
                           <Badge variant={checkedIn ? "default" : "outline"}>
-                            {checkedIn ? "Ingecheckt" : TICKET_STATUS_LABELS[ticket.status] ?? ticket.status}
+                            {checkedIn ? "Ingecheckt" : (TICKET_STATUS_LABELS[ticket.status] ?? ticket.status)}
                           </Badge>
                           {ticket.checkedInAt && (
                             <span className="text-xs text-muted-foreground">{fmtDateTime(ticket.checkedInAt)}</span>

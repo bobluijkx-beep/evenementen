@@ -8,6 +8,8 @@ export const ORDER_TEMPLATE_PLACEHOLDERS = [
   "event_naam",
   "bestelling",
   "totaalbedrag",
+  "bestelnummer",
+  "afhaalinfo",
   "aantal_tickets",
   "ticketcode",
   "datum",
