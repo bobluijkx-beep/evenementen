@@ -6,12 +6,14 @@ import { Badge } from "@lions/ui";
 import { getPublicEvent } from "@/lib/get-event";
 import { eventHref, getEventBasePath } from "@/lib/event-path";
 import { AddToCartButton } from "./add-to-cart-button";
+import { ProductGrid } from "../product-grid";
 
 const euro = (cents: number) => `€${(cents / 100).toFixed(2).replace(".", ",")}`;
 
 /** Productpagina: grote foto links, rechts naam, prijs, (staffel)korting, omschrijving, aantal en
  * bestelknop, de voordelen van het evenement (admin → Website) en het infoblok van het product
- * (bv. allergenen). Volgt het thema en de lettertypen van het evenement. */
+ * (bv. allergenen). Onderaan "Andere mensen kochten ook..." met de overige producten van het evenement.
+ * Volgt het thema en de lettertypen van het evenement. */
 export default async function ProductDetailPage({
   params,
 }: {
@@ -55,6 +57,24 @@ export default async function ProductDetailPage({
       ).map((p) => p.name)
     : [];
 
+  // Overige producten van dit evenement (zelfde selectie en volgorde als /producten, zonder donaties).
+  const otherProducts = (
+    await prisma.product.findMany({
+      where: {
+        eventId: event.id,
+        id: { not: product.id },
+        isActive: true,
+        availableOnline: true,
+        kind: { not: "DONATION" },
+      },
+      orderBy: { priceCents: "asc" },
+      include: { priceTierGroup: { include: { tiers: true } } },
+    })
+  ).map((p) => ({
+    ...p,
+    discountLabel: p.priceTierGroup ? describeTierGroup({ ...p.priceTierGroup, tiers: p.priceTierGroup.tiers }) : null,
+  }));
+
   return (
     <main className="mx-auto max-w-6xl px-4 py-8">
       <nav className="mb-5 text-sm text-muted-foreground">
@@ -70,7 +90,8 @@ export default async function ProductDetailPage({
       </nav>
 
       <div className="grid gap-8 md:grid-cols-[1.15fr_1fr] md:gap-12">
-        <div className="aspect-square w-full overflow-hidden rounded-3xl bg-white shadow-lg">
+        {/* Foto op 80% van de kolombreedte. */}
+        <div className="mx-auto aspect-square w-4/5 self-start overflow-hidden rounded-3xl bg-white shadow-lg">
           {product.imageUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={product.imageUrl} alt="" className="size-full object-cover" />
@@ -154,6 +175,15 @@ export default async function ProductDetailPage({
           )}
         </div>
       </div>
+
+      {otherProducts.length > 0 && (
+        <section className="mt-14 border-t border-border pt-10">
+          <h2 className="mb-5 text-center font-display text-2xl [font-weight:var(--pb-heading-weight,400)]">
+            Andere mensen kochten ook...
+          </h2>
+          <ProductGrid products={otherProducts} basePath={basePath} />
+        </section>
+      )}
     </main>
   );
 }
