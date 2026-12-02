@@ -26,10 +26,14 @@ export interface AnalysisRow {
   cents: number;
 }
 
-type Dim = "date" | "hour" | "channel" | "seller" | "product";
+/** Regel met daarbij "Website" of "Kraam" (kraam contant + kaart samen). */
+type Row = AnalysisRow & { sector: string };
+
+type Dim = "date" | "hour" | "sector" | "channel" | "seller" | "product";
 const DIMS: { key: Dim; label: string }[] = [
   { key: "date", label: "Datum" },
   { key: "hour", label: "Uur" },
+  { key: "sector", label: "Website of kraam" },
   { key: "channel", label: "Verkoopmethode" },
   { key: "seller", label: "Verkoper" },
   { key: "product", label: "Product" },
@@ -45,7 +49,7 @@ const fmtDate = (d: string) =>
   });
 const fmtHour = (h: number) => `${String(h).padStart(2, "0")}:00–${String((h + 1) % 24).padStart(2, "0")}:00`;
 
-function cell(row: AnalysisRow, dim: Dim): string {
+function cell(row: Row, dim: Dim): string {
   if (dim === "date") return fmtDate(row.date);
   if (dim === "hour") return fmtHour(row.hour);
   return row[dim];
@@ -63,6 +67,12 @@ export function SalesAnalysis({ rows, eventName }: { rows: AnalysisRow[]; eventN
   const [seller, setSeller] = useState("");
   const [product, setProduct] = useState("");
 
+  // Website tegenover kraam (contant + kaart samen), als extra groepering en filter.
+  const all = useMemo<Row[]>(
+    () => rows.map((r) => ({ ...r, sector: r.channel.startsWith("Kraam") ? "Kraam" : "Website" })),
+    [rows],
+  );
+
   const options = useMemo(() => {
     const uniq = (f: (r: AnalysisRow) => string) => [...new Set(rows.map(f))].sort((a, b) => a.localeCompare(b, "nl"));
     return {
@@ -74,16 +84,16 @@ export function SalesAnalysis({ rows, eventName }: { rows: AnalysisRow[]; eventN
   }, [rows]);
 
   const result = useMemo(() => {
-    const filtered = rows.filter(
+    const filtered = all.filter(
       (r) =>
         (!from || r.date >= from) &&
         (!to || r.date <= to) &&
-        (!channel || r.channel === channel) &&
+        (!channel || (channel === "__kraam" ? r.sector === "Kraam" : r.channel === channel)) &&
         (!seller || r.seller === seller) &&
         (!product || r.product === product),
     );
     const dims = DIMS.filter((d) => groupBy.includes(d.key)).map((d) => d.key);
-    const map = new Map<string, { sample: AnalysisRow; quantity: number; cents: number }>();
+    const map = new Map<string, { sample: Row; quantity: number; cents: number }>();
     for (const r of filtered) {
       const key = dims.map((d) => String(r[d])).join("|");
       const entry = map.get(key) ?? { sample: r, quantity: 0, cents: 0 };
@@ -106,7 +116,7 @@ export function SalesAnalysis({ rows, eventName }: { rows: AnalysisRow[]; eventN
       totalQty: filtered.reduce((s, r) => s + r.quantity, 0),
       totalCents: filtered.reduce((s, r) => s + r.cents, 0),
     };
-  }, [rows, groupBy, from, to, channel, seller, product]);
+  }, [all, groupBy, from, to, channel, seller, product]);
 
   function exportCsv() {
     const header = [...result.dims.map((d) => DIMS.find((x) => x.key === d)!.label), "Aantal", "Bedrag (EUR)"];
@@ -189,6 +199,7 @@ export function SalesAnalysis({ rows, eventName }: { rows: AnalysisRow[]; eventN
                 <Label>Verkoopmethode</Label>
                 <Select value={channel} onChange={(e) => setChannel(e.target.value)} className="w-40">
                   <option value="">Alle</option>
+                  <option value="__kraam">Kraam (contant + kaart)</option>
                   {options.channels.map((c) => (
                     <option key={c} value={c}>
                       {c}
