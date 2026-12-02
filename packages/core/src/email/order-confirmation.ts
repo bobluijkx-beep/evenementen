@@ -17,11 +17,19 @@ import { generateIcsInvite } from "../tickets/ics";
 import { readEventThemeAssets } from "../utils/event-theme";
 import { readEventSite } from "../utils/event-site";
 import { generatePickupPdf, shortOrderNumber } from "../orders/pickup";
+import { formatAddressLines } from "../utils/address";
 
 type OrderWithRelations = {
   id: string;
   buyerName: string;
   buyerEmail: string;
+  buyerPhone: string | null;
+  isDelivery: boolean;
+  deliveryStreet: string | null;
+  deliveryHouseNumber: string | null;
+  deliveryHouseNumberAddition: string | null;
+  deliveryPostcode: string | null;
+  deliveryCity: string | null;
   eventId: string;
   totalCents: number;
   event: {
@@ -106,6 +114,16 @@ function orderLinesTableHtml(order: OrderWithRelations): string {
   return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;margin:4px 0 12px;">${rows.join("")}</table>`;
 }
 
+function deliveryLines(order: OrderWithRelations): string[] {
+  return formatAddressLines({
+    street: order.deliveryStreet,
+    houseNumber: order.deliveryHouseNumber,
+    houseNumberAddition: order.deliveryHouseNumberAddition,
+    postcode: order.deliveryPostcode,
+    city: order.deliveryCity,
+  });
+}
+
 /** Rendert een order-mail vólledig verzendklaar: de per-type inhoud (DB-rij of
  * fallback-default) mét placeholders, omlijst met de gekozen (of standaard-)
  * EmailLayout van de organisatie. */
@@ -157,7 +175,13 @@ async function renderOrderEmail(order: OrderWithRelations, type: EmailTemplateTy
       // Alle bestelde artikelen (incl. donaties) elk op een eigen regel, en het totaal.
       bestelling: orderLinesTableHtml(order),
       bestelnummer: shortOrderNumber(order.id),
-      afhaalinfo: escapeHtml(readEventSite(order.event.site).pickupInfo).split("\n").join("<br>"),
+      // Bij bezorgen staat hier het bezorgadres i.p.v. de afhaalinformatie, zodat bestaande templates
+      // met {{afhaalinfo}} vanzelf kloppen.
+      afhaalinfo: order.isDelivery
+        ? `<strong>Wij bezorgen je bestelling op:</strong><br>${deliveryLines(order).map(escapeHtml).join("<br>")}`
+        : escapeHtml(readEventSite(order.event.site).pickupInfo).split("\n").join("<br>"),
+      bezorgadres: order.isDelivery ? deliveryLines(order).map(escapeHtml).join("<br>") : "",
+      telefoon: escapeHtml(order.buyerPhone ?? ""),
       totaalbedrag: `€${(order.totalCents / 100).toFixed(2).replace(".", ",")}`,
       aantal_tickets: String(order.tickets.length),
       ticketcode: order.tickets.map((t) => t.qrToken).join(", "),
@@ -281,9 +305,10 @@ export async function sendOrderConfirmationEmail(orderId: string): Promise<void>
         lines: [...byProduct.values()],
         totalCents: order.totalCents,
         pickupInfo: readEventSite(order.event.site).pickupInfo,
+        deliveryAddressLines: order.isDelivery ? deliveryLines(order) : undefined,
       });
       attachments.push({
-        filename: `afhaalbewijs-${shortOrderNumber(order.id)}.pdf`,
+        filename: `${order.isDelivery ? "bezorgbewijs" : "afhaalbewijs"}-${shortOrderNumber(order.id)}.pdf`,
         content: Buffer.from(pdfBytes).toString("base64"),
       });
     } catch (err) {

@@ -1,15 +1,31 @@
 "use client";
 
 import { useEventHref } from "../event-path-context";
-import { Fragment } from "react";
+import { Fragment, useState } from "react";
 import Link from "next/link";
-import { Button, Card, CardContent, Input, Label, buttonVariants } from "@lions/ui";
+import { AddressFields, Button, Card, CardContent, Input, Label, buttonVariants } from "@lions/ui";
 import { useCart } from "../cart-context";
-import { startCheckout } from "../actions";
+import { lookupAddress, startCheckout } from "../actions";
 
-export function CheckoutForm({ eventId, eventSlug, error }: { eventId: string; eventSlug: string; error?: string }) {
+export function CheckoutForm({
+  eventId,
+  eventSlug,
+  error,
+  deliveryEnabled = false,
+  pickupInfo = "",
+}: {
+  eventId: string;
+  eventSlug: string;
+  error?: string;
+  /** Thuisbezorgen staat aan voor dit evenement (admin → Evenementen). */
+  deliveryEnabled?: boolean;
+  /** Waar en wanneer ophalen (admin → Website), getoond bij de keuze "Afhalen". */
+  pickupInfo?: string;
+}) {
   const { items, totalCents, tierSummaries } = useCart();
   const href = useEventHref(eventSlug);
+  const [method, setMethod] = useState<"pickup" | "delivery">("pickup");
+  const delivery = deliveryEnabled && method === "delivery";
 
   if (items.length === 0) {
     return (
@@ -75,6 +91,16 @@ export function CheckoutForm({ eventId, eventSlug, error }: { eventId: string; e
               Dit evenement is helaas geannuleerd; bestellen is niet meer mogelijk.
             </p>
           )}
+          {error === "phone" && (
+            <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
+              Vul een geldig telefoonnummer in (bij bezorgen is dat verplicht).
+            </p>
+          )}
+          {error === "address" && (
+            <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
+              Vul je volledige bezorgadres in: postcode, huisnummer, straat en plaats.
+            </p>
+          )}
           {error === "unknown" && (
             <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
               Er ging iets mis bij het starten van de betaling. Probeer het opnieuw.
@@ -90,7 +116,20 @@ export function CheckoutForm({ eventId, eventSlug, error }: { eventId: string; e
               </div>
               <div className="flex flex-col gap-2">
                 <Label htmlFor="buyerEmail">E-mailadres</Label>
-                <Input id="buyerEmail" name="buyerEmail" type="email" required />
+                <Input id="buyerEmail" name="buyerEmail" type="email" autoComplete="email" required />
+              </div>
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="buyerPhone">Telefoonnummer{delivery ? "" : " (optioneel)"}</Label>
+                <Input
+                  id="buyerPhone"
+                  name="buyerPhone"
+                  type="tel"
+                  autoComplete="tel"
+                  inputMode="tel"
+                  placeholder="06 12345678"
+                  required={delivery}
+                  maxLength={20}
+                />
               </div>
               <div className="flex items-start gap-2">
                 <input
@@ -107,6 +146,48 @@ export function CheckoutForm({ eventId, eventSlug, error }: { eventId: string; e
               </div>
             </CardContent>
           </Card>
+
+          {deliveryEnabled && (
+            <Card>
+              <CardContent className="flex flex-col gap-4">
+                <h2 className="font-heading text-base font-medium">Afhalen of bezorgen</h2>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {(
+                    [
+                      ["pickup", "Afhalen", pickupInfo || "Je haalt de bestelling zelf op."],
+                      ["delivery", "Thuisbezorgen", "We bezorgen de bestelling bij je thuis."],
+                    ] as const
+                  ).map(([value, label, info]) => (
+                    <label
+                      key={value}
+                      className={`flex cursor-pointer gap-3 rounded-xl border p-3 text-sm transition ${
+                        method === value ? "border-primary bg-primary/10" : "border-border"
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="deliveryMethod"
+                        value={value}
+                        checked={method === value}
+                        onChange={() => setMethod(value)}
+                        className="mt-0.5 size-4 shrink-0 accent-[var(--primary)]"
+                      />
+                      <span>
+                        <span className="block font-medium">{label}</span>
+                        <span className="block whitespace-pre-line text-muted-foreground">{info}</span>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+                {delivery && (
+                  <div className="flex flex-col gap-2">
+                    <h3 className="text-sm font-medium">Bezorgadres</h3>
+                    <AddressFields lookup={lookupAddress} required />
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          )}
 
           {/* bg-primary/text-primary-foreground i.p.v. de eerdere accent-kleuren: --accent
               wordt per event overschreven (bv. dit event zet 'm op een licht zilver) maar

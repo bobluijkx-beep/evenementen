@@ -108,9 +108,12 @@ export async function generatePickupPdf(params: {
   lines: { name: string; quantity: number; cents: number }[];
   totalCents: number;
   pickupInfo?: string;
+  /** Bezorgen aan huis: het adres staat dan op het bewijs i.p.v. de afhaalinformatie. */
+  deliveryAddressLines?: string[];
 }): Promise<Uint8Array> {
+  const isDelivery = !!params.deliveryAddressLines?.length;
   const pdf = await PDFDocument.create();
-  pdf.setTitle(`Afhaalbewijs ${params.eventName}`);
+  pdf.setTitle(`${isDelivery ? "Bezorgbewijs" : "Afhaalbewijs"} ${params.eventName}`);
   const font = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
   const logo = await embedImage(pdf, params.logoUrl);
@@ -118,7 +121,11 @@ export async function generatePickupPdf(params: {
   const qr = await pdf.embedPng(qrPng);
 
   const contentWidth = PAGE_WIDTH - 2 * MARGIN;
-  const pickupLines = params.pickupInfo ? wrap(params.pickupInfo, font, 11, contentWidth) : [];
+  const pickupLines = isDelivery
+    ? params.deliveryAddressLines!.flatMap((l) => wrap(l, font, 11, contentWidth))
+    : params.pickupInfo
+      ? wrap(params.pickupInfo, font, 11, contentWidth)
+      : [];
   const QR_SIZE = 190;
   const height =
     MARGIN +
@@ -143,7 +150,7 @@ export async function generatePickupPdf(params: {
 
   page.drawText(safe(params.eventName), { x: MARGIN, y: y - 18, size: 18, font: bold, color: TEXT });
   y -= 40;
-  page.drawText("AFHAALBEWIJS", { x: MARGIN, y, size: 10, font: bold, color: MUTED });
+  page.drawText(isDelivery ? "BEZORGBEWIJS" : "AFHAALBEWIJS", { x: MARGIN, y, size: 10, font: bold, color: MUTED });
   const paidLabel = "BETAALD";
   const paidWidth = bold.widthOfTextAtSize(paidLabel, 10) + 16;
   page.drawRectangle({ x: PAGE_WIDTH - MARGIN - paidWidth, y: y - 5, width: paidWidth, height: 18, color: PAID });
@@ -200,7 +207,7 @@ export async function generatePickupPdf(params: {
   y -= 34;
 
   if (pickupLines.length > 0) {
-    page.drawText("Afhalen", { x: MARGIN, y, size: 11, font: bold, color: TEXT });
+    page.drawText(isDelivery ? "Bezorgadres" : "Afhalen", { x: MARGIN, y, size: 11, font: bold, color: TEXT });
     y -= 16;
     for (const l of pickupLines) {
       page.drawText(l, { x: MARGIN, y, size: 11, font, color: TEXT });
@@ -212,7 +219,9 @@ export async function generatePickupPdf(params: {
   const qrX = (PAGE_WIDTH - QR_SIZE) / 2;
   page.drawImage(qr, { x: qrX, y: y - QR_SIZE, width: QR_SIZE, height: QR_SIZE });
   y -= QR_SIZE + 18;
-  const hint = "Laat deze code zien bij het afhalen.";
+  const hint = isDelivery
+    ? "Bewaar dit bewijs; de bezorger kan de code scannen."
+    : "Laat deze code zien bij het afhalen.";
   page.drawText(hint, { x: (PAGE_WIDTH - font.widthOfTextAtSize(hint, 10)) / 2, y, size: 10, font, color: MUTED });
 
   return pdf.save();

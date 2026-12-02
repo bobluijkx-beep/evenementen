@@ -59,14 +59,18 @@ function describeResult(result: CheckinResult): Feedback {
     case "picked_up":
       return {
         kind: "ok",
-        message: "Bestelling meegeven",
-        detail: result.pickup ? `${result.pickup.buyerName} — bestelling ${result.pickup.orderNumber}` : undefined,
+        message: result.pickup?.deliveryAddress ? "Bezorgd" : "Bestelling meegeven",
+        detail: result.pickup
+          ? `${result.pickup.buyerName} — bestelling ${result.pickup.orderNumber}${
+              result.pickup.deliveryAddress ? ` — ${result.pickup.deliveryAddress}` : ""
+            }`
+          : undefined,
         items: result.pickup?.items,
       };
     case "already_picked_up":
       return {
         kind: "warn",
-        message: "Al afgehaald",
+        message: result.pickup?.deliveryAddress ? "Al bezorgd" : "Al afgehaald",
         detail: result.pickup
           ? `${result.pickup.buyerName} — ${
               result.pickup.pickedUpAt

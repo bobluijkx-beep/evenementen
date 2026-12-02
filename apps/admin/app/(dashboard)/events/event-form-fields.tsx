@@ -21,6 +21,7 @@ export function EventFormFields({
     endsAt: string;
     status: string;
     isVisible: boolean;
+    deliveryEnabled: boolean;
     primaryColor: string;
     backgroundColor: string;
     accentColor: string;
@@ -45,6 +46,7 @@ export function EventFormFields({
     endsAt: "",
     status: "DRAFT",
     isVisible: true,
+    deliveryEnabled: false,
     primaryColor: "#1d4ed8",
     backgroundColor: "#ffffff",
     accentColor: "#f59e0b",
@@ -104,8 +106,8 @@ export function EventFormFields({
           className="w-64"
         />
         <p className="max-w-xs text-xs text-muted-foreground">
-          Het domein moet in Resend geverifieerd zijn. Zolang dat niet zo is, gaat de mail uit vanaf het
-          standaardadres (met deze naam, en antwoorden naar dit adres). Leeg = standaardafzender.
+          Het domein moet in Resend geverifieerd zijn. Zolang dat niet zo is, gaat de mail uit vanaf het standaardadres
+          (met deze naam, en antwoorden naar dit adres). Leeg = standaardafzender.
         </p>
       </div>
       <div className="flex flex-col gap-1">
@@ -119,8 +121,8 @@ export function EventFormFields({
           className="w-64"
         />
         <p className="max-w-xs text-xs text-muted-foreground">
-          Waar het antwoord heen gaat als een koper op &quot;Beantwoorden&quot; klikt. Nodig als het afzenderadres
-          zelf geen mailbox heeft. Leeg = antwoorden gaan naar het afzenderadres.
+          Waar het antwoord heen gaat als een koper op &quot;Beantwoorden&quot; klikt. Nodig als het afzenderadres zelf
+          geen mailbox heeft. Leeg = antwoorden gaan naar het afzenderadres.
         </p>
       </div>
       <div className="flex flex-col gap-1">
@@ -142,7 +144,14 @@ export function EventFormFields({
       </div>
       <div className="flex flex-col gap-1">
         <Label htmlFor="startsAt">Start (datum/tijd)</Label>
-        <Input id="startsAt" type="datetime-local" name="startsAt" defaultValue={d.startsAt} required className="w-56" />
+        <Input
+          id="startsAt"
+          type="datetime-local"
+          name="startsAt"
+          defaultValue={d.startsAt}
+          required
+          className="w-56"
+        />
       </div>
       <div className="flex flex-col gap-1">
         <Label htmlFor="endsAt">Einde (optioneel)</Label>
@@ -161,6 +170,23 @@ export function EventFormFields({
           Actief
         </label>
       </div>
+      <div className="flex w-full flex-col gap-1 rounded-lg border border-border p-3">
+        <label htmlFor="deliveryEnabled" className="flex items-center gap-2 text-sm font-medium">
+          <input
+            id="deliveryEnabled"
+            type="checkbox"
+            name="deliveryEnabled"
+            value="true"
+            defaultChecked={d.deliveryEnabled}
+            className="h-4 w-4 rounded border-input"
+          />
+          Thuisbezorgen mogelijk
+        </label>
+        <p className="text-xs text-muted-foreground">
+          Aan: bij afrekenen kiest de koper tussen afhalen en bezorgen aan huis. Bij bezorgen vragen we het adres
+          (ingevuld via postcode en huisnummer) en een telefoonnummer. Uit: alleen afhalen.
+        </p>
+      </div>
       <fieldset className="flex w-full flex-col gap-3 rounded-lg border border-border p-3">
         <legend className="px-1 text-xs font-medium text-muted-foreground">Huisstijl</legend>
         <div className="flex flex-col gap-1">
@@ -170,8 +196,8 @@ export function EventFormFields({
             <option value="oud-en-nieuw">Oud en nieuw — middernachtblauw, goud, vuurwerk</option>
           </Select>
           <p className="text-xs text-muted-foreground">
-            Een kant-en-klaar thema bepaalt alle kleuren; de kleuren en &quot;Donker thema&quot; hieronder tellen dan niet
-            mee. Logo en sfeerfoto blijven gewoon werken.
+            Een kant-en-klaar thema bepaalt alle kleuren; de kleuren en &quot;Donker thema&quot; hieronder tellen dan
+            niet mee. Logo en sfeerfoto blijven gewoon werken.
           </p>
         </div>
         <div className="flex flex-wrap gap-4">

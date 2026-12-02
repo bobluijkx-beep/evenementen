@@ -42,6 +42,7 @@ export default async function EventsPage() {
               endsAt: event.endsAt ? toAmsterdamDatetimeLocalValue(event.endsAt) : "",
               status: event.status,
               isVisible: event.isVisible,
+              deliveryEnabled: event.deliveryEnabled,
               primaryColor: str(theme.primaryColor),
               backgroundColor: str(theme.backgroundColor),
               accentColor: str(theme.accentColor),

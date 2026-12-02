@@ -117,14 +117,22 @@ enum ContactSource {
 // e-mailadres per organisatie, dus een contact dat via beide wegen binnenkomt telt maar
 // één keer mee.
 model Contact {
-  id             String        @id @default(cuid())
-  organizationId String
-  organization   Organization  @relation(fields: [organizationId], references: [id])
-  name           String
-  email          String
-  source         ContactSource
-  createdAt      DateTime      @default(now())
-  updatedAt      DateTime      @updatedAt
+  id                  String        @id @default(cuid())
+  organizationId      String
+  organization        Organization  @relation(fields: [organizationId], references: [id])
+  name                String
+  email               String
+  // Telefoon en adres: overgenomen uit de laatste bestelling waarin ze zijn ingevuld (zie
+  // syncOrderContactsIntoAddressBook) of handmatig in de admin. Alles optioneel.
+  phone               String?
+  street              String?
+  houseNumber         String?
+  houseNumberAddition String?
+  postcode            String?
+  city                String?
+  source              ContactSource
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
 
   @@unique([organizationId, email])
   @@index([organizationId])
@@ -132,67 +140,70 @@ model Contact {
 }
 
 model Event {
-  id             String          @id @default(cuid())
-  organizationId String
-  organization   Organization    @relation(fields: [organizationId], references: [id])
-  slug           String          @unique
+  id                   String               @id @default(cuid())
+  organizationId       String
+  organization         Organization         @relation(fields: [organizationId], references: [id])
+  slug                 String               @unique
   // Eigen domein van dit evenement (bv. "www.oliebollenlions.nl"), zonder https:// of pad. Bezoekers
   // op dat domein zien alleen dit evenement (apps/web/middleware.ts), en links in e-mails en de
   // terugkeer na betalen gebruiken het (getEventBaseUrl). Leeg = het hoofddomein
   // (NEXT_PUBLIC_WEB_URL) met /<slug>. Pas invullen als het domein in Vercel op "Valid" staat.
-  domain         String?         @unique
+  domain               String?              @unique
   // Eigen afzender voor alle e-mail van dit evenement (orders, mailings, annulering), bv.
   // "Oliebollen Lions Voorschoten" <bestellingen@oliebollenlions.nl>. Het domein van het adres moet
   // in Resend geverifieerd zijn; zolang dat niet zo is valt sendEmail terug op RESEND_FROM_EMAIL.
   // Leeg = de standaardafzender.
-  senderName     String?
-  senderEmail    String?
+  senderName           String?
+  senderEmail          String?
   // Waar antwoorden op e-mail van dit evenement heen gaan (Reply-To), bv. een bestaand clubadres
   // wanneer het afzenderdomein zelf geen mailbox heeft. Leeg = antwoorden gaan naar de afzender.
-  replyToEmail   String?
-  name           String
-  description    String?
-  venue          String?
-  startsAt       DateTime
-  endsAt         DateTime?
-  status         EventStatus     @default(DRAFT)
+  replyToEmail         String?
+  name                 String
+  description          String?
+  venue                String?
+  startsAt             DateTime
+  endsAt               DateTime?
+  status               EventStatus          @default(DRAFT)
   // Vrije-vorm huisstijl per event (bv. { primaryColor, backgroundColor, accentColor,
   // logoUrl }) — zelfde Json-patroon als PageBlock.content, zodat een nieuwe thema-optie
   // geen migratie kost. Zie docs/architectuurvoorstel.md ("Per-event huisstijl").
-  theme          Json?
+  theme                Json?
   // Website-instellingen van dit evenement (admin → Website): kopbalk (menu-items, telefoon, knop),
   // voettekst en de voordelen-regel op productpagina's. Vrije JSON, zie
   // packages/core/src/utils/event-site.ts (readEventSite) voor de vorm en standaardwaarden.
-  site           Json?
+  site                 Json?
   // Of dit event in de dagelijkse admin-pickers verschijnt (dashboard, e-mailtemplates,
   // paginabeheer) — los van `status`, dat de publieke zichtbaarheid regelt. `/events`
   // zelf en de bestellingen-filter tonen altijd alles, ook onzichtbare events.
-  isVisible      Boolean         @default(true)
+  isVisible            Boolean              @default(true)
   // Geannuleerd evenement: geen nieuwe bestellingen meer (createOrder), banner op de site, en
   // kopers kiezen via een persoonlijke link tussen terugbetaling of doneren (zie
   // CancellationNotice en packages/core/src/cancellation/cancellation.ts). Los van `status`:
   // het event blijft PUBLISHED zodat de keuzepagina onder /<slug>/annulering bereikbaar blijft.
-  isCancelled    Boolean         @default(false)
+  isCancelled          Boolean              @default(false)
+  // Thuisbezorgen: bij afrekenen kan de koper kiezen tussen afhalen en bezorgen aan huis (dan wordt
+  // het adres gevraagd, ingevuld via postcode + huisnummer). Uit = alleen afhalen.
+  deliveryEnabled      Boolean              @default(false)
   // Uiterste reactiedatum voor kopers van een geannuleerd event: alleen informatief (keuzepagina,
   // {{deadline}} in de keuzemail) — er wordt niets automatisch op uitgevoerd, de admin start
   // de terugbetaling van niet-reageerders zelf.
   cancellationDeadline DateTime?
-  cancellationNotices CancellationNotice[]
-  priceTierGroups PriceTierGroup[]
-  mailingTemplates MailingTemplate[]
-  products       Product[]
-  bundles        ProductBundle[]
-  orders         Order[]
-  emailTemplates EmailTemplate[]
-  emailCampaigns EmailCampaign[]
-  pageBlocks     PageBlock[]
-  pages          EventPage[]
-  stallStaff     StallStaff[]
-  stallSales     StallSale[]
-  userAccess     EventAccess[]
-  songRequests   SongRequest[]
-  createdAt      DateTime        @default(now())
-  updatedAt      DateTime        @updatedAt
+  cancellationNotices  CancellationNotice[]
+  priceTierGroups      PriceTierGroup[]
+  mailingTemplates     MailingTemplate[]
+  products             Product[]
+  bundles              ProductBundle[]
+  orders               Order[]
+  emailTemplates       EmailTemplate[]
+  emailCampaigns       EmailCampaign[]
+  pageBlocks           PageBlock[]
+  pages                EventPage[]
+  stallStaff           StallStaff[]
+  stallSales           StallSale[]
+  userAccess           EventAccess[]
+  songRequests         SongRequest[]
+  createdAt            DateTime             @default(now())
+  updatedAt            DateTime             @updatedAt
 
   @@index([organizationId])
   @@map("events")
@@ -203,10 +214,10 @@ model Event {
 // vermelding op het ticket-PDF/de bevestigingsmail. Zie docs/architectuurvoorstel.md
 // ("Fase 5 — één Product-model").
 model Product {
-  id                   String      @id @default(cuid())
+  id                   String              @id @default(cuid())
   eventId              String
-  event                Event       @relation(fields: [eventId], references: [id])
-  kind                 ProductKind @default(MERCHANDISE)
+  event                Event               @relation(fields: [eventId], references: [id])
+  kind                 ProductKind         @default(MERCHANDISE)
   name                 String
   description          String?
   imageUrl             String?
@@ -216,19 +227,19 @@ model Product {
   infoText             String?
   // Kostprijs (inkoop) per stuk, optioneel — alleen voor het dashboard (inkoopwaarde en resultaat).
   costPriceCents       Int?
-  currency             String      @default("EUR")
+  currency             String              @default("EUR")
   totalStock           Int
-  reservedStock        Int         @default(0)
-  soldStock            Int         @default(0)
-  isActive             Boolean     @default(true)
+  reservedStock        Int                 @default(0)
+  soldStock            Int                 @default(0)
+  isActive             Boolean             @default(true)
   // Waar het product te koop is: de webshop en/of de kraam (kassa in apps/scanner). Standaard allebei.
-  availableOnline      Boolean     @default(true)
-  availableInStall     Boolean     @default(true)
+  availableOnline      Boolean             @default(true)
+  availableInStall     Boolean             @default(true)
   // Alleen relevant voor kind=DONATION: de 3 voorgestelde bedragen (in centen) die als
   // knoppen op de site verschijnen naast het vrij-in-te-vullen "ander bedrag"-veld. Voor
   // TICKET/MERCHANDISE altijd leeg. Zie packages/core/src/checkout/donation.ts voor de
   // (server-side gevalideerde) minimumgrens van een vrij bedrag.
-  donationPresetsCents Int[]       @default([])
+  donationPresetsCents Int[]               @default([])
   orderItems           OrderItem[]
   stallSaleItems       StallSaleItem[]
   tickets              Ticket[]
@@ -236,9 +247,9 @@ model Product {
   // Staffelprijs: producten met dezelfde groep tellen voor de staffel samen (bv. oliebollen met
   // en zonder krenten). Zie PriceTierGroup en packages/core/src/pricing/tiers.ts.
   priceTierGroupId     String?
-  priceTierGroup       PriceTierGroup? @relation(fields: [priceTierGroupId], references: [id], onDelete: SetNull)
-  createdAt            DateTime    @default(now())
-  updatedAt            DateTime    @updatedAt
+  priceTierGroup       PriceTierGroup?     @relation(fields: [priceTierGroupId], references: [id], onDelete: SetNull)
+  createdAt            DateTime            @default(now())
+  updatedAt            DateTime            @updatedAt
 
   @@index([eventId])
   @@index([priceTierGroupId])
@@ -249,19 +260,19 @@ model Product {
 // gratis) of TIER_TABLE (aantal → totaalprijs in PriceTier). De stuks van alle producten in de
 // groep tellen samen — 10 met krenten + 10 zonder krijgt de prijs van 20.
 model PriceTierGroup {
-  id        String        @id @default(cuid())
-  eventId   String
-  event     Event         @relation(fields: [eventId], references: [id])
-  name      String
-  mode      PriceTierMode
+  id            String        @id @default(cuid())
+  eventId       String
+  event         Event         @relation(fields: [eventId], references: [id])
+  name          String
+  mode          PriceTierMode
   // N bij EVERY_NTH_FREE (elke N-de gratis) en EVERY_NTH_DISCOUNT (elke N-de stuk korting).
-  freeEvery Int?
+  freeEvery     Int?
   // Alleen bij EVERY_NTH_DISCOUNT: korting in centen op elke N-de stuk (max. de stukprijs).
   discountCents Int?
-  tiers     PriceTier[]
-  products  Product[]
-  createdAt DateTime      @default(now())
-  updatedAt DateTime      @updatedAt
+  tiers         PriceTier[]
+  products      Product[]
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
 
   @@index([eventId])
   @@map("price_tier_groups")
@@ -325,28 +336,28 @@ model ProductBundleItem {
 // doneren koos. Per koper i.p.v. per bestelling zodat iemand met meerdere bestellingen één
 // link/keuze krijgt die voor al zijn betaalde bestellingen geldt.
 model CancellationNotice {
-  id          String              @id @default(cuid())
-  eventId     String
-  event       Event               @relation(fields: [eventId], references: [id])
-  email       String
-  buyerName   String
-  token       String              @unique
-  choice      CancellationChoice?
+  id                   String              @id @default(cuid())
+  eventId              String
+  event                Event               @relation(fields: [eventId], references: [id])
+  email                String
+  buyerName            String
+  token                String              @unique
+  choice               CancellationChoice?
   // Alleen bij choice = PARTIAL: het deel van het ticket-/productbedrag dat de koper doneert.
-  donationCents Int?
+  donationCents        Int?
   // Momentopname, bij het kiezen, van wat de koper vóór deze keuze al had gedoneerd (kind=DONATION-
   // regels). Nodig omdat een keuze zelf ook donatieregels aanmaakt (refund-order.ts): zonder
   // deze waarde zou het gekozen bedrag achteraf als "eerdere donatie" meetellen.
   earlierDonationCents Int?
   // true als de keuze niet door de koper zelf is gemaakt maar automatisch (terugbetaling)
   // na de deadline voor niet-reageerders.
-  isDefault   Boolean             @default(false)
-  chosenAt    DateTime?
+  isDefault            Boolean             @default(false)
+  chosenAt             DateTime?
   // Gezet zodra de bijbehorende actie (alle Mollie-refunds resp. ticket-annulering) is
   // afgerond; een keuze zonder processedAt is dus nog onderweg of mislukt (lastError).
-  processedAt DateTime?
-  lastError   String?
-  createdAt   DateTime            @default(now())
+  processedAt          DateTime?
+  lastError            String?
+  createdAt            DateTime            @default(now())
 
   @@unique([eventId, email])
   @@index([eventId])
@@ -354,32 +365,41 @@ model CancellationNotice {
 }
 
 model Order {
-  id                 String      @id @default(cuid())
-  eventId            String
-  event              Event       @relation(fields: [eventId], references: [id])
-  buyerName          String
-  buyerEmail         String
-  status             OrderStatus @default(PENDING)
+  id                          String         @id @default(cuid())
+  eventId                     String
+  event                       Event          @relation(fields: [eventId], references: [id])
+  buyerName                   String
+  buyerEmail                  String
+  buyerPhone                  String?
+  // Bezorgen aan huis (alleen mogelijk als Event.deliveryEnabled). false = afhalen. Het adres is
+  // alleen ingevuld bij bezorgen. pickedUpAt/pickedUpBy betekenen bij bezorgen "bezorgd".
+  isDelivery                  Boolean        @default(false)
+  deliveryStreet              String?
+  deliveryHouseNumber         String?
+  deliveryHouseNumberAddition String?
+  deliveryPostcode            String?
+  deliveryCity                String?
+  status                      OrderStatus    @default(PENDING)
   // Afhalen (productverkoop, bv. oliebollen): gezet bij het scannen van de QR-code op het
   // afhaalbewijs (apps/scanner) of handmatig in de admin. Null = nog niet afgehaald.
-  pickedUpAt         DateTime?
-  pickedUpBy         String?
-  totalCents         Int
-  currency           String      @default("EUR")
-  molliePaymentId    String?     @unique
-  stockHoldExpiresAt DateTime?
-  isVisible          Boolean     @default(true)
+  pickedUpAt                  DateTime?
+  pickedUpBy                  String?
+  totalCents                  Int
+  currency                    String         @default("EUR")
+  molliePaymentId             String?        @unique
+  stockHoldExpiresAt          DateTime?
+  isVisible                   Boolean        @default(true)
   // Welke mailing (indien van toepassing) tot deze bestelling heeft geleid — zie
   // {{ticketlink}} in packages/core/src/email/bulk-campaign.ts en het feest_ref-cookie
   // in apps/web/middleware.ts. SetNull i.p.v. blokkeren: een verwijderde mailing mag een
   // oude bestelling niet onverwijderbaar maken.
-  mailingCampaignId  String?
-  mailingCampaign    EmailCampaign? @relation(fields: [mailingCampaignId], references: [id], onDelete: SetNull)
-  items              OrderItem[]
-  tickets            Ticket[]
-  songRequests       SongRequest[]
-  createdAt          DateTime    @default(now())
-  updatedAt          DateTime    @updatedAt
+  mailingCampaignId           String?
+  mailingCampaign             EmailCampaign? @relation(fields: [mailingCampaignId], references: [id], onDelete: SetNull)
+  items                       OrderItem[]
+  tickets                     Ticket[]
+  songRequests                SongRequest[]
+  createdAt                   DateTime       @default(now())
+  updatedAt                   DateTime       @updatedAt
 
   @@index([eventId])
   @@index([status, stockHoldExpiresAt])
@@ -593,16 +613,16 @@ model EmailCampaign {
 // inhoud zelf (renderWithLayout in packages/core/src/email/layout.ts doet één
 // gecombineerde substitutie-pas over lay-out + inhoud).
 model EmailLayout {
-  id             String          @id @default(cuid())
-  organizationId String
-  organization   Organization    @relation(fields: [organizationId], references: [id])
-  name           String
-  bodyHtml       String
-  isDefault      Boolean         @default(false)
-  createdAt      DateTime        @default(now())
-  updatedAt      DateTime        @updatedAt
-  emailTemplates EmailTemplate[]
-  emailCampaigns EmailCampaign[]
+  id               String            @id @default(cuid())
+  organizationId   String
+  organization     Organization      @relation(fields: [organizationId], references: [id])
+  name             String
+  bodyHtml         String
+  isDefault        Boolean           @default(false)
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  emailTemplates   EmailTemplate[]
+  emailCampaigns   EmailCampaign[]
   mailingTemplates MailingTemplate[]
 
   @@index([organizationId])
@@ -696,16 +716,16 @@ model PageBlock {
 // editor bewaart, `publishedData` wat de site toont (null = nog niet gepubliceerd: dan toont de
 // site de oude blokken uit PageBlock).
 model EventPage {
-  id            String   @id @default(cuid())
+  id            String    @id @default(cuid())
   eventId       String
-  event         Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  path          String   @default("")
-  title         String   @default("Startpagina")
+  event         Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  path          String    @default("")
+  title         String    @default("Startpagina")
   draftData     Json
   publishedData Json?
   publishedAt   DateTime?
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 
   @@unique([eventId, path])
   @@map("event_pages")

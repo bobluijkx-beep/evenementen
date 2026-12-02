@@ -179,7 +179,26 @@ export function OrderDetailDialog({ orderId }: { orderId: string }) {
                 )}
               </p>
               {optOutState.error && <p className="text-xs text-destructive">{optOutState.error}</p>}
+              {detail.buyerPhone && (
+                <p className="text-sm text-muted-foreground">
+                  Tel.{" "}
+                  <a href={`tel:${detail.buyerPhone}`} className="underline underline-offset-2">
+                    {detail.buyerPhone}
+                  </a>
+                </p>
+              )}
             </div>
+
+            {detail.isDelivery && (
+              <div>
+                <h3 className="mb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">Bezorgadres</h3>
+                {detail.deliveryAddressLines.map((line) => (
+                  <p key={line} className="text-sm">
+                    {line}
+                  </p>
+                ))}
+              </div>
+            )}
 
             <div>
               <h3 className="mb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">Bestelling</h3>
@@ -224,18 +243,26 @@ export function OrderDetailDialog({ orderId }: { orderId: string }) {
             {detail.tickets.length === 0 && detail.status === "PAID" && (
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border p-3">
                 <div className="text-sm">
-                  <p className="font-medium">Afhalen</p>
+                  <p className="font-medium">{detail.isDelivery ? "Bezorgen" : "Afhalen"}</p>
                   <p className="text-muted-foreground">
                     {detail.pickedUpAt
-                      ? `Afgehaald op ${fmtDateTime(detail.pickedUpAt)}${detail.pickedUpBy ? ` (${detail.pickedUpBy})` : ""}`
-                      : "Nog niet afgehaald"}
+                      ? `${detail.isDelivery ? "Bezorgd" : "Afgehaald"} op ${fmtDateTime(detail.pickedUpAt)}${detail.pickedUpBy ? ` (${detail.pickedUpBy})` : ""}`
+                      : detail.isDelivery
+                        ? "Nog niet bezorgd"
+                        : "Nog niet afgehaald"}
                   </p>
                 </div>
                 <form action={pickupAction}>
                   <input type="hidden" name="orderId" value={orderId} />
                   <input type="hidden" name="pickedUp" value={detail.pickedUpAt ? "false" : "true"} />
                   <Button type="submit" variant="outline" size="sm" disabled={pickupPending}>
-                    {pickupPending ? "Bezig…" : detail.pickedUpAt ? "Ongedaan maken" : "Markeer als afgehaald"}
+                    {pickupPending
+                      ? "Bezig…"
+                      : detail.pickedUpAt
+                        ? "Ongedaan maken"
+                        : detail.isDelivery
+                          ? "Markeer als bezorgd"
+                          : "Markeer als afgehaald"}
                   </Button>
                 </form>
                 {pickupState.error && <p className="w-full text-sm text-destructive">{pickupState.error}</p>}

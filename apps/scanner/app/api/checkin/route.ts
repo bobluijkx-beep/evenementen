@@ -1,5 +1,12 @@
 import { NextResponse } from "next/server";
-import { prisma, verifyQrToken, verifyPickupToken, isPickupToken, hasEventAccess } from "@lions/core";
+import {
+  prisma,
+  verifyQrToken,
+  verifyPickupToken,
+  isPickupToken,
+  hasEventAccess,
+  formatAddressLines,
+} from "@lions/core";
 import { getScannerActor, type ScannerActor } from "@/lib/actor";
 
 /** Verkoper: alleen zijn eigen evenement; DOOR_STAFF: evenementen met toegang; ADMIN: alles. */
@@ -129,6 +136,15 @@ async function handlePickup(actor: ScannerActor, qrToken: string) {
       ? {
           buyerName: order.buyerName,
           orderNumber: order.id.slice(-8).toUpperCase(),
+          deliveryAddress: order.isDelivery
+            ? formatAddressLines({
+                street: order.deliveryStreet,
+                houseNumber: order.deliveryHouseNumber,
+                houseNumberAddition: order.deliveryHouseNumberAddition,
+                postcode: order.deliveryPostcode,
+                city: order.deliveryCity,
+              }).join(", ")
+            : null,
           items: [...items].map(([productName, quantity]) => ({ productName, quantity })),
           pickedUpAt: "pickedUpAt" in result && result.pickedUpAt ? result.pickedUpAt.toISOString() : null,
         }

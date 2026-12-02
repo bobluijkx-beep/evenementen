@@ -35,6 +35,7 @@ interface ParsedEventForm {
   endsAt: Date | null;
   status: EventStatus;
   isVisible: boolean;
+  deliveryEnabled: boolean;
   theme: Prisma.InputJsonValue;
 }
 
@@ -58,6 +59,7 @@ function parseEventForm(formData: FormData): ParsedEventForm | { error: string }
   const endsAtRaw = String(formData.get("endsAt") ?? "");
   const status = String(formData.get("status") ?? "DRAFT") as EventStatus;
   const isVisible = formData.get("isVisible") === "true";
+  const deliveryEnabled = formData.get("deliveryEnabled") === "true";
   const primaryColor = String(formData.get("primaryColor") ?? "").trim();
   // Alleen meesturen als expliciet aangevinkt — zie de toelichting bij het checkbox-veld
   // in event-form-fields.tsx. Ongevinkt = geen override, de pagina valt terug op de
@@ -100,6 +102,7 @@ function parseEventForm(formData: FormData): ParsedEventForm | { error: string }
     endsAt: endsAtRaw ? parseAmsterdamDatetimeLocal(endsAtRaw) : null,
     status,
     isVisible,
+    deliveryEnabled,
     theme: { primaryColor, backgroundColor, accentColor, dark, preset, fontHeading, fontBody },
   };
 }

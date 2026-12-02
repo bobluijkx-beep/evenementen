@@ -1,12 +1,26 @@
 "use client";
 
 import { useActionState } from "react";
-import { Button, Input, Label } from "@lions/ui";
-import { updateContact, type ContactActionState } from "../actions";
+import { AddressFields, Button, Input, Label } from "@lions/ui";
+import { lookupContactAddress, updateContact, type ContactActionState } from "../actions";
 
 const initialState: ContactActionState = {};
 
-export function EditContactForm({ contact }: { contact: { id: string; name: string; email: string } }) {
+export function EditContactForm({
+  contact,
+}: {
+  contact: {
+    id: string;
+    name: string;
+    email: string;
+    phone: string | null;
+    street: string | null;
+    houseNumber: string | null;
+    houseNumberAddition: string | null;
+    postcode: string | null;
+    city: string | null;
+  };
+}) {
   const [state, formAction, pending] = useActionState(updateContact, initialState);
 
   return (
@@ -20,6 +34,14 @@ export function EditContactForm({ contact }: { contact: { id: string; name: stri
         <Label htmlFor="email">E-mailadres</Label>
         <Input id="email" type="email" name="email" defaultValue={contact.email} />
       </div>
+      <div className="flex flex-col gap-1">
+        <Label htmlFor="phone">Telefoonnummer (optioneel)</Label>
+        <Input id="phone" type="tel" name="phone" defaultValue={contact.phone ?? ""} className="w-56" />
+      </div>
+      <fieldset className="flex flex-col gap-2 rounded-lg border border-border p-3">
+        <legend className="px-1 text-xs font-medium text-muted-foreground">Adres (optioneel)</legend>
+        <AddressFields lookup={lookupContactAddress} defaults={contact} />
+      </fieldset>
       <div className="flex items-center gap-3">
         <Button type="submit" disabled={pending}>
           {pending ? "Bezig…" : "Opslaan"}

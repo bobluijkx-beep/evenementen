@@ -80,6 +80,8 @@ export default async function ContactsPage() {
               <TableRow>
                 <TableHead>Naam</TableHead>
                 <TableHead>E-mailadres</TableHead>
+                <TableHead>Telefoon</TableHead>
+                <TableHead>Plaats</TableHead>
                 <TableHead>Bron</TableHead>
                 <TableHead>Acties</TableHead>
               </TableRow>
@@ -94,6 +96,8 @@ export default async function ContactsPage() {
                       {c.email}
                     </div>
                   </TableCell>
+                  <TableCell className="text-sm">{c.phone ?? ""}</TableCell>
+                  <TableCell className="text-sm">{c.city ?? ""}</TableCell>
                   <TableCell>
                     <Badge variant="outline">{SOURCE_LABEL[c.source] ?? c.source}</Badge>
                   </TableCell>
@@ -109,7 +113,7 @@ export default async function ContactsPage() {
               ))}
               {contacts.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={4} className="text-center text-muted-foreground">
+                  <TableCell colSpan={6} className="text-center text-muted-foreground">
                     Nog geen contacten.
                   </TableCell>
                 </TableRow>

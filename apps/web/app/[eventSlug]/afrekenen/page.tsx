@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { readEventSite } from "@lions/core/utils/event-site";
 import { getPublicEvent } from "@/lib/get-event";
 import { eventHref, getEventBasePath } from "@/lib/event-path";
 import { renderEventPage } from "@/lib/event-page";
@@ -28,7 +29,13 @@ export default async function CheckoutPage({
 
   return (
     <>
-      <CheckoutForm eventId={event.id} eventSlug={eventSlug} error={error} />
+      <CheckoutForm
+        eventId={event.id}
+        eventSlug={eventSlug}
+        error={error}
+        deliveryEnabled={event.deliveryEnabled}
+        pickupInfo={readEventSite(event.site).pickupInfo}
+      />
       {extra}
     </>
   );

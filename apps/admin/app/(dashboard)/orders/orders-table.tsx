@@ -49,6 +49,8 @@ export interface OrderRow {
   items: { quantity: number; product: { name: string; kind: string } }[];
   tickets: { checkIns: { scannedAt: Date }[] }[];
   pickedUpAt: Date | null;
+  buyerPhone?: string | null;
+  isDelivery?: boolean;
 }
 
 /** Gedeeld door /orders (mode="active") en /orders/inactief (mode="inactive") — zelfde
@@ -157,6 +159,7 @@ export function OrdersTable({
                   <EmailOptOutDot optedOut={order.emailOptedOut} />
                   {order.buyerEmail}
                 </div>
+                {order.buyerPhone && <div className="text-xs text-muted-foreground">{order.buyerPhone}</div>}
               </TableCell>
               <TableCell>{order.event.name}</TableCell>
               <TableCell>
@@ -172,9 +175,14 @@ export function OrdersTable({
               ) : (
                 <TableCell className="text-sm">
                   {orderSummary(order.items)}
+                  {order.isDelivery && (
+                    <Badge variant="outline" className="ml-2">
+                      Bezorgen
+                    </Badge>
+                  )}
                   {order.pickedUpAt && (
                     <Badge variant="secondary" className="ml-2">
-                      Afgehaald
+                      {order.isDelivery ? "Bezorgd" : "Afgehaald"}
                     </Badge>
                   )}
                 </TableCell>

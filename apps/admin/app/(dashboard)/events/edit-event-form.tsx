@@ -21,6 +21,7 @@ interface EventDefaults {
   endsAt: string;
   status: string;
   isVisible: boolean;
+  deliveryEnabled: boolean;
   primaryColor: string;
   backgroundColor: string;
   accentColor: string;

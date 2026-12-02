@@ -74,24 +74,66 @@ export async function syncOrderContactsIntoAddressBook(organizationId: string): 
   const [orders, optedOut] = await Promise.all([
     prisma.order.findMany({
       where: { status: "PAID", event: { organizationId } },
-      select: { buyerName: true, buyerEmail: true },
+      select: {
+        buyerName: true,
+        buyerEmail: true,
+        buyerPhone: true,
+        isDelivery: true,
+        deliveryStreet: true,
+        deliveryHouseNumber: true,
+        deliveryHouseNumberAddition: true,
+        deliveryPostcode: true,
+        deliveryCity: true,
+      },
       orderBy: { createdAt: "asc" },
     }),
     getOptedOutEmails(),
   ]);
 
-  const byEmail = new Map<string, string>();
+  // Oplopend gesorteerd, dus de laatste bestelling wint. Telefoon en adres alleen overnemen uit een
+  // bestelling waarin ze echt zijn ingevuld (een latere afhaalbestelling wist een bekend adres niet).
+  type Row = {
+    name: string;
+    phone?: string;
+    address?: {
+      street: string;
+      houseNumber: string;
+      houseNumberAddition: string | null;
+      postcode: string;
+      city: string;
+    };
+  };
+  const byEmail = new Map<string, Row>();
   for (const order of orders) {
     const email = normalizeEmail(order.buyerEmail);
     if (!EMAIL_RE.test(email) || optedOut.has(email)) continue;
-    byEmail.set(email, order.buyerName); // oplopend gesorteerd, dus laatste bestelling wint
+    const row: Row = byEmail.get(email) ?? { name: order.buyerName };
+    row.name = order.buyerName;
+    if (order.buyerPhone) row.phone = order.buyerPhone;
+    if (
+      order.isDelivery &&
+      order.deliveryStreet &&
+      order.deliveryHouseNumber &&
+      order.deliveryPostcode &&
+      order.deliveryCity
+    ) {
+      row.address = {
+        street: order.deliveryStreet,
+        houseNumber: order.deliveryHouseNumber,
+        houseNumberAddition: order.deliveryHouseNumberAddition,
+        postcode: order.deliveryPostcode,
+        city: order.deliveryCity,
+      };
+    }
+    byEmail.set(email, row);
   }
 
-  for (const [email, name] of byEmail) {
+  for (const [email, row] of byEmail) {
+    const extra = { ...(row.phone ? { phone: row.phone } : {}), ...(row.address ?? {}) };
     await prisma.contact.upsert({
       where: { organizationId_email: { organizationId, email } },
-      create: { organizationId, email, name, source: "ORDER" },
-      update: { name },
+      create: { organizationId, email, name: row.name, source: "ORDER", ...extra },
+      update: { name: row.name, ...extra },
     });
   }
 
@@ -116,6 +158,8 @@ export interface ContactListItem {
   name: string;
   email: string;
   source: "ORDER" | "IMPORT";
+  phone: string | null;
+  city: string | null;
   optedOut: boolean;
 }
 
@@ -127,7 +171,7 @@ export async function listContacts(
       where: { organizationId },
       orderBy: { name: "asc" },
       take: CONTACT_LIST_LIMIT + 1,
-      select: { id: true, name: true, email: true, source: true },
+      select: { id: true, name: true, email: true, source: true, phone: true, city: true },
     }),
     getOptedOutEmails(),
   ]);

@@ -21,6 +21,8 @@ export interface TicketInfo {
 export interface PickupInfo {
   buyerName: string;
   orderNumber: string;
+  /** Bezorgen aan huis: het adres, anders afwezig. */
+  deliveryAddress?: string | null;
   items: { productName: string; quantity: number }[];
   pickedUpAt: string | null;
 }

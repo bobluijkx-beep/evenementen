@@ -27,6 +27,8 @@ export const SAMPLE_EMAIL_VARS: Record<string, string> = {
   bestelnummer: "PQ7R8S9T",
   totaalbedrag: "€36,25",
   afhaalinfo: "Ophalen op 31 december tussen 09:00 en 15:00<br>Adres van de ophaallocatie, Voorschoten",
+  bezorgadres: "Dorpsstraat 1<br>2251 AA Voorschoten",
+  telefoon: "06 12345678",
   aantal_tickets: "2",
   ticketcode: "ABC123",
   datum: "31 december 2026",

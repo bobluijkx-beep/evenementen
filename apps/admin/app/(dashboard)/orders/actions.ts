@@ -12,6 +12,7 @@ import {
   sendPaymentFailedEmail,
   sendCancelledEmail,
   logAudit,
+  formatAddressLines,
 } from "@lions/core";
 import type { EmailTemplateType, OrderStatus } from "@lions/db";
 import { requireStaffRole } from "@/lib/require-role";
@@ -284,7 +285,9 @@ export async function setOrderPickedUp(_prevState: OrderActionState, formData: F
   const pickedUp = String(formData.get("pickedUp") ?? "") === "true";
   const order = await prisma.order.findUnique({ where: { id: orderId }, include: { event: true } });
   if (!order || order.event.organizationId !== actor.organizationId) return { error: "Bestelling niet gevonden." };
-  if (pickedUp && order.status !== "PAID") return { error: "Alleen een betaalde bestelling kan worden afgehaald." };
+  if (pickedUp && order.status !== "PAID") {
+    return { error: `Alleen een betaalde bestelling kan worden ${order.isDelivery ? "bezorgd" : "afgehaald"}.` };
+  }
 
   await prisma.order.update({
     where: { id: orderId },
@@ -345,6 +348,10 @@ export interface OrderDetail {
   molliePaymentId: string | null;
   buyerName: string;
   buyerEmail: string;
+  buyerPhone: string | null;
+  /** Bezorgen aan huis; dan staat het adres in deliveryAddressLines (anders leeg). */
+  isDelivery: boolean;
+  deliveryAddressLines: string[];
   emailOptedOut: boolean;
   createdAt: string;
   updatedAt: string;
@@ -410,6 +417,17 @@ export async function getOrderDetail(orderId: string): Promise<OrderDetail | nul
     molliePaymentId: order.molliePaymentId,
     buyerName: order.buyerName,
     buyerEmail: order.buyerEmail,
+    buyerPhone: order.buyerPhone,
+    isDelivery: order.isDelivery,
+    deliveryAddressLines: order.isDelivery
+      ? formatAddressLines({
+          street: order.deliveryStreet,
+          houseNumber: order.deliveryHouseNumber,
+          houseNumberAddition: order.deliveryHouseNumberAddition,
+          postcode: order.deliveryPostcode,
+          city: order.deliveryCity,
+        })
+      : [],
     emailOptedOut: optOut !== null,
     createdAt: order.createdAt.toISOString(),
     updatedAt: order.updatedAt.toISOString(),

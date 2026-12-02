@@ -10,6 +10,8 @@ export const ORDER_TEMPLATE_PLACEHOLDERS = [
   "totaalbedrag",
   "bestelnummer",
   "afhaalinfo",
+  "bezorgadres",
+  "telefoon",
   "aantal_tickets",
   "ticketcode",
   "datum",
@@ -22,7 +24,12 @@ export const ORDER_TEMPLATE_PLACEHOLDERS = [
 
 /** Placeholders die alleen iets betekenen bij een evenement met tickets; bij een productverkoop
  * (geen TICKET-producten) worden ze in de editors niet aangeboden. */
-export const TICKET_ONLY_PLACEHOLDERS: readonly string[] = ["aantal_tickets", "ticketcode", "tickets_sectie", "songverzoek"];
+export const TICKET_ONLY_PLACEHOLDERS: readonly string[] = [
+  "aantal_tickets",
+  "ticketcode",
+  "tickets_sectie",
+  "songverzoek",
+];
 
 /** Alleen zinvol zolang er een (actief) geannuleerd evenement is. */
 export const CANCELLATION_ONLY_PLACEHOLDERS: readonly string[] = ["keuzelink", "deadline"];

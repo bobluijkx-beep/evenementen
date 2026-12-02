@@ -45,10 +45,21 @@ interface ResolvedLine {
   bundleId?: string;
 }
 
+export interface DeliveryAddress {
+  street: string;
+  houseNumber: string;
+  houseNumberAddition?: string | null;
+  postcode: string;
+  city: string;
+}
+
 export async function createOrder(params: {
   eventId: string;
   buyerName: string;
   buyerEmail: string;
+  buyerPhone?: string | null;
+  /** Bezorgen aan huis (alleen als het evenement dat aan heeft staan); null/undefined = afhalen. */
+  delivery?: DeliveryAddress | null;
   items: CreateOrderItem[];
   // Combi's (ProductBundle) — vallen hieronder uiteen in losse ResolvedLine's tegen de échte
   // onderliggende producten, zodat voorraad/tickets/dashboardcijfers via de bestaande
@@ -74,6 +85,7 @@ export async function createOrder(params: {
 
   const event = await prisma.event.findUniqueOrThrow({ where: { id: params.eventId } });
   if (event.isCancelled) throw new EventCancelledError();
+  if (params.delivery && !event.deliveryEnabled) throw new Error("Bezorgen is voor dit evenement niet mogelijk.");
 
   const mailingCampaignId = params.mailingCampaignId
     ? (await prisma.emailCampaign.findUnique({ where: { id: params.mailingCampaignId }, select: { id: true } }))?.id
@@ -218,7 +230,11 @@ export async function createOrder(params: {
       const tierParts = tierPriced.get(index);
       if (tierParts) {
         for (const part of tierParts) {
-          resolvedLines.push({ productId: line.productId, quantity: part.quantity, unitPriceCents: part.unitPriceCents });
+          resolvedLines.push({
+            productId: line.productId,
+            quantity: part.quantity,
+            unitPriceCents: part.unitPriceCents,
+          });
           totalCents += part.quantity * part.unitPriceCents;
         }
         currency = product.currency;
@@ -242,7 +258,12 @@ export async function createOrder(params: {
         unitPriceCents = product.priceCents;
       }
 
-      resolvedLines.push({ productId: line.productId, quantity: line.quantity, unitPriceCents, bundleId: line.bundleId });
+      resolvedLines.push({
+        productId: line.productId,
+        quantity: line.quantity,
+        unitPriceCents,
+        bundleId: line.bundleId,
+      });
       totalCents += unitPriceCents * line.quantity;
       currency = product.currency;
     }
@@ -259,6 +280,13 @@ export async function createOrder(params: {
         eventId: params.eventId,
         buyerName: params.buyerName,
         buyerEmail: params.buyerEmail,
+        buyerPhone: params.buyerPhone || null,
+        isDelivery: !!params.delivery,
+        deliveryStreet: params.delivery?.street ?? null,
+        deliveryHouseNumber: params.delivery?.houseNumber ?? null,
+        deliveryHouseNumberAddition: params.delivery?.houseNumberAddition || null,
+        deliveryPostcode: params.delivery?.postcode ?? null,
+        deliveryCity: params.delivery?.city ?? null,
         totalCents,
         currency,
         mailingCampaignId,

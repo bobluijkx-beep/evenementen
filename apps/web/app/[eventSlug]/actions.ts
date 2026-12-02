@@ -5,12 +5,36 @@ import { redirect } from "next/navigation";
 import { eventHref, getEventBasePath } from "@/lib/event-path";
 import {
   createOrder,
+  lookupDutchAddress,
+  normalizeHouseNumber,
+  normalizeHouseNumberAddition,
+  normalizePhone,
+  normalizePostcode,
+  type DeliveryAddress,
   EventCancelledError,
   InsufficientStockError,
   prisma,
   getEventPublicUrl,
   getWebBaseUrl,
 } from "@lions/core";
+
+/** Straat en plaats bij postcode + huisnummer, voor het adresblok op de afrekenpagina. */
+export async function lookupAddress(
+  postcode: string,
+  houseNumber: string,
+): Promise<
+  { status: "found"; street: string; city: string; additions: string[] } | { status: "notfound" } | { status: "error" }
+> {
+  try {
+    const result = await lookupDutchAddress(String(postcode), String(houseNumber));
+    return result
+      ? { status: "found", street: result.street, city: result.city, additions: result.additions }
+      : { status: "notfound" };
+  } catch (err) {
+    console.error("Adres opzoeken mislukt", err);
+    return { status: "error" };
+  }
+}
 
 export async function startCheckout(formData: FormData): Promise<void> {
   const eventId = String(formData.get("eventId") ?? "");
@@ -20,6 +44,9 @@ export async function startCheckout(formData: FormData): Promise<void> {
   // Checkbox is standaard aangevinkt (opt-out i.p.v. opt-in): een aangevinkte box stuurt
   // "on" mee, een uitgevinkte helemaal niets.
   const marketingOptIn = formData.get("marketingOptIn") === "on";
+  const phoneRaw = String(formData.get("buyerPhone") ?? "").trim();
+  const buyerPhone = phoneRaw ? normalizePhone(phoneRaw) : null;
+  const wantsDelivery = formData.get("deliveryMethod") === "delivery";
 
   // Een combi-regel in de winkelwagen heeft als productId de synthetische sleutel
   // `bundle-<id>` (cart-context.tsx/producten/combi/[bundleId]/page.tsx) — hier weer
@@ -56,6 +83,30 @@ export async function startCheckout(formData: FormData): Promise<void> {
   if (!eventId || !buyerName || !buyerEmail || (items.length === 0 && bundleItems.length === 0)) {
     redirect(checkoutPage("stock"));
   }
+  if (phoneRaw && !buyerPhone) redirect(checkoutPage("phone"));
+
+  // Bezorgen: telefoonnummer en een volledig adres zijn dan verplicht (de bezorger moet je kunnen
+  // vinden en bellen). createOrder() controleert nog of bezorgen voor dit evenement aan staat.
+  let delivery: DeliveryAddress | null = null;
+  if (wantsDelivery) {
+    const postcode = normalizePostcode(String(formData.get("postcode") ?? ""));
+    const houseNumber = normalizeHouseNumber(String(formData.get("houseNumber") ?? ""));
+    const street = String(formData.get("street") ?? "")
+      .trim()
+      .slice(0, 100);
+    const city = String(formData.get("city") ?? "")
+      .trim()
+      .slice(0, 80);
+    if (!buyerPhone) redirect(checkoutPage("phone"));
+    if (!postcode || !houseNumber || !street || !city) redirect(checkoutPage("address"));
+    delivery = {
+      postcode,
+      houseNumber,
+      houseNumberAddition: normalizeHouseNumberAddition(String(formData.get("houseNumberAddition") ?? "")) || null,
+      street,
+      city,
+    };
+  }
 
   // Los van of de bestelling zelf lukt: de voorkeur die de koper nu aangeeft is meteen
   // leidend voor toekomstige mailings (EmailOptOut, dezelfde tabel als de afmeldlink in
@@ -80,6 +131,8 @@ export async function startCheckout(formData: FormData): Promise<void> {
       eventId,
       buyerName,
       buyerEmail,
+      buyerPhone,
+      delivery,
       items,
       bundleItems,
       redirectBaseUrl,

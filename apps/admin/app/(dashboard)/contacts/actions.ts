@@ -2,7 +2,17 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { prisma, importContacts, syncOrderContactsIntoAddressBook, logAudit } from "@lions/core";
+import {
+  prisma,
+  importContacts,
+  syncOrderContactsIntoAddressBook,
+  logAudit,
+  lookupDutchAddress,
+  normalizeHouseNumber,
+  normalizeHouseNumberAddition,
+  normalizePhone,
+  normalizePostcode,
+} from "@lions/core";
 import { requireStaffRole } from "@/lib/require-role";
 
 export interface ContactActionState {
@@ -60,14 +70,63 @@ export async function syncOrderContactsAction(
 /** Bewerkt naam/e-mailadres van één contact. E-mailadres wijzigen kan botsen met een ander
  * bestaand contact van dezelfde organisatie (uniek per organizationId+email) — dan een
  * duidelijke foutmelding i.p.v. een kale Prisma-crash. */
+/** Straat en plaats bij postcode + huisnummer (adresblok in het contactformulier). */
+export async function lookupContactAddress(
+  postcode: string,
+  houseNumber: string,
+): Promise<
+  { status: "found"; street: string; city: string; additions: string[] } | { status: "notfound" } | { status: "error" }
+> {
+  await requireStaffRole(["ADMIN", "EDITOR"]);
+  try {
+    const result = await lookupDutchAddress(String(postcode), String(houseNumber));
+    return result
+      ? { status: "found", street: result.street, city: result.city, additions: result.additions }
+      : { status: "notfound" };
+  } catch (err) {
+    console.error("Adres opzoeken mislukt", err);
+    return { status: "error" };
+  }
+}
+
 export async function updateContact(_prevState: ContactActionState, formData: FormData): Promise<ContactActionState> {
   const actor = await requireStaffRole(["ADMIN", "EDITOR"]);
   const id = String(formData.get("id") ?? "");
   const name = String(formData.get("name") ?? "").trim();
-  const email = String(formData.get("email") ?? "").trim().toLowerCase();
+  const email = String(formData.get("email") ?? "")
+    .trim()
+    .toLowerCase();
 
   if (!name) return { error: "Vul een naam in." };
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "Vul een geldig e-mailadres in." };
+
+  // Telefoon en adres zijn optioneel; een adres is alles of niets.
+  const phoneRaw = String(formData.get("phone") ?? "").trim();
+  const phone = phoneRaw ? normalizePhone(phoneRaw) : null;
+  if (phoneRaw && !phone) return { error: "Ongeldig telefoonnummer." };
+  const postcodeRaw = String(formData.get("postcode") ?? "").trim();
+  const houseNumberRaw = String(formData.get("houseNumber") ?? "").trim();
+  const street = String(formData.get("street") ?? "")
+    .trim()
+    .slice(0, 100);
+  const city = String(formData.get("city") ?? "")
+    .trim()
+    .slice(0, 80);
+  const anyAddress = !!(postcodeRaw || houseNumberRaw || street || city);
+  const postcode = postcodeRaw ? normalizePostcode(postcodeRaw) : null;
+  const houseNumber = houseNumberRaw ? normalizeHouseNumber(houseNumberRaw) : null;
+  if (anyAddress && (!postcode || !houseNumber || !street || !city)) {
+    return { error: "Vul het adres volledig in (postcode, huisnummer, straat en plaats) of laat het helemaal leeg." };
+  }
+  const address = anyAddress
+    ? {
+        postcode,
+        houseNumber,
+        houseNumberAddition: normalizeHouseNumberAddition(String(formData.get("houseNumberAddition") ?? "")) || null,
+        street,
+        city,
+      }
+    : { postcode: null, houseNumber: null, houseNumberAddition: null, street: null, city: null };
 
   const existing = await prisma.contact.findUnique({ where: { id } });
   if (!existing || existing.organizationId !== actor.organizationId) return { error: "Contact niet gevonden." };
@@ -79,7 +138,7 @@ export async function updateContact(_prevState: ContactActionState, formData: Fo
     return { error: `Er bestaat al een contact met dit e-mailadres (${duplicate.name}).` };
   }
 
-  await prisma.contact.update({ where: { id }, data: { name, email } });
+  await prisma.contact.update({ where: { id }, data: { name, email, phone, ...address } });
 
   await logAudit({
     organizationId: actor.organizationId,
