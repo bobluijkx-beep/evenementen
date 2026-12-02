@@ -14,6 +14,7 @@ import {
 import { requireStaffRole } from "@/lib/require-role";
 import { getSelectedEvent } from "@/lib/selected-event";
 import { EventTabs } from "@/lib/event-tabs";
+import { SalesAnalysis, type AnalysisRow } from "./sales-analysis";
 
 function StatTile({ label, value }: { label: string; value: string }) {
   return (
@@ -60,7 +61,7 @@ async function SalesDashboard({ actor, eventIdParam }: { actor: AppUser; eventId
     // combiprijzen zitten al in unitPriceCents), dat kan Prisma's aggregate() niet, dus zelf optellen.
     prisma.orderItem.findMany({
       where: { order: { eventId: event.id, status: "PAID", isVisible: true } },
-      select: { productId: true, quantity: true, unitPriceCents: true },
+      select: { productId: true, quantity: true, unitPriceCents: true, order: { select: { createdAt: true } } },
     }),
   ]);
 
@@ -72,6 +73,7 @@ async function SalesDashboard({ actor, eventIdParam }: { actor: AppUser; eventId
       paymentMethod: true,
       totalCents: true,
       soldAt: true,
+      staffName: true,
       items: { select: { productId: true, quantity: true, lineCents: true } },
     },
   });
@@ -104,6 +106,57 @@ async function SalesDashboard({ actor, eventIdParam }: { actor: AppUser; eventId
     row.at = Math.min(row.at, sale.soldAt.getTime());
     perDay.set(key, row);
   }
+
+  // Ruwe data voor de uitklapbare verkoopanalyse, per datum/uur (Nederlandse tijd), kanaal, verkoper
+  // en product samengeteld. Donaties tellen niet mee (geen "verkoop").
+  const nameById = new Map(products.map((p) => [p.id, p.name]));
+  const donationIds = new Set(products.filter((p) => p.kind === "DONATION").map((p) => p.id));
+  const parts = (d: Date) => {
+    const f = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Europe/Amsterdam",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      hourCycle: "h23",
+    }).formatToParts(d);
+    const get = (t: string) => f.find((x) => x.type === t)?.value ?? "00";
+    return { date: `${get("year")}-${get("month")}-${get("day")}`, hour: Number(get("hour")) };
+  };
+  const analysis = new Map<string, AnalysisRow>();
+  const addRow = (at: Date, channel: string, seller: string, productId: string, quantity: number, cents: number) => {
+    if (donationIds.has(productId)) return;
+    const { date, hour } = parts(at);
+    const product = nameById.get(productId) ?? "?";
+    const key = `${date}|${hour}|${channel}|${seller}|${product}`;
+    const row = analysis.get(key) ?? { date, hour, channel, seller, product, quantity: 0, cents: 0 };
+    row.quantity += quantity;
+    row.cents += cents;
+    analysis.set(key, row);
+  };
+  for (const item of paidItems) {
+    addRow(
+      item.order.createdAt,
+      "Website",
+      "Website",
+      item.productId,
+      item.quantity,
+      item.quantity * item.unitPriceCents,
+    );
+  }
+  for (const sale of stallSales) {
+    for (const item of sale.items) {
+      addRow(
+        sale.soldAt,
+        sale.paymentMethod === "CASH" ? "Kraam contant" : "Kraam kaart",
+        sale.staffName,
+        item.productId,
+        item.quantity,
+        item.lineCents,
+      );
+    }
+  }
+  const analysisRows = [...analysis.values()];
 
   const perProduct = new Map<string, { quantity: number; cents: number }>();
   for (const item of paidItems) {
@@ -352,6 +405,7 @@ async function SalesDashboard({ actor, eventIdParam }: { actor: AppUser; eventId
           </Card>
         </div>
       )}
+      <SalesAnalysis rows={analysisRows} eventName={event.name} />
     </div>
   );
 }
