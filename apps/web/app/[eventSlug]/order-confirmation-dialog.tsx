@@ -2,6 +2,7 @@
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { CheckIcon, XIcon } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@lions/ui";
 import { useCart } from "./cart-context";
 
@@ -56,14 +57,39 @@ export function OrderConfirmationDialog() {
   }
 
   if (!copy) return null;
+  const success = statusKey === "paid" || statusKey === "paid_no_tickets";
 
+  // Groot, effen wit venster met donkere tekst op een bijna dichte achtergrond: goed leesbaar op elk
+  // thema (ook het donkere oud-en-nieuw-thema met sterren en vuurwerk erachter).
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="sm:max-w-sm">
-        <DialogHeader>
-          <DialogTitle>{copy.title}</DialogTitle>
-          <DialogDescription>{copy.description}</DialogDescription>
+      <DialogContent
+        overlayClassName="bg-black/80 supports-backdrop-filter:backdrop-blur-sm"
+        className="gap-6 bg-white p-8 text-center text-neutral-900 shadow-2xl ring-0 sm:max-w-lg sm:p-10 [&_[data-slot=dialog-close]]:text-neutral-600 [&_[data-slot=dialog-close]]:hover:bg-neutral-100 [&_[data-slot=dialog-close]]:hover:text-neutral-900"
+      >
+        <div
+          className={`mx-auto flex size-20 items-center justify-center rounded-full ${
+            success ? "bg-green-600 text-white" : "bg-red-600 text-white"
+          }`}
+          aria-hidden
+        >
+          {success ? <CheckIcon className="size-11" strokeWidth={3} /> : <XIcon className="size-11" strokeWidth={3} />}
+        </div>
+        <DialogHeader className="items-center gap-3">
+          <DialogTitle className="text-3xl leading-tight font-bold text-neutral-900 sm:text-4xl">
+            {copy.title}
+          </DialogTitle>
+          <DialogDescription className="text-lg leading-relaxed text-neutral-700 sm:text-xl">
+            {copy.description}
+          </DialogDescription>
         </DialogHeader>
+        <button
+          type="button"
+          onClick={() => handleOpenChange(false)}
+          className="mx-auto rounded-full bg-neutral-900 px-8 py-3 text-lg font-semibold text-white transition hover:bg-neutral-700 focus-visible:ring-4 focus-visible:ring-neutral-400 focus-visible:outline-none"
+        >
+          {success ? "Verder" : "Sluiten"}
+        </button>
       </DialogContent>
     </Dialog>
   );
