@@ -21,6 +21,9 @@ const TERMINAL_STATUS_KEY: Record<string, string> = {
   REFUNDED: "refunded",
 };
 
+/* Persoonlijke stap in het bestellen: niet in Google. */
+export const metadata = { title: "Bedankt", robots: { index: false, follow: false } };
+
 export default async function ThankYouPage({
   params,
   searchParams,

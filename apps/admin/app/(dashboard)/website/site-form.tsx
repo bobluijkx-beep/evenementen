@@ -257,6 +257,40 @@ export function SiteForm({ eventId, site }: { eventId: string; site: EventSite }
 
       <Card>
         <CardHeader>
+          <CardTitle>Vindbaarheid in Google</CardTitle>
+          <p className="text-sm text-muted-foreground">
+            De titel en omschrijving die Google (en WhatsApp/Facebook bij een gedeelde link) bij de startpagina toont.
+            Noem waar het om gaat en waar: bv. &quot;Oliebollen bestellen in Voorschoten&quot;. Leeg = de naam en
+            omschrijving van het evenement.
+          </p>
+        </CardHeader>
+        <CardContent className="flex max-w-xl flex-col gap-4">
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="seoTitle">Titel (± 50–60 tekens)</Label>
+            <Input
+              id="seoTitle"
+              name="seoTitle"
+              defaultValue={site.seoTitle}
+              maxLength={120}
+              placeholder="Oliebollen bestellen in Voorschoten | Lionsclub Voorschoten"
+            />
+          </div>
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="seoDescription">Omschrijving (± 120–155 tekens)</Label>
+            <Textarea
+              id="seoDescription"
+              name="seoDescription"
+              defaultValue={site.seoDescription}
+              maxLength={320}
+              rows={3}
+              placeholder="Bestel verse oliebollen en appelbeignets van Bakkerij Verhoog en haal ze op 31 december op in Voorschoten. De opbrengst gaat naar goede doelen."
+            />
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
           <CardTitle>Afhalen</CardTitle>
           <p className="text-sm text-muted-foreground">
             Waar en wanneer kopers hun bestelling ophalen. Staat op het afhaalbewijs (pdf met QR-code) dat bij elke

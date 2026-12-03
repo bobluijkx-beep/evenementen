@@ -3,6 +3,7 @@ import { prisma, normalizePagePath } from "@lions/core";
 import { getPublicEvent } from "@/lib/get-event";
 import { eventHref, getEventBasePath } from "@/lib/event-path";
 import { contactStatusFrom, renderEventPage } from "@/lib/event-page";
+import { eventPageMetadata } from "@/lib/seo";
 
 /** Eigen pagina van een evenement uit de paginabouwer (bv. /zakelijk, /over-ons). Vaste routes
  * (producten, winkelwagen, ...) gaan voor; die paden zijn bij het aanmaken ook geweigerd. */
@@ -14,7 +15,7 @@ export async function generateMetadata({ params }: { params: Promise<{ eventSlug
     where: { eventId_path: { eventId: event.id, path: pagePath } },
     select: { title: true },
   });
-  return page ? { title: `${page.title} — ${event.name}` } : {};
+  return page ? eventPageMetadata(event, `/${pagePath}`, page.title) : {};
 }
 
 export default async function EventCustomPage({

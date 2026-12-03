@@ -66,6 +66,8 @@ export async function saveSite(_prev: SiteActionState, formData: FormData): Prom
     footerLinks: readLinks(formData, "footer"),
     usps: formData.getAll("usp"),
     pickupInfo: formData.get("pickupInfo"),
+    seoTitle: formData.get("seoTitle"),
+    seoDescription: formData.get("seoDescription"),
     partner: {
       name: formData.get("partnerName"),
       wordmarkUrl,

@@ -5,6 +5,7 @@ import { prisma, getAvailableTicketCount } from "@lions/core";
 import { PageBlocksList, HeroFrame, buttonVariants } from "@lions/ui";
 import { contactStatusFrom, renderEventPage } from "@/lib/event-page";
 import { getPublicEvent } from "@/lib/get-event";
+import { eventJsonLd, eventPageMetadata } from "@/lib/seo";
 import { eventHref, getEventBasePath } from "@/lib/event-path";
 import { UnsubscribeSuccessDialog } from "./unsubscribe-success-dialog";
 import { OrderConfirmationDialog } from "./order-confirmation-dialog";
@@ -12,6 +13,11 @@ import { SongRequestSuccessDialog } from "./song-request-success-dialog";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
+}
+
+export async function generateMetadata({ params }: { params: Promise<{ eventSlug: string }> }) {
+  const event = await getPublicEvent((await params).eventSlug);
+  return event ? eventPageMetadata(event, "/") : {};
 }
 
 export default async function EventPage({
@@ -28,6 +34,13 @@ export default async function EventPage({
   const event = await getPublicEvent(eventSlug);
   if (!event) notFound();
   const basePath = await getEventBasePath(event);
+  // Gegevens voor Google (datum, plaats, organisator); "<" geëscaped zodat tekst de script-tag niet kan sluiten.
+  const jsonLd = (
+    <script
+      type="application/ld+json"
+      dangerouslySetInnerHTML={{ __html: JSON.stringify(eventJsonLd(event)).replace(/</g, "\\u003c") }}
+    />
+  );
 
   // Startpagina gebouwd met de paginabouwer (admin): die heeft voorrang op de oude blokken.
   const built = await renderEventPage({
@@ -40,6 +53,7 @@ export default async function EventPage({
   if (built) {
     return (
       <main>
+        {jsonLd}
         {error === "stock" && (
           <p className="mx-auto mt-4 max-w-6xl rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
             Helaas, er zijn niet meer genoeg artikelen beschikbaar. Pas jouw winkelwagen aan.
@@ -75,6 +89,7 @@ export default async function EventPage({
 
   return (
     <main className="mx-auto max-w-2xl px-4 py-8 md:max-w-4xl lg:max-w-6xl">
+      {jsonLd}
       <HeroFrame eyebrow={dateEyebrow} backgroundImageUrl={heroImageUrl} logoUrl={logoUrl}>
         <h1 className="font-display text-4xl">{event.name}</h1>
         {event.description && (

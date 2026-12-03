@@ -3,6 +3,12 @@ import { prisma, listActiveBundlesForEvent, describeTierGroup } from "@lions/cor
 import { getPublicEvent } from "@/lib/get-event";
 import { eventHref, getEventBasePath } from "@/lib/event-path";
 import { renderEventPage } from "@/lib/event-page";
+import { eventPageMetadata } from "@/lib/seo";
+
+export async function generateMetadata({ params }: { params: Promise<{ eventSlug: string }> }) {
+  const event = await getPublicEvent((await params).eventSlug);
+  return event ? eventPageMetadata(event, "/producten", "Bestellen") : {};
+}
 import { ProductGrid } from "./product-grid";
 import { BundleGrid } from "./bundle-grid";
 import { DonationModule } from "./donation-module";

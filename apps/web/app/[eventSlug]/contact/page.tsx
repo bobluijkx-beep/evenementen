@@ -4,8 +4,12 @@ import { ContactFormSection, TextBlockSection } from "@lions/ui/page-builder";
 import { getPublicEvent } from "@/lib/get-event";
 import { eventHref, getEventBasePath } from "@/lib/event-path";
 import { contactStatusFrom, renderEventPage } from "@/lib/event-page";
+import { eventPageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = { title: "Contact" };
+export async function generateMetadata({ params }: { params: Promise<{ eventSlug: string }> }): Promise<Metadata> {
+  const event = await getPublicEvent((await params).eventSlug);
+  return event ? eventPageMetadata(event, "/contact", "Contact") : { title: "Contact" };
+}
 
 /** Contactpagina van een evenement, in de stijl van het evenement: het eigen ontwerp uit de
  * paginabouwer (pagina "contact"), of anders een standaardpagina met formulier. Op het eigen domein

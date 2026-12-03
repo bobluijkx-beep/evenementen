@@ -6,6 +6,9 @@ import { eventHref, getEventBasePath } from "@/lib/event-path";
 import { renderEventPage } from "@/lib/event-page";
 import { CheckoutForm } from "./checkout-form";
 
+/* Persoonlijke stap in het bestellen: niet in Google. */
+export const metadata = { title: "Afrekenen", robots: { index: false, follow: false } };
+
 export default async function CheckoutPage({
   params,
   searchParams,

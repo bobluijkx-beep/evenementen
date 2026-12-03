@@ -1,0 +1,110 @@
+import type { Metadata } from "next";
+import { getEventBaseUrl, getEventPublicUrl, readEventSite, readEventThemeAssets } from "@lions/core";
+import { CLUB_LOGO_SRC } from "./site-config";
+import { stripHtml } from "./strip-html";
+
+/* Vindbaarheid: titel/omschrijving (admin → Website → "Vindbaarheid in Google"), het vaste adres van
+ * elke pagina (canonical: een evenement is ook bereikbaar via het hoofddomein/<slug>, dat telt zo
+ * niet als dubbele inhoud) en gegevens voor Google over het evenement (JSON-LD). */
+
+export const ORGANIZATION_NAME = "Lionsclub Voorschoten";
+
+interface SeoEvent {
+  slug: string;
+  domain: string | null;
+  name: string;
+  description: string | null;
+  site: unknown;
+  theme: unknown;
+  isVisible: boolean;
+}
+
+export function eventSeo(event: SeoEvent) {
+  const site = readEventSite(event.site);
+  const { heroImageUrl, logoUrl } = readEventThemeAssets(event.theme);
+  const description =
+    site.seoDescription ||
+    (event.description ? stripHtml(event.description).slice(0, 160) : `${event.name} van ${ORGANIZATION_NAME}.`);
+  return {
+    title: site.seoTitle || `${event.name} | ${ORGANIZATION_NAME}`,
+    description,
+    /** Zonder slash aan het eind, bv. https://www.oliebollenlions.nl */
+    url: getEventPublicUrl(event).replace(/\/$/, ""),
+    /** Sfeerfoto, anders het logo, anders het clublogo (voorbeeldkaart bij delen via WhatsApp/Facebook). */
+    image: heroImageUrl || logoUrl || `${getEventBaseUrl(event).replace(/\/$/, "")}${CLUB_LOGO_SRC}`,
+  };
+}
+
+/** Volledig adres van een pagina van het evenement ("/" = startpagina). */
+export function eventPageUrl(event: SeoEvent, path: string): string {
+  const base = eventSeo(event).url;
+  return path === "/" ? `${base}/` : `${base}${path}`;
+}
+
+/** Metadata voor de hele evenement-tak (layout). Pagina's vullen zelf titel en canonical aan. */
+export function eventLayoutMetadata(event: SeoEvent): Metadata {
+  const seo = eventSeo(event);
+  return {
+    title: { default: seo.title, template: `%s | ${event.name}` },
+    description: seo.description,
+    // Inactief evenement (nog in voorbereiding of afgelopen): niet in Google.
+    robots: event.isVisible ? undefined : { index: false, follow: true },
+    openGraph: {
+      type: "website",
+      locale: "nl_NL",
+      siteName: ORGANIZATION_NAME,
+      title: seo.title,
+      description: seo.description,
+      url: `${seo.url}/`,
+      images: seo.image ? [seo.image] : undefined,
+    },
+    twitter: { card: seo.image ? "summary_large_image" : "summary", title: seo.title, description: seo.description },
+  };
+}
+
+/** Pagina-metadata: titel (met de evenementnaam erachter via de template) en het vaste adres. */
+export function eventPageMetadata(event: SeoEvent, path: string, title?: string): Metadata {
+  const url = eventPageUrl(event, path);
+  return {
+    ...(title ? { title } : {}),
+    alternates: { canonical: url },
+    openGraph: {
+      type: "website",
+      locale: "nl_NL",
+      siteName: ORGANIZATION_NAME,
+      url,
+      ...(title ? { title: `${title} | ${event.name}` } : { title: eventSeo(event).title }),
+      description: eventSeo(event).description,
+      images: eventSeo(event).image ? [eventSeo(event).image as string] : undefined,
+    },
+  };
+}
+
+/** Gegevens over het evenement voor Google (schema.org Event + organisator). */
+export function eventJsonLd(event: SeoEvent & { startsAt: Date; endsAt: Date | null; venue: string | null }) {
+  const seo = eventSeo(event);
+  return {
+    "@context": "https://schema.org",
+    "@type": "Event",
+    name: event.name,
+    description: seo.description,
+    url: `${seo.url}/`,
+    ...(seo.image ? { image: [seo.image] } : {}),
+    startDate: event.startsAt.toISOString(),
+    ...(event.endsAt ? { endDate: event.endsAt.toISOString() } : {}),
+    eventStatus: "https://schema.org/EventScheduled",
+    eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
+    location: {
+      "@type": "Place",
+      name: event.venue ? `${event.venue}, Voorschoten` : "Voorschoten",
+      address: { "@type": "PostalAddress", addressLocality: "Voorschoten", addressCountry: "NL" },
+    },
+    organizer: { "@type": "Organization", name: ORGANIZATION_NAME, url: "https://lionsfeest.nl" },
+    offers: {
+      "@type": "Offer",
+      url: `${seo.url}/producten`,
+      availability: "https://schema.org/InStock",
+      priceCurrency: "EUR",
+    },
+  };
+}

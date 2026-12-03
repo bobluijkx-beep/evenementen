@@ -10,6 +10,9 @@ import { eventHref, getEventBasePath } from "@/lib/event-path";
 import { renderEventPage } from "@/lib/event-page";
 import { CartPageClient } from "./cart-page-client";
 
+/* Persoonlijke stap in het bestellen: niet in Google. */
+export const metadata = { title: "Winkelwagen", robots: { index: false, follow: false } };
+
 export default async function CartPage({ params }: { params: Promise<{ eventSlug: string }> }) {
   const { eventSlug } = await params;
 

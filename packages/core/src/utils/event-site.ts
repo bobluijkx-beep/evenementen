@@ -40,6 +40,10 @@ export interface EventSite {
   pickupInfo: string;
   /** Partner (bv. de bakker); null = geen. */
   partner: EventPartner | null;
+  /** Titel in Google en bij gedeelde links; leeg = "<evenementnaam> | Lionsclub Voorschoten". */
+  seoTitle: string;
+  /** Omschrijving in Google en bij gedeelde links; leeg = de omschrijving van het evenement. */
+  seoDescription: string;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -86,6 +90,8 @@ export function readEventSite(site: unknown): EventSite {
     usps: Array.isArray(raw.usps) ? raw.usps.map(str).filter(Boolean) : [],
     pickupInfo: str(raw.pickupInfo),
     partner: readPartner(raw.partner),
+    seoTitle: str(raw.seoTitle).slice(0, 120),
+    seoDescription: str(raw.seoDescription).slice(0, 320),
   };
 }
 
