@@ -25,6 +25,9 @@ export function EventFormFields({
     deliveryFee: string;
     deliveryFreeFrom: string;
     deliveryPostcodes: string;
+    onlineOrdersCloseAt: string;
+    onlineOrdersClosedMessage: string;
+    showOrderCountdown: boolean;
     primaryColor: string;
     backgroundColor: string;
     accentColor: string;
@@ -53,6 +56,9 @@ export function EventFormFields({
     deliveryFee: "",
     deliveryFreeFrom: "",
     deliveryPostcodes: "",
+    onlineOrdersCloseAt: "",
+    onlineOrdersClosedMessage: "",
+    showOrderCountdown: true,
     primaryColor: "#1d4ed8",
     backgroundColor: "#ffffff",
     accentColor: "#f59e0b",
@@ -190,7 +196,7 @@ export function EventFormFields({
         </label>
         <p className="text-xs text-muted-foreground">
           Aan: bij afrekenen kiest de koper tussen afhalen en bezorgen aan huis. Bij bezorgen vragen we het adres
-          (ingevuld via postcode en huisnummer) en een telefoonnummer. Uit: alleen afhalen.
+          (ingevuld via postcode en huisnummer). Uit: alleen afhalen.
         </p>
         <div className="mt-2 flex flex-wrap gap-4">
           <div className="flex flex-col gap-1">
@@ -233,6 +239,49 @@ export function EventFormFields({
               bezorgen.
             </p>
           </div>
+        </div>
+      </div>
+      <div className="flex w-full flex-col gap-2 rounded-lg border border-border p-3">
+        <p className="text-sm font-medium">Online bestellen sluiten</p>
+        <p className="text-xs text-muted-foreground">
+          Vanaf dit moment kan er niet meer online besteld worden en toont de website het bericht hieronder. De
+          kraamverkoop (scanner-app) blijft gewoon werken. Leeg = online bestellen blijft open.
+        </p>
+        <div className="flex flex-wrap items-end gap-4">
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="onlineOrdersCloseAt">Online bestellen sluit op</Label>
+            <Input
+              id="onlineOrdersCloseAt"
+              type="datetime-local"
+              name="onlineOrdersCloseAt"
+              defaultValue={d.onlineOrdersCloseAt}
+              className="w-56"
+            />
+          </div>
+          <label htmlFor="showOrderCountdown" className="flex items-center gap-2 pb-2 text-sm">
+            <input
+              id="showOrderCountdown"
+              type="checkbox"
+              name="showOrderCountdown"
+              value="true"
+              defaultChecked={d.showOrderCountdown}
+              className="h-4 w-4 rounded border-input"
+            />
+            Aftelklok tonen (&quot;Online bestellen is nog 3 dagen en 5 uur mogelijk&quot;)
+          </label>
+        </div>
+        <div className="flex flex-col gap-1">
+          <Label htmlFor="onlineOrdersClosedMessage">Bericht als online bestellen gesloten is</Label>
+          <textarea
+            id="onlineOrdersClosedMessage"
+            name="onlineOrdersClosedMessage"
+            defaultValue={d.onlineOrdersClosedMessage}
+            rows={2}
+            maxLength={500}
+            placeholder="Online bestellen is niet meer mogelijk. De oliebollenkraam is wel open t/m 31-12-2026 16:00 uur."
+            className="w-full max-w-2xl rounded-md border border-input bg-transparent px-3 py-2 text-sm"
+          />
+          <p className="text-xs text-muted-foreground">Leeg = &quot;Online bestellen is niet meer mogelijk.&quot;</p>
         </div>
       </div>
       <fieldset className="flex w-full flex-col gap-3 rounded-lg border border-border p-3">

@@ -140,76 +140,83 @@ model Contact {
 }
 
 model Event {
-  id                    String               @id @default(cuid())
-  organizationId        String
-  organization          Organization         @relation(fields: [organizationId], references: [id])
-  slug                  String               @unique
+  id                        String               @id @default(cuid())
+  organizationId            String
+  organization              Organization         @relation(fields: [organizationId], references: [id])
+  slug                      String               @unique
   // Eigen domein van dit evenement (bv. "www.oliebollenlions.nl"), zonder https:// of pad. Bezoekers
   // op dat domein zien alleen dit evenement (apps/web/middleware.ts), en links in e-mails en de
   // terugkeer na betalen gebruiken het (getEventBaseUrl). Leeg = het hoofddomein
   // (NEXT_PUBLIC_WEB_URL) met /<slug>. Pas invullen als het domein in Vercel op "Valid" staat.
-  domain                String?              @unique
+  domain                    String?              @unique
   // Eigen afzender voor alle e-mail van dit evenement (orders, mailings, annulering), bv.
   // "Oliebollen Lions Voorschoten" <bestellingen@oliebollenlions.nl>. Het domein van het adres moet
   // in Resend geverifieerd zijn; zolang dat niet zo is valt sendEmail terug op RESEND_FROM_EMAIL.
   // Leeg = de standaardafzender.
-  senderName            String?
-  senderEmail           String?
+  senderName                String?
+  senderEmail               String?
   // Waar antwoorden op e-mail van dit evenement heen gaan (Reply-To), bv. een bestaand clubadres
   // wanneer het afzenderdomein zelf geen mailbox heeft. Leeg = antwoorden gaan naar de afzender.
-  replyToEmail          String?
-  name                  String
-  description           String?
-  venue                 String?
-  startsAt              DateTime
-  endsAt                DateTime?
-  status                EventStatus          @default(DRAFT)
+  replyToEmail              String?
+  name                      String
+  description               String?
+  venue                     String?
+  startsAt                  DateTime
+  endsAt                    DateTime?
+  status                    EventStatus          @default(DRAFT)
   // Vrije-vorm huisstijl per event (bv. { primaryColor, backgroundColor, accentColor,
   // logoUrl }) — zelfde Json-patroon als PageBlock.content, zodat een nieuwe thema-optie
   // geen migratie kost. Zie docs/architectuurvoorstel.md ("Per-event huisstijl").
-  theme                 Json?
+  theme                     Json?
   // Website-instellingen van dit evenement (admin → Website): kopbalk (menu-items, telefoon, knop),
   // voettekst en de voordelen-regel op productpagina's. Vrije JSON, zie
   // packages/core/src/utils/event-site.ts (readEventSite) voor de vorm en standaardwaarden.
-  site                  Json?
+  site                      Json?
   // Of dit event in de dagelijkse admin-pickers verschijnt (dashboard, e-mailtemplates,
   // paginabeheer) — los van `status`, dat de publieke zichtbaarheid regelt. `/events`
   // zelf en de bestellingen-filter tonen altijd alles, ook onzichtbare events.
-  isVisible             Boolean              @default(true)
+  isVisible                 Boolean              @default(true)
   // Geannuleerd evenement: geen nieuwe bestellingen meer (createOrder), banner op de site, en
   // kopers kiezen via een persoonlijke link tussen terugbetaling of doneren (zie
   // CancellationNotice en packages/core/src/cancellation/cancellation.ts). Los van `status`:
   // het event blijft PUBLISHED zodat de keuzepagina onder /<slug>/annulering bereikbaar blijft.
-  isCancelled           Boolean              @default(false)
+  isCancelled               Boolean              @default(false)
   // Thuisbezorgen: bij afrekenen kan de koper kiezen tussen afhalen en bezorgen aan huis (dan wordt
   // het adres gevraagd, ingevuld via postcode + huisnummer). Uit = alleen afhalen.
-  deliveryEnabled       Boolean              @default(false)
+  deliveryEnabled           Boolean              @default(false)
   // Bezorgkosten per bestelling (in centen, 0 = gratis) en de postcodes waar bezorgd wordt: een lijst
   // als "2251-2253, 2235, 2252AB" (zie isPostcodeInDeliveryArea). Leeg = overal.
-  deliveryFeeCents      Int                  @default(0)
-  deliveryPostcodes     String?
+  deliveryFeeCents          Int                  @default(0)
+  deliveryPostcodes         String?
   // Gratis bezorgen vanaf dit bestelbedrag (producten, zonder donaties); leeg = nooit gratis.
-  deliveryFreeFromCents Int?
+  deliveryFreeFromCents     Int?
+  // Online bestellen sluit op dit moment (createOrder weigert daarna; de site toont dan
+  // onlineOrdersClosedMessage). Leeg = altijd open. De kraamverkoop (scanner-app) blijft gewoon werken.
+  onlineOrdersCloseAt       DateTime?
+  // Bericht op de site zodra online bestellen gesloten is; leeg = standaardtekst.
+  onlineOrdersClosedMessage String?
+  // Aftelklok "Online bestellen is nog x dagen en y uur mogelijk" tonen zolang het nog open is.
+  showOrderCountdown        Boolean              @default(true)
   // Uiterste reactiedatum voor kopers van een geannuleerd event: alleen informatief (keuzepagina,
   // {{deadline}} in de keuzemail) — er wordt niets automatisch op uitgevoerd, de admin start
   // de terugbetaling van niet-reageerders zelf.
-  cancellationDeadline  DateTime?
-  cancellationNotices   CancellationNotice[]
-  priceTierGroups       PriceTierGroup[]
-  mailingTemplates      MailingTemplate[]
-  products              Product[]
-  bundles               ProductBundle[]
-  orders                Order[]
-  emailTemplates        EmailTemplate[]
-  emailCampaigns        EmailCampaign[]
-  pageBlocks            PageBlock[]
-  pages                 EventPage[]
-  stallStaff            StallStaff[]
-  stallSales            StallSale[]
-  userAccess            EventAccess[]
-  songRequests          SongRequest[]
-  createdAt             DateTime             @default(now())
-  updatedAt             DateTime             @updatedAt
+  cancellationDeadline      DateTime?
+  cancellationNotices       CancellationNotice[]
+  priceTierGroups           PriceTierGroup[]
+  mailingTemplates          MailingTemplate[]
+  products                  Product[]
+  bundles                   ProductBundle[]
+  orders                    Order[]
+  emailTemplates            EmailTemplate[]
+  emailCampaigns            EmailCampaign[]
+  pageBlocks                PageBlock[]
+  pages                     EventPage[]
+  stallStaff                StallStaff[]
+  stallSales                StallSale[]
+  userAccess                EventAccess[]
+  songRequests              SongRequest[]
+  createdAt                 DateTime             @default(now())
+  updatedAt                 DateTime             @updatedAt
 
   @@index([organizationId])
   @@map("events")

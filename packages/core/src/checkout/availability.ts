@@ -11,8 +11,5 @@ export async function getAvailableTicketCount(eventId: string): Promise<number> 
     where: { eventId, kind: "TICKET" },
     select: { totalStock: true, reservedStock: true, soldStock: true },
   });
-  return ticketProducts.reduce(
-    (sum, p) => sum + Math.max(p.totalStock - p.reservedStock - p.soldStock, 0),
-    0,
-  );
+  return ticketProducts.reduce((sum, p) => sum + Math.max(p.totalStock - p.reservedStock - p.soldStock, 0), 0);
 }

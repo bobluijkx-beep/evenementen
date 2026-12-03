@@ -25,6 +25,9 @@ interface EventDefaults {
   deliveryFee: string;
   deliveryFreeFrom: string;
   deliveryPostcodes: string;
+  onlineOrdersCloseAt: string;
+  onlineOrdersClosedMessage: string;
+  showOrderCountdown: boolean;
   primaryColor: string;
   backgroundColor: string;
   accentColor: string;

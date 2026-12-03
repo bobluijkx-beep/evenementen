@@ -10,10 +10,13 @@ export function CartPageClient({
   eventSlug,
   hasMerchandise,
   reminderText,
+  closedMessage = null,
 }: {
   eventSlug: string;
   hasMerchandise: boolean;
   reminderText: string;
+  /** Gezet als online bestellen gesloten is: dan geen knop naar afrekenen maar dit bericht. */
+  closedMessage?: string | null;
 }) {
   const { items, updateQuantity, removeItem, totalCents, tierSummaries } = useCart();
   const href = useEventHref(eventSlug);
@@ -102,9 +105,15 @@ export function CartPageClient({
         >
           Verder winkelen
         </Link>
-        <Link href={href("/afrekenen")} className={buttonVariants({ size: "lg", className: "mt-3 w-full" })}>
-          Verder naar afrekenen
-        </Link>
+        {closedMessage ? (
+          <p className="mt-3 rounded-xl bg-amber-300 px-4 py-3 text-sm font-semibold whitespace-pre-line text-neutral-900">
+            {closedMessage}
+          </p>
+        ) : (
+          <Link href={href("/afrekenen")} className={buttonVariants({ size: "lg", className: "mt-3 w-full" })}>
+            Verder naar afrekenen
+          </Link>
+        )}
       </div>
     </main>
   );

@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { getActiveBundle } from "@lions/core";
+import { getActiveBundle, isOnlineOrderingClosed, onlineOrdersClosedMessage } from "@lions/core";
 import { Badge } from "@lions/ui";
 import { getPublicEvent } from "@/lib/get-event";
 import { AddToCartButton } from "../../[productId]/add-to-cart-button";
@@ -39,6 +39,10 @@ export default async function BundleDetailPage({
           <Badge variant="secondary" className="mt-4">
             Uitverkocht
           </Badge>
+        ) : isOnlineOrderingClosed(event) ? (
+          <p className="mt-4 rounded-xl bg-amber-300 px-4 py-3 text-sm font-semibold whitespace-pre-line text-neutral-900">
+            {onlineOrdersClosedMessage(event)}
+          </p>
         ) : (
           <AddToCartButton
             product={{

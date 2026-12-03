@@ -19,6 +19,14 @@ export class InvalidDonationAmountError extends Error {
   }
 }
 
+/** Online bestellen is gesloten (Event.onlineOrdersCloseAt is verstreken). */
+export class OnlineOrdersClosedError extends Error {
+  constructor() {
+    super("Online bestellen is gesloten.");
+    this.name = "OnlineOrdersClosedError";
+  }
+}
+
 /** Bezorgen gekozen voor een postcode buiten het bezorggebied van het evenement. */
 export class DeliveryAreaError extends Error {
   constructor() {

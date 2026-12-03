@@ -59,4 +59,5 @@ export * from "./utils/event-domain";
 export * from "./utils/event-theme-style";
 export * from "./utils/event-site";
 export * from "./utils/address";
+export * from "./utils/online-orders";
 export * from "./address/lookup";

@@ -13,6 +13,7 @@ import {
   type DeliveryAddress,
   EventCancelledError,
   DeliveryAreaError,
+  OnlineOrdersClosedError,
   InsufficientStockError,
   prisma,
   getEventPublicUrl,
@@ -144,6 +145,7 @@ export async function startCheckout(formData: FormData): Promise<void> {
     if (err instanceof InsufficientStockError) redirect(checkoutPage("stock"));
     if (err instanceof EventCancelledError) redirect(checkoutPage("cancelled"));
     if (err instanceof DeliveryAreaError) redirect(checkoutPage("area"));
+    if (err instanceof OnlineOrdersClosedError) redirect(checkoutPage("closed"));
     console.error("Checkout mislukt", err);
     redirect(checkoutPage("unknown"));
   }

@@ -1,7 +1,14 @@
 import "server-only";
 import { prisma } from "../db";
 import { createMolliePayment } from "../mollie/client";
-import { DeliveryAreaError, EventCancelledError, InsufficientStockError, InvalidDonationAmountError } from "./errors";
+import {
+  DeliveryAreaError,
+  EventCancelledError,
+  InsufficientStockError,
+  InvalidDonationAmountError,
+  OnlineOrdersClosedError,
+} from "./errors";
+import { isOnlineOrderingClosed } from "../utils/online-orders";
 import { deliveryFeeFor, isPostcodeInDeliveryArea } from "../utils/address";
 import { isValidDonationAmountCents } from "./donation";
 import { scheduleOrderExpiry } from "./qstash";
@@ -86,6 +93,7 @@ export async function createOrder(params: {
 
   const event = await prisma.event.findUniqueOrThrow({ where: { id: params.eventId } });
   if (event.isCancelled) throw new EventCancelledError();
+  if (isOnlineOrderingClosed(event)) throw new OnlineOrdersClosedError();
   if (params.delivery && !event.deliveryEnabled) throw new Error("Bezorgen is voor dit evenement niet mogelijk.");
   if (params.delivery && !isPostcodeInDeliveryArea(params.delivery.postcode, event.deliveryPostcodes)) {
     throw new DeliveryAreaError();

@@ -45,6 +45,9 @@ export default async function EventsPage() {
               deliveryEnabled: event.deliveryEnabled,
               deliveryFee: event.deliveryFeeCents ? (event.deliveryFeeCents / 100).toFixed(2).replace(".", ",") : "",
               deliveryPostcodes: event.deliveryPostcodes ?? "",
+              onlineOrdersCloseAt: event.onlineOrdersCloseAt ? toAmsterdamDatetimeLocalValue(event.onlineOrdersCloseAt) : "",
+              onlineOrdersClosedMessage: event.onlineOrdersClosedMessage ?? "",
+              showOrderCountdown: event.showOrderCountdown,
               deliveryFreeFrom:
                 event.deliveryFreeFromCents != null
                   ? (event.deliveryFreeFromCents / 100).toFixed(2).replace(".", ",")

@@ -41,6 +41,9 @@ interface ParsedEventForm {
   deliveryFeeCents: number;
   deliveryFreeFromCents: number | null;
   deliveryPostcodes: string | null;
+  onlineOrdersCloseAt: Date | null;
+  onlineOrdersClosedMessage: string | null;
+  showOrderCountdown: boolean;
   theme: Prisma.InputJsonValue;
 }
 
@@ -70,6 +73,11 @@ function parseEventForm(formData: FormData): ParsedEventForm | { error: string }
   const deliveryFreeFromCents = deliveryFreeFromRaw ? parseEuroToCents(deliveryFreeFromRaw) : null;
   const deliveryPostcodes = String(formData.get("deliveryPostcodes") ?? "").trim();
   const postcodeRules = parsePostcodeRules(deliveryPostcodes);
+  const onlineOrdersCloseAtRaw = String(formData.get("onlineOrdersCloseAt") ?? "").trim();
+  const onlineOrdersClosedMessage = String(formData.get("onlineOrdersClosedMessage") ?? "")
+    .trim()
+    .slice(0, 500);
+  const showOrderCountdown = formData.get("showOrderCountdown") === "true";
   const primaryColor = String(formData.get("primaryColor") ?? "").trim();
   // Alleen meesturen als expliciet aangevinkt — zie de toelichting bij het checkbox-veld
   // in event-form-fields.tsx. Ongevinkt = geen override, de pagina valt terug op de
@@ -123,6 +131,9 @@ function parseEventForm(formData: FormData): ParsedEventForm | { error: string }
     deliveryFeeCents,
     deliveryFreeFromCents,
     deliveryPostcodes: deliveryPostcodes || null,
+    onlineOrdersCloseAt: onlineOrdersCloseAtRaw ? parseAmsterdamDatetimeLocal(onlineOrdersCloseAtRaw) : null,
+    onlineOrdersClosedMessage: onlineOrdersClosedMessage || null,
+    showOrderCountdown,
     theme: { primaryColor, backgroundColor, accentColor, dark, preset, fontHeading, fontBody },
   };
 }

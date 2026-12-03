@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { prisma, listActiveBundlesForEvent, describeTierGroup } from "@lions/core";
+import { prisma, listActiveBundlesForEvent, describeTierGroup, isOnlineOrderingClosed } from "@lions/core";
 import { getPublicEvent } from "@/lib/get-event";
 import { eventHref, getEventBasePath } from "@/lib/event-path";
 import { renderEventPage } from "@/lib/event-page";
@@ -40,7 +40,8 @@ export default async function ProductsPage({ params }: { params: Promise<{ event
   }));
   const ticketProducts = withDiscount.filter((p) => p.kind === "TICKET");
   const merchProducts = withDiscount.filter((p) => p.kind === "MERCHANDISE");
-  const donationProducts = products.filter((p) => p.kind === "DONATION");
+  // Na sluiting van online bestellen geen donatiemodule (die legt direct iets in de winkelwagen).
+  const donationProducts = isOnlineOrderingClosed(event) ? [] : products.filter((p) => p.kind === "DONATION");
 
   // Aanvullende secties uit de paginabouwer ("Producten — secties bovenaan").
   const intro = await renderEventPage({

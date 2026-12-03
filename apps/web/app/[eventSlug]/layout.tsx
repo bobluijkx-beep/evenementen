@@ -1,13 +1,20 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { cn, Fireworks, Starfield } from "@lions/ui";
-import { getTierGroupConfigs, readEventSite, readEventThemeAssets } from "@lions/core";
+import {
+  getTierGroupConfigs,
+  readEventSite,
+  readEventThemeAssets,
+  isOnlineOrderingClosed,
+  onlineOrdersClosedMessage,
+} from "@lions/core";
 import { getPublicEvent } from "@/lib/get-event";
 import { getEventThemeStyle } from "@/lib/event-theme-style";
 import { stripHtml } from "@/lib/strip-html";
 import { CartProvider } from "./cart-context";
 import { StorefrontHeader } from "./storefront-header";
 import { EventFooter } from "./event-footer";
+import { OnlineOrdersNotice } from "./online-orders-notice";
 import { EventPathProvider } from "./event-path-context";
 import { getEventBasePath } from "@/lib/event-path";
 
@@ -90,6 +97,15 @@ export default async function EventLayout({
               <div className="bg-destructive px-4 py-3 text-center text-sm font-semibold text-white">
                 {event.name} gaat helaas niet door. Heb je al een ticket? Kijk in je e-mail voor je mogelijkheden.
               </div>
+            )}
+            {/* Online bestellen gesloten (bericht) of nog open met aftelklok — admin → Evenementen. */}
+            {!event.isCancelled && (
+              <OnlineOrdersNotice
+                closeAt={event.onlineOrdersCloseAt?.toISOString() ?? null}
+                closed={isOnlineOrderingClosed(event)}
+                closedMessage={onlineOrdersClosedMessage(event)}
+                showCountdown={event.showOrderCountdown}
+              />
             )}
             {children}
             <EventFooter site={site} eventName={event.name} basePath={basePath} />

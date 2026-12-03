@@ -1,4 +1,10 @@
-import { prisma, getCartReminderText, DEFAULT_CART_REMINDER_TEXT } from "@lions/core";
+import {
+  prisma,
+  getCartReminderText,
+  DEFAULT_CART_REMINDER_TEXT,
+  isOnlineOrderingClosed,
+  onlineOrdersClosedMessage,
+} from "@lions/core";
 import { getPublicEvent } from "@/lib/get-event";
 import { eventHref, getEventBasePath } from "@/lib/event-path";
 import { renderEventPage } from "@/lib/event-page";
@@ -26,7 +32,12 @@ export default async function CartPage({ params }: { params: Promise<{ eventSlug
 
   return (
     <>
-      <CartPageClient eventSlug={eventSlug} hasMerchandise={hasMerchandise} reminderText={reminderText} />
+      <CartPageClient
+        eventSlug={eventSlug}
+        hasMerchandise={hasMerchandise}
+        reminderText={reminderText}
+        closedMessage={event && isOnlineOrderingClosed(event) ? onlineOrdersClosedMessage(event) : null}
+      />
       {extra}
     </>
   );

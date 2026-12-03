@@ -1,7 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Check, Info } from "lucide-react";
-import { prisma, describeTierGroup, readEventSite } from "@lions/core";
+import {
+  prisma,
+  describeTierGroup,
+  readEventSite,
+  isOnlineOrderingClosed,
+  onlineOrdersClosedMessage,
+} from "@lions/core";
 import { Badge } from "@lions/ui";
 import { getPublicEvent } from "@/lib/get-event";
 import { eventHref, getEventBasePath } from "@/lib/event-path";
@@ -117,6 +123,10 @@ export default async function ProductDetailPage({
           <div className="mt-6 border-t border-border pt-6">
             {available <= 0 ? (
               <Badge variant="secondary">Uitverkocht</Badge>
+            ) : isOnlineOrderingClosed(event) ? (
+              <p className="rounded-xl bg-amber-300 px-4 py-3 text-sm font-semibold whitespace-pre-line text-neutral-900">
+                {onlineOrdersClosedMessage(event)}
+              </p>
             ) : (
               <AddToCartButton
                 product={{
