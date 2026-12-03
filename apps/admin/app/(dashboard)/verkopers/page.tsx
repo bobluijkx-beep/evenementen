@@ -1,9 +1,10 @@
 import Link from "next/link";
-import { prisma } from "@lions/core";
+import { prisma, staffLoginUrl } from "@lions/core";
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Textarea, buttonVariants } from "@lions/ui";
 import { requireStaffRole } from "@/lib/require-role";
 import { getSelectedEvent } from "@/lib/selected-event";
 import { EventTabs } from "@/lib/event-tabs";
+import { CopyButton } from "../campagnes/link-forms";
 import { addStaff, deleteStaff, renewStaffCode, toggleStaff } from "./actions";
 
 /** Verkopers van een evenement: elk een persoonlijke QR-code waarmee de scanner-app (scannen +
@@ -35,43 +36,61 @@ export default async function SellersPage({ searchParams }: { searchParams: Prom
 
       <Card>
         <CardContent className="flex flex-col gap-2 p-4">
-          {staff.map((s) => (
-            <div
-              key={s.id}
-              className="flex flex-wrap items-center justify-between gap-3 border-b border-border py-2 last:border-0"
-            >
-              <div className="flex items-center gap-2">
-                <span className="font-medium">{s.name}</span>
-                {!s.isActive && <Badge variant="secondary">Uitgezet</Badge>}
-                <span className="text-xs text-muted-foreground">{s._count.sales} kraamverkopen</span>
+          {staff.map((s) => {
+            // Zelfde link als in de QR-code: opent de scanner-app op naam van deze verkoper.
+            const loginUrl = staffLoginUrl(s.token);
+            return (
+              <div
+                key={s.id}
+                className="flex flex-wrap items-center justify-between gap-3 border-b border-border py-2 last:border-0"
+              >
+                <div className="flex min-w-0 flex-col gap-1">
+                  <div className="flex items-center gap-2">
+                    <span className="font-medium">{s.name}</span>
+                    {!s.isActive && <Badge variant="secondary">Uitgezet</Badge>}
+                    <span className="text-xs text-muted-foreground">{s._count.sales} kraamverkopen</span>
+                  </div>
+                  <div className="flex min-w-0 items-center gap-2">
+                    <a
+                      href={loginUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="truncate font-mono text-xs text-primary underline-offset-2 hover:underline"
+                      title="Link van de QR-code (persoonlijk: niet openbaar delen)"
+                    >
+                      {loginUrl}
+                    </a>
+                    <CopyButton text={loginUrl} />
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <form action={toggleStaff}>
+                    <input type="hidden" name="staffId" value={s.id} />
+                    <Button type="submit" variant="outline" size="sm">
+                      {s.isActive ? "Uitzetten" : "Weer aanzetten"}
+                    </Button>
+                  </form>
+                  <form action={renewStaffCode}>
+                    <input type="hidden" name="staffId" value={s.id} />
+                    <Button type="submit" variant="outline" size="sm" title="De oude QR-code werkt daarna niet meer">
+                      Nieuwe QR-code
+                    </Button>
+                  </form>
+                  <form action={deleteStaff}>
+                    <input type="hidden" name="staffId" value={s.id} />
+                    <Button
+                      type="submit"
+                      variant="ghost"
+                      size="sm"
+                      title="Met verkopen op zijn naam wordt de verkoper uitgezet"
+                    >
+                      Verwijderen
+                    </Button>
+                  </form>
+                </div>
               </div>
-              <div className="flex flex-wrap gap-2">
-                <form action={toggleStaff}>
-                  <input type="hidden" name="staffId" value={s.id} />
-                  <Button type="submit" variant="outline" size="sm">
-                    {s.isActive ? "Uitzetten" : "Weer aanzetten"}
-                  </Button>
-                </form>
-                <form action={renewStaffCode}>
-                  <input type="hidden" name="staffId" value={s.id} />
-                  <Button type="submit" variant="outline" size="sm" title="De oude QR-code werkt daarna niet meer">
-                    Nieuwe QR-code
-                  </Button>
-                </form>
-                <form action={deleteStaff}>
-                  <input type="hidden" name="staffId" value={s.id} />
-                  <Button
-                    type="submit"
-                    variant="ghost"
-                    size="sm"
-                    title="Met verkopen op zijn naam wordt de verkoper uitgezet"
-                  >
-                    Verwijderen
-                  </Button>
-                </form>
-              </div>
-            </div>
-          ))}
+            );
+          })}
           {staff.length === 0 && <p className="text-sm text-muted-foreground">Nog geen verkopers.</p>}
         </CardContent>
       </Card>
