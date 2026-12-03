@@ -39,6 +39,12 @@ export async function uploadEventPartnerImage(eventId: string, file: File): Prom
   return uploadToEventImages(`${eventId}/partner-${Date.now()}.${ext}`, file, "Uploaden van partnerlogo");
 }
 
+/** Deelafbeelding (admin → Website → Vindbaarheid in Google): voorbeeldkaart bij gedeelde links. */
+export async function uploadEventShareImage(eventId: string, file: File): Promise<string> {
+  const ext = file.name.split(".").pop()?.toLowerCase() || "jpg";
+  return uploadToEventImages(`${eventId}/deel-${Date.now()}.${ext}`, file, "Uploaden van deelafbeelding");
+}
+
 /** Foto voor een sectie van de paginabouwer (apps/admin paginabouwer). Eigen map per evenement. */
 export async function uploadEventPageImage(eventId: string, file: File): Promise<string> {
   const ext = file.name.split(".").pop()?.toLowerCase() || "jpg";

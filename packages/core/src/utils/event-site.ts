@@ -44,6 +44,8 @@ export interface EventSite {
   seoTitle: string;
   /** Omschrijving in Google en bij gedeelde links; leeg = de omschrijving van het evenement. */
   seoDescription: string;
+  /** Afbeelding bij gedeelde links en in Google (los van de sfeerfoto in e-mails/PDF's); leeg = sfeerfoto/logo. */
+  seoImageUrl: string;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -92,6 +94,7 @@ export function readEventSite(site: unknown): EventSite {
     partner: readPartner(raw.partner),
     seoTitle: str(raw.seoTitle).slice(0, 120),
     seoDescription: str(raw.seoDescription).slice(0, 320),
+    seoImageUrl: /^https:\/\//.test(str(raw.seoImageUrl)) ? str(raw.seoImageUrl).slice(0, 500) : "",
   };
 }
 

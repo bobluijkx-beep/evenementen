@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react";
 import { Button, Card, CardContent, CardHeader, CardTitle, Input, Label, Textarea } from "@lions/ui";
 import type { EventPartner, EventSite, SiteLink } from "@lions/core/utils/event-site";
+import { ImageInput } from "@/lib/image-input";
 import { saveSite, type SiteActionState } from "./actions";
 
 const initialState: SiteActionState = {};
@@ -285,6 +286,20 @@ export function SiteForm({ eventId, site }: { eventId: string; site: EventSite }
               rows={3}
               placeholder="Bestel verse oliebollen en appelbeignets van Bakkerij Verhoog en haal ze op 31 december op in Voorschoten. De opbrengst gaat naar goede doelen."
             />
+          </div>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="seoImage">Deelafbeelding</Label>
+            <p className="text-xs text-muted-foreground">
+              De foto bij een gedeelde link (WhatsApp, Facebook) en in Google. Liggend, bij voorkeur ± 1200 × 630
+              pixels. Alleen hiervoor: e-mails en PDF&apos;s veranderen niet. Leeg = de sfeerfoto of het clublogo.
+            </p>
+            <ImageInput id="seoImage" name="seoImage" currentUrl={site.seoImageUrl || null} />
+            {site.seoImageUrl && (
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" name="seoImageRemove" className="size-4" />
+                Deelafbeelding verwijderen
+              </label>
+            )}
           </div>
         </CardContent>
       </Card>

@@ -30,8 +30,9 @@ export function eventSeo(event: SeoEvent) {
     description,
     /** Zonder slash aan het eind, bv. https://www.oliebollenlions.nl */
     url: getEventPublicUrl(event).replace(/\/$/, ""),
-    /** Sfeerfoto, anders het logo, anders het clublogo (voorbeeldkaart bij delen via WhatsApp/Facebook). */
-    image: heroImageUrl || logoUrl || `${getEventBaseUrl(event).replace(/\/$/, "")}${CLUB_LOGO_SRC}`,
+    /** Deelafbeelding (admin → Website), anders de sfeerfoto, het logo of het clublogo (voorbeeldkaart bij delen via WhatsApp/Facebook). */
+    image:
+      site.seoImageUrl || heroImageUrl || logoUrl || `${getEventBaseUrl(event).replace(/\/$/, "")}${CLUB_LOGO_SRC}`,
   };
 }
 

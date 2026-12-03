@@ -1,7 +1,14 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { prisma, logAudit, scopeEventsForActor, readEventSite, uploadEventPartnerImage } from "@lions/core";
+import {
+  prisma,
+  logAudit,
+  scopeEventsForActor,
+  readEventSite,
+  uploadEventPartnerImage,
+  uploadEventShareImage,
+} from "@lions/core";
 import type { Prisma } from "@lions/db";
 import { requireStaffRole } from "@/lib/require-role";
 
@@ -56,6 +63,24 @@ export async function saveSite(_prev: SiteActionState, formData: FormData): Prom
     return { error: err instanceof Error ? err.message : "Uploaden van partnerlogo mislukt." };
   }
 
+  // Deelafbeelding (Vindbaarheid in Google): zelfde aanpak als de partnerlogo's.
+  const shareFile = getFile(formData, "seoImage");
+  if (shareFile && !["image/png", "image/webp", "image/jpeg"].includes(shareFile.type)) {
+    return { error: "Deelafbeelding: kies een JPG, PNG of WebP." };
+  }
+  if (shareFile && shareFile.size > 4 * 1024 * 1024)
+    return { error: "Deelafbeelding: het bestand is groter dan 4 MB." };
+  let seoImageUrl: string;
+  try {
+    seoImageUrl = shareFile
+      ? await uploadEventShareImage(eventId, shareFile)
+      : formData.get("seoImageRemove") === "on"
+        ? ""
+        : readEventSite(event.site).seoImageUrl;
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "Uploaden van deelafbeelding mislukt." };
+  }
+
   // Door readEventSite heen: dezelfde opschoning (lege regels weg) als bij het lezen.
   const site = readEventSite({
     menu: readLinks(formData, "menu"),
@@ -68,6 +93,7 @@ export async function saveSite(_prev: SiteActionState, formData: FormData): Prom
     pickupInfo: formData.get("pickupInfo"),
     seoTitle: formData.get("seoTitle"),
     seoDescription: formData.get("seoDescription"),
+    seoImageUrl,
     partner: {
       name: formData.get("partnerName"),
       wordmarkUrl,
