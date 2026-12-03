@@ -41,6 +41,9 @@ function safeHref(value: string | undefined): string {
   return "#";
 }
 
+/** Placeholders die gewone tekst opleveren en dus wél in een alinea horen (zie richText). */
+const TEXT_PLACEHOLDERS = new Set(["{{afhaalinfo}}", "{{afhaal_instructie}}"]);
+
 /** Tekst met eenvoudige opmaak: lege regel = nieuwe alinea, enter = nieuwe regel, **vet**,
  * [tekst](https://link). HTML in de tekst wordt onschadelijk gemaakt. */
 export function richText(text: string | undefined, theme: EmailTheme, size = 16): string {
@@ -59,8 +62,9 @@ export function richText(text: string | undefined, theme: EmailTheme, size = 16)
         .replace(/\n/g, "<br>");
       // Losse placeholders die zelf HTML opleveren ({{bestelling}}, {{tickets_sectie}}, ...) niet in
       // een <p> laten staan.
-      // {{afhaal_instructie}} is gewone tekst en krijgt dus wél de alinea-opmaak.
-      if (/^\{\{[a-z_]+\}\}$/.test(p) && p !== "{{afhaal_instructie}}") return html;
+      // {{afhaalinfo}} en {{afhaal_instructie}} zijn gewone tekst en krijgen dus wél de alinea-opmaak (en
+      // daarmee ruimte ertussen).
+      if (/^\{\{[a-z_]+\}\}$/.test(p) && !TEXT_PLACEHOLDERS.has(p)) return html;
       html = `<p style="margin:0 0 14px;font-size:${size}px;line-height:1.55;color:${theme.textColor};">${html}</p>`;
       return html;
     })

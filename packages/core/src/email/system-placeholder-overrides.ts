@@ -61,7 +61,7 @@ export const SYSTEM_PLACEHOLDER_DEFS: SystemPlaceholderDef[] = [
     label: "Instructie bij bezorgen ({{afhaal_instructie}})",
     hasValue: false,
     defaultTemplate:
-      "We bezorgen je bestelling op het adres hierboven. Het bezorgbewijs zit als bijlage bij deze e-mail; je hoeft niets mee te nemen.",
+      "We bezorgen je bestelling op het adres hierboven. Het bezorgbewijs zit als bijlage bij deze e-mail; toon deze aan de bezorger.",
     helpText:
       'Staat op de plek van {{afhaal_instructie}} als de koper voor thuisbezorgen koos. De titel {{afhaal_titel}} wordt dan automatisch "Bezorgen" in plaats van "Afhalen".',
   },
