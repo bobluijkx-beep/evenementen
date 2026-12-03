@@ -19,6 +19,7 @@ import { isSameSiteHost } from "@lions/core/utils/event-domain";
 const SHARED_PREFIXES = [
   "/afmelden",
   "/tickets",
+  "/k",
   "/verzoeken",
   "/dj",
   "/api",

@@ -15,6 +15,7 @@ import { CartProvider } from "./cart-context";
 import { StorefrontHeader } from "./storefront-header";
 import { EventFooter } from "./event-footer";
 import { OnlineOrdersNotice } from "./online-orders-notice";
+import { ReferrerCapture } from "./referrer-capture";
 import { EventPathProvider } from "./event-path-context";
 import { getEventBasePath } from "@/lib/event-path";
 
@@ -110,6 +111,7 @@ export default async function EventLayout({
             )}
             {children}
             <EventFooter site={site} eventName={event.name} basePath={basePath} />
+            <ReferrerCapture />
           </CartProvider>
         </EventPathProvider>
       </div>

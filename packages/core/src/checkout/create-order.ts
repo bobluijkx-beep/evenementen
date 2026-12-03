@@ -82,6 +82,10 @@ export async function createOrder(params: {
   // publieke input — hieronder tegen een echte EmailCampaign-rij gevalideerd vóór gebruik,
   // in plaats van blind te vertrouwen dat het een bestaande campagne is.
   mailingCampaignId?: string;
+  /** Campagnelink uit het lions_link-cookie (publieke input): alleen gebruikt als hij bij dit evenement hoort. */
+  campaignLinkId?: string;
+  /** Website waar de koper vandaan kwam (lions_src-cookie, publieke input): alleen een geldige hostnaam. */
+  referrerHost?: string;
 }): Promise<{ orderId: string; checkoutUrl: string }> {
   const bundleItems = params.bundleItems ?? [];
   if (
@@ -106,6 +110,16 @@ export async function createOrder(params: {
   const mailingCampaignId = params.mailingCampaignId
     ? (await prisma.emailCampaign.findUnique({ where: { id: params.mailingCampaignId }, select: { id: true } }))?.id
     : undefined;
+  const campaignLinkId = params.campaignLinkId
+    ? (
+        await prisma.campaignLink.findFirst({
+          where: { id: params.campaignLinkId, eventId: params.eventId },
+          select: { id: true },
+        })
+      )?.id
+    : undefined;
+  const referrerHost =
+    params.referrerHost && /^[a-z0-9.-]{1,100}$/.test(params.referrerHost) ? params.referrerHost : undefined;
 
   // Nooit clientzijdig samengestelde combi-inhoud/prijs vertrouwen — hier opnieuw uit de
   // database opgehaald en tegen `eventId`/`isActive` gevalideerd, exact zoals bij een
@@ -323,6 +337,8 @@ export async function createOrder(params: {
         totalCents,
         currency,
         mailingCampaignId,
+        campaignLinkId,
+        referrerHost,
         stockHoldExpiresAt: new Date(Date.now() + STOCK_HOLD_MINUTES * 60 * 1000),
         items: {
           create: resolvedLines.map((line) => ({

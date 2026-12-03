@@ -133,7 +133,12 @@ export async function startCheckout(formData: FormData): Promise<void> {
   // https://lionsfeest.nl/<slug>; Mollie stuurt de koper terug naar <basis>/bedankt.
   const redirectBaseUrl = eventForPath ? getEventPublicUrl(eventForPath) : `${getWebBaseUrl()}/${eventSlug}`;
   const webhookBaseUrl = getWebBaseUrl();
-  const mailingCampaignId = (await cookies()).get("feest_ref")?.value;
+  // Herkomst voor admin → Campagnelinks: campagnelink of mailing (laatste klik) en anders de website
+  // waar de koper vandaan kwam (zie referrer-capture.tsx).
+  const cookieStore = await cookies();
+  const mailingCampaignId = cookieStore.get("feest_ref")?.value;
+  const campaignLinkId = cookieStore.get("lions_link")?.value;
+  const referrerHost = cookieStore.get("lions_src")?.value;
   let checkoutUrl: string | null = null;
 
   try {
@@ -148,6 +153,8 @@ export async function startCheckout(formData: FormData): Promise<void> {
       redirectBaseUrl,
       webhookBaseUrl,
       mailingCampaignId,
+      campaignLinkId,
+      referrerHost,
     });
     checkoutUrl = result.checkoutUrl;
   } catch (err) {

@@ -13,6 +13,7 @@
     "./pricing/tiers": "./src/pricing/tiers.ts",
     "./utils/event-domain": "./src/utils/event-domain.ts",
     "./utils/event-site": "./src/utils/event-site.ts",
+    "./utils/campaign": "./src/utils/campaign.ts",
     "./brand/club-logo": "./src/brand/club-logo.ts",
     "./utils/online-orders": "./src/utils/online-orders.ts",
     "./utils/address": "./src/utils/address.ts",

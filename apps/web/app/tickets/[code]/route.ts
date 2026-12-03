@@ -28,7 +28,10 @@ const CRAWLER_UA_PATTERN =
  * het "geen plaatje, alleen de domeinnaam"-resultaat dat hiermee getest werd) — een
  * script-redirect wordt door een niet-JS-uitvoerende crawler genegeerd maar vangt de zeldzame
  * echte bezoeker op die toch tegen deze useragent-regex aanloopt. */
-export async function GET(request: NextRequest, { params }: { params: Promise<{ code: string }> }): Promise<NextResponse> {
+export async function GET(
+  request: NextRequest,
+  { params }: { params: Promise<{ code: string }> },
+): Promise<NextResponse> {
   const { code } = await params;
 
   const campaign = await prisma.emailCampaign.findUnique({
@@ -76,5 +79,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     path: "/",
     sameSite: "lax",
   });
+  // Laatste klik telt: een eerder aangeklikte campagnelink (/k/<code>) vervalt.
+  response.cookies.delete("lions_link");
   return response;
 }

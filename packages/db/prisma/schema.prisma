@@ -219,6 +219,7 @@ model Event {
   pages                     EventPage[]
   stallStaff                StallStaff[]
   stallSales                StallSale[]
+  campaignLinks             CampaignLink[]
   userAccess                EventAccess[]
   songRequests              SongRequest[]
   createdAt                 DateTime             @default(now())
@@ -416,6 +417,13 @@ model Order {
   // oude bestelling niet onverwijderbaar maken.
   mailingCampaignId           String?
   mailingCampaign             EmailCampaign? @relation(fields: [mailingCampaignId], references: [id], onDelete: SetNull)
+  // Campagnelink (admin → Campagnelinks, /k/<code>) waarmee de koper binnenkwam (lions_link-cookie,
+  // laatste klik telt). SetNull: een verwijderde link maakt een bestelling niet onverwijderbaar.
+  campaignLinkId              String?
+  campaignLink                CampaignLink?  @relation(fields: [campaignLinkId], references: [id], onDelete: SetNull)
+  // Website waar de koper vandaan kwam zonder campagnelink (document.referrer, bv. "www.google.com"),
+  // voor "rechtstreeks" vs. zoekmachine/social in het campagne-overzicht. Null = onbekend/rechtstreeks.
+  referrerHost                String?
   items                       OrderItem[]
   tickets                     Ticket[]
   songRequests                SongRequest[]
@@ -426,6 +434,7 @@ model Order {
   @@index([status, stockHoldExpiresAt])
   @@index([isVisible])
   @@index([mailingCampaignId])
+  @@index([campaignLinkId])
   @@map("orders")
 }
 
@@ -840,4 +849,40 @@ model StallSaleItem {
   @@index([saleId])
   @@index([productId])
   @@map("stall_sale_items")
+}
+
+// Kanaal van een campagnelink (admin → Campagnelinks).
+enum CampaignChannel {
+  INSTAGRAM
+  FACEBOOK
+  WHATSAPP
+  NEWSLETTER
+  EMAIL
+  FLYER
+  OTHER
+}
+
+// Vooraf ingestelde link (met QR-code) per kanaal en bericht, bv. "Instagram-story 15 december".
+// /k/<code> telt de klik, zet het lions_link-cookie en stuurt door naar `destination`; een bestelling
+// daarna krijgt Order.campaignLinkId. Zo is per kanaal en bericht te zien wat er verkocht is.
+model CampaignLink {
+  id          String          @id @default(cuid())
+  eventId     String
+  event       Event           @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  // Korte code in de link (/k/<code>), uniek over alle evenementen; na aanmaken niet meer te wijzigen
+  // (staat mogelijk al op geprinte QR-codes).
+  code        String          @unique
+  channel     CampaignChannel
+  name        String
+  // Datum van het bericht (alleen ter informatie/sortering).
+  postedOn    DateTime?       @db.Date
+  // Pad binnen het evenement: "/", "/producten" of "/producten/<id>".
+  destination String          @default("/producten")
+  clickCount  Int             @default(0)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+  orders      Order[]
+
+  @@index([eventId])
+  @@map("campaign_links")
 }
