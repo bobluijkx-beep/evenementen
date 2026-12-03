@@ -12,6 +12,7 @@ import {
   ImageBlockSection,
   LocationSection,
   PageRoot,
+  normalizeAnchor,
   ProductsSection,
   SpacerSection,
   StatsBarSection,
@@ -33,7 +34,10 @@ const textImageField: ImageFieldFactory = (label) => ({ type: "text", label: `${
 
 const background = (label = "Achtergrond") => ({ type: "select", label, options: BACKGROUND_OPTIONS }) as Field;
 const icon = { type: "select", label: "Icoon", options: ICON_OPTIONS } as Field;
-const linkHelp = "Link — bv. /producten, /winkelwagen, /contact of https://...";
+/** Label van een tekstveld dat links en vet ondersteunt (zie Paragraphs in sections.tsx). */
+const richText = (label: string) =>
+  `${label} — lege regel = nieuwe alinea, [webshop](/producten) of [tekst](#anker) = link, **vet**`;
+const linkHelp = "Link — bv. /producten, /winkelwagen, /contact, #anker of https://...";
 
 function meta(puck: { metadata?: unknown } | undefined): PageBuilderMetadata {
   return (puck?.metadata ?? {}) as PageBuilderMetadata;
@@ -49,7 +53,7 @@ export function createPageConfig(options: { imageField?: ImageFieldFactory } = {
       fields: {
         eyebrow: { type: "text", label: "Bovenregel (klein, hoofdletters)" },
         title: { type: "textarea", label: "Kop" },
-        text: { type: "textarea", label: "Tekst" },
+        text: { type: "textarea", label: richText("Tekst") },
         primaryLabel: { type: "text", label: "Knop 1 — tekst" },
         primaryLink: { type: "text", label: `Knop 1 — ${linkHelp}` },
         secondaryLabel: { type: "text", label: "Knop 2 — tekst" },
@@ -87,7 +91,7 @@ export function createPageConfig(options: { imageField?: ImageFieldFactory } = {
       fields: {
         eyebrow: { type: "text", label: "Bovenregel" },
         title: { type: "text", label: "Kop" },
-        text: { type: "textarea", label: "Tekst" },
+        text: { type: "textarea", label: richText("Tekst") },
         items: {
           type: "array",
           label: "Opsomming",
@@ -153,7 +157,7 @@ export function createPageConfig(options: { imageField?: ImageFieldFactory } = {
       fields: {
         eyebrow: { type: "text", label: "Bovenregel" },
         title: { type: "text", label: "Kop" },
-        text: { type: "textarea", label: "Tekst" },
+        text: { type: "textarea", label: richText("Tekst") },
         maxItems: { type: "number", label: "Maximaal aantal producten", min: 1, max: 24 },
         buttonLabel: { type: "text", label: "Knop naar alle producten (leeg = geen knop)" },
         background: background(),
@@ -187,7 +191,11 @@ export function createPageConfig(options: { imageField?: ImageFieldFactory } = {
         items: {
           type: "array",
           label: "Kolommen",
-          arrayFields: { icon, title: { type: "text", label: "Titel" }, text: { type: "textarea", label: "Tekst" } },
+          arrayFields: {
+            icon,
+            title: { type: "text", label: "Titel" },
+            text: { type: "textarea", label: richText("Tekst") },
+          },
           defaultItemProps: { icon: "check", title: "Titel", text: "Tekst" },
           getItemSummary: (item: { title?: string }) => item.title || "Kolom",
         },
@@ -211,7 +219,7 @@ export function createPageConfig(options: { imageField?: ImageFieldFactory } = {
       fields: {
         eyebrow: { type: "text", label: "Bovenregel" },
         title: { type: "text", label: "Kop" },
-        text: { type: "textarea", label: "Tekst (lege regel = nieuwe alinea)" },
+        text: { type: "textarea", label: richText("Tekst") },
         align: {
           type: "radio",
           label: "Uitlijning",
@@ -236,11 +244,14 @@ export function createPageConfig(options: { imageField?: ImageFieldFactory } = {
       fields: {
         eyebrow: { type: "text", label: "Bovenregel" },
         title: { type: "text", label: "Kop" },
-        intro: { type: "textarea", label: "Inleiding" },
+        intro: { type: "textarea", label: richText("Inleiding") },
         items: {
           type: "array",
           label: "Vragen",
-          arrayFields: { question: { type: "text", label: "Vraag" }, answer: { type: "textarea", label: "Antwoord" } },
+          arrayFields: {
+            question: { type: "text", label: "Vraag" },
+            answer: { type: "textarea", label: richText("Antwoord") },
+          },
           defaultItemProps: { question: "Nieuwe vraag", answer: "" },
           getItemSummary: (item: { question?: string }) => item.question || "Vraag",
         },
@@ -319,7 +330,7 @@ export function createPageConfig(options: { imageField?: ImageFieldFactory } = {
       label: "Opvallende balk met knop",
       fields: {
         title: { type: "text", label: "Kop" },
-        text: { type: "textarea", label: "Tekst" },
+        text: { type: "textarea", label: richText("Tekst") },
         buttonLabel: { type: "text", label: "Knop — tekst" },
         buttonLink: { type: "text", label: `Knop — ${linkHelp}` },
         background: background(),
@@ -340,7 +351,7 @@ export function createPageConfig(options: { imageField?: ImageFieldFactory } = {
       fields: {
         eyebrow: { type: "text", label: "Bovenregel" },
         title: { type: "text", label: "Kop" },
-        intro: { type: "textarea", label: "Tekst" },
+        intro: { type: "textarea", label: richText("Tekst") },
         buttonLabel: { type: "text", label: "Knoptekst" },
         background: background(),
       },
@@ -372,6 +383,32 @@ export function createPageConfig(options: { imageField?: ImageFieldFactory } = {
       render: ({ size }: { size?: "small" | "medium" | "large" }) => <SpacerSection size={size} />,
     },
   };
+
+  // Elk blok: een optioneel anker (naam om naartoe te linken, bv. knop-link "#zo-werkt-het") en het
+  // linkvoorvoegsel van het evenement voor links in de tekst ([webshop](/producten)).
+  const anchorField = {
+    type: "text",
+    label: "Anker (naam om naartoe te linken, bv. zo-werkt-het; link er dan naartoe met #zo-werkt-het)",
+  } as Field;
+  for (const component of Object.values(components) as Array<{
+    fields?: Record<string, Field>;
+    render: (args: AnyProps) => React.ReactElement;
+  }>) {
+    component.fields = { ...component.fields, anchor: anchorField };
+    const render = component.render;
+    component.render = (args: AnyProps) => {
+      const element = render({ ...args, basePath: meta(args?.puck).basePath });
+      const id = normalizeAnchor(args?.anchor);
+      // scroll-mt: de vaste kopbalk mag de bovenkant van het blok niet afdekken.
+      return id ? (
+        <div id={id} className="scroll-mt-28">
+          {element}
+        </div>
+      ) : (
+        element
+      );
+    };
+  }
 
   return {
     categories: {

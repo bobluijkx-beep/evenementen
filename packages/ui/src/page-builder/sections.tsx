@@ -105,8 +105,54 @@ export function resolveHref(link: string | undefined, basePath = ""): string {
   return href;
 }
 
-/** Lap tekst met lege regels → alinea's; enkele regelovergang blijft een <br>. */
-export function Paragraphs({ text, className }: { text?: string; className?: string }) {
+/** Ankernaam van een blok: kleine letters, spaties → "-", alleen a-z, 0-9 en "-" (een "#" vooraan mag). */
+export function normalizeAnchor(value: unknown): string {
+  return String(value ?? "")
+    .trim()
+    .replace(/^#/, "")
+    .toLowerCase()
+    .replace(/\s+/g, "-")
+    .replace(/[^a-z0-9-]/g, "")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "");
+}
+
+/** Eén regel tekst met eenvoudige opmaak: [linktekst](/producten), [tekst](#anker) of
+ * [tekst](https://...), en **vet**. Alles verder is gewone tekst (geen HTML). */
+function InlineText({ line, basePath }: { line: string; basePath?: string }) {
+  const out: ReactNode[] = [];
+  const pattern = /\[([^\]]+)\]\(([^)\s]+)\)|\*\*(.+?)\*\*/g;
+  let last = 0;
+  let match: RegExpExecArray | null;
+  while ((match = pattern.exec(line))) {
+    if (match.index > last) out.push(line.slice(last, match.index));
+    if (match[1] !== undefined) {
+      const raw = match[2]!;
+      const safe = /^(https?:|mailto:|tel:|#|\/)/i.test(raw);
+      const href = safe ? resolveHref(raw, basePath) : "#";
+      const external = /^https?:/i.test(raw);
+      out.push(
+        <a
+          key={match.index}
+          href={href}
+          className="font-semibold underline underline-offset-2 hover:opacity-80"
+          {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+        >
+          {match[1]}
+        </a>,
+      );
+    } else {
+      out.push(<strong key={match.index}>{match[3]}</strong>);
+    }
+    last = match.index + match[0].length;
+  }
+  if (last < line.length) out.push(line.slice(last));
+  return <>{out}</>;
+}
+
+/** Lap tekst met lege regels → alinea's; enkele regelovergang blijft een <br>. Links en vet: zie
+ * InlineText. */
+export function Paragraphs({ text, className, basePath }: { text?: string; className?: string; basePath?: string }) {
   const parts = (text ?? "")
     .split(/\n\s*\n/)
     .map((p) => p.trim())
@@ -118,7 +164,7 @@ export function Paragraphs({ text, className }: { text?: string; className?: str
           {p.split("\n").map((line, j) => (
             <span key={j}>
               {j > 0 && <br />}
-              {line}
+              <InlineText line={line} basePath={basePath} />
             </span>
           ))}
         </p>
@@ -265,7 +311,7 @@ export function HeroSection(props: HeroProps & { basePath?: string }) {
           <h1 className={cn(headingClass, "text-4xl sm:text-5xl lg:text-6xl")}>{props.title}</h1>
           {props.text && (
             <div className="mt-5 text-lg opacity-85 sm:text-xl">
-              <Paragraphs text={props.text} />
+              <Paragraphs text={props.text} basePath={props.basePath} />
             </div>
           )}
           <div className={cn("mt-8 flex flex-wrap gap-3", !hasImage && "justify-center")}>
@@ -318,7 +364,7 @@ export function FeatureSplitSection(props: FeatureSplitProps & { basePath?: stri
           <h2 className={cn(headingClass, "text-3xl sm:text-4xl lg:text-5xl")}>{props.title}</h2>
           {props.text && (
             <div className="mt-4 text-lg opacity-90">
-              <Paragraphs text={props.text} />
+              <Paragraphs text={props.text} basePath={props.basePath} />
             </div>
           )}
           {(props.items ?? []).length > 0 && (
@@ -390,14 +436,21 @@ export interface FaqProps {
   background?: SectionBackground;
 }
 
-export function FaqSection({ eyebrow, title, intro, items = [], background = "default" }: FaqProps) {
+export function FaqSection({
+  eyebrow,
+  title,
+  intro,
+  items = [],
+  background = "default",
+  basePath,
+}: FaqProps & { basePath?: string }) {
   return (
     <Section background={background}>
       <Eyebrow text={eyebrow} background={background} />
       <h2 className={cn(headingClass, "text-3xl sm:text-4xl lg:text-5xl")}>{title}</h2>
       {intro && (
         <div className="mt-3 max-w-3xl text-lg opacity-85">
-          <Paragraphs text={intro} />
+          <Paragraphs text={intro} basePath={basePath} />
         </div>
       )}
       <div className="mx-auto mt-10 flex max-w-4xl flex-col gap-4">
@@ -414,7 +467,7 @@ export function FaqSection({ eyebrow, title, intro, items = [], background = "de
               </span>
             </summary>
             <div className="mt-3 text-base opacity-85">
-              <Paragraphs text={item.answer} />
+              <Paragraphs text={item.answer} basePath={basePath} />
             </div>
           </details>
         ))}
@@ -443,7 +496,7 @@ export function ProductsSection(props: ProductsProps & { products?: PageBuilderP
         {props.title && <h2 className={cn(headingClass, "text-3xl sm:text-4xl lg:text-5xl")}>{props.title}</h2>}
         {props.text && (
           <div className="mx-auto mt-3 max-w-2xl text-lg opacity-85">
-            <Paragraphs text={props.text} />
+            <Paragraphs text={props.text} basePath={props.basePath} />
           </div>
         )}
       </div>
@@ -492,14 +545,21 @@ export interface TextBlockProps {
   background?: SectionBackground;
 }
 
-export function TextBlockSection({ eyebrow, title, text, align = "left", background = "default" }: TextBlockProps) {
+export function TextBlockSection({
+  eyebrow,
+  title,
+  text,
+  align = "left",
+  background = "default",
+  basePath,
+}: TextBlockProps & { basePath?: string }) {
   return (
     <Section background={background}>
       <div className={cn("max-w-3xl", align === "center" && "mx-auto text-center")}>
         <Eyebrow text={eyebrow} background={background} center={align === "center"} />
         {title && <h2 className={cn(headingClass, "text-3xl sm:text-4xl")}>{title}</h2>}
         <div className="mt-4 flex flex-col gap-4 text-lg opacity-90">
-          <Paragraphs text={text} />
+          <Paragraphs text={text} basePath={basePath} />
         </div>
       </div>
     </Section>
@@ -514,7 +574,14 @@ export interface ColumnsProps {
   background?: SectionBackground;
 }
 
-export function ColumnsSection({ eyebrow, title, columns = 3, items = [], background = "default" }: ColumnsProps) {
+export function ColumnsSection({
+  eyebrow,
+  title,
+  columns = 3,
+  items = [],
+  background = "default",
+  basePath,
+}: ColumnsProps & { basePath?: string }) {
   const grid =
     { 2: "md:grid-cols-2", 3: "md:grid-cols-3", 4: "md:grid-cols-2 lg:grid-cols-4" }[columns] ?? "md:grid-cols-3";
   return (
@@ -536,7 +603,7 @@ export function ColumnsSection({ eyebrow, title, columns = 3, items = [], backgr
             )}
             {item.text && (
               <div className="mt-2 opacity-85">
-                <Paragraphs text={item.text} />
+                <Paragraphs text={item.text} basePath={basePath} />
               </div>
             )}
           </div>
@@ -584,7 +651,7 @@ export function CtaBandSection(props: CtaBandProps & { basePath?: string }) {
         <h2 className={cn(headingClass, "max-w-3xl text-3xl sm:text-4xl lg:text-5xl")}>{props.title}</h2>
         {props.text && (
           <div className="max-w-2xl text-lg opacity-90">
-            <Paragraphs text={props.text} />
+            <Paragraphs text={props.text} basePath={props.basePath} />
           </div>
         )}
         <ButtonLink
@@ -608,7 +675,15 @@ export interface LocationProps {
   background?: SectionBackground;
 }
 
-export function LocationSection({ eyebrow, title, address, hours = [], mapQuery, background = "soft" }: LocationProps) {
+export function LocationSection({
+  eyebrow,
+  title,
+  address,
+  hours = [],
+  mapQuery,
+  background = "soft",
+  basePath,
+}: LocationProps & { basePath?: string }) {
   const query = (mapQuery || address || "").replace(/\n/g, ", ").trim();
   return (
     <Section background={background}>
@@ -620,7 +695,7 @@ export function LocationSection({ eyebrow, title, address, hours = [], mapQuery,
             <div className="mt-5 flex gap-3 text-lg">
               <Icon name="pin" className={cn("mt-1", accentClass(background))} />
               <div>
-                <Paragraphs text={address} />
+                <Paragraphs text={address} basePath={basePath} />
               </div>
             </div>
           )}
@@ -693,7 +768,7 @@ export function ContactFormSection(props: ContactFormProps & { metadata?: PageBu
         {props.title && <h2 className={cn(headingClass, "text-3xl sm:text-4xl")}>{props.title}</h2>}
         {props.intro && (
           <div className="mt-3 text-lg opacity-85">
-            <Paragraphs text={props.intro} />
+            <Paragraphs text={props.intro} basePath={props.metadata?.basePath} />
           </div>
         )}
         {status === "sent" ? (
