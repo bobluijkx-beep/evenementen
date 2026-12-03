@@ -625,10 +625,13 @@ export function DonationSection(
       <div className="mx-auto mt-8 max-w-xl text-left">
         {props.donation ??
           (props.isEditor ? (
-            <div className="rounded-2xl border-2 border-primary bg-white p-5 text-neutral-900">
+            <div className="rounded-2xl border-2 border-primary bg-[var(--donation-primary,#fff)] p-5 text-neutral-900">
               <div className="flex flex-wrap gap-2">
                 {[...presets.map(euro), "Ander bedrag"].map((label) => (
-                  <span key={label} className="rounded-lg border border-neutral-300 px-4 py-2 text-sm font-medium">
+                  <span
+                    key={label}
+                    className="rounded-lg border border-neutral-300 bg-white px-4 py-2 text-sm font-medium"
+                  >
                     {label}
                   </span>
                 ))}

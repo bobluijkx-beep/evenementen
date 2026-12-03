@@ -96,7 +96,7 @@ export function CartPageClient({
           // donation-card-light (globals.css): zelfde geforceerde zwart-op-wit + rand/gloed
           // als het donatieblok (producten/donation-module.tsx), zodat deze melding er
           // net zo duidelijk uitspringt tegen het (vaak donkere) thema van het event.
-          <Card className="donation-card-light mt-4 border-2 border-primary shadow-[0_0_32px_-8px_var(--primary)]">
+          <Card className="donation-card-light mt-4 border-2 border-[var(--donation-primary,var(--primary))] shadow-[0_0_32px_-8px_var(--donation-primary,var(--primary))]">
             <CardContent className="flex flex-wrap items-center justify-between gap-3 text-sm">
               <span>{reminderText}</span>
               <Link

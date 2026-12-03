@@ -58,12 +58,20 @@ function donationStyleVars(themeRaw: Record<string, unknown>): Record<string, st
   const lin = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
   const luminance = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
   const light = luminance > 0.4;
+  const dark = "oklch(0.22 0.03 260)";
   return {
     "--donation-primary": hex,
-    "--donation-primary-foreground": light ? "oklch(0.22 0.03 260)" : "oklch(1 0 0)",
+    "--donation-primary-foreground": light ? dark : "oklch(1 0 0)",
     "--donation-soft": `color-mix(in oklch, ${hex} 18%, white)`,
-    // Tekst in de donatiekleur op wit (bv. "Dank je wel!"): bij een lichte kleur flink donkerder, anders onleesbaar.
-    "--donation-text": light ? `color-mix(in oklch, ${hex} 45%, black)` : hex,
+    // Het blok zelf in de donatiekleur; tekst en hoofdknoppen in contrast (donker op geel, wit op donker),
+    // met de donatiekleur als knoptekst.
+    "--donation-card": hex,
+    "--donation-card-foreground": light ? dark : "oklch(1 0 0)",
+    "--donation-card-muted": light ? `color-mix(in oklch, ${dark} 75%, ${hex})` : "oklch(0.92 0 0)",
+    "--donation-button": light ? dark : "oklch(1 0 0)",
+    "--donation-button-foreground": light ? hex : dark,
+    // Tekst op het blok (bv. "Dank je wel!").
+    "--donation-text": light ? dark : "oklch(1 0 0)",
   };
 }
 

@@ -40,24 +40,34 @@ html {
    standaard groenblauwe kleuren hieronder. */
 .donation-card-light {
   --background: oklch(0.985 0.006 195);
-  --foreground: oklch(0.24 0.03 220);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.24 0.03 220);
-  --primary: var(--donation-primary, oklch(0.55 0.1 180));
-  --primary-foreground: var(--donation-primary-foreground, oklch(1 0 0));
+  --foreground: var(--donation-card-foreground, oklch(0.24 0.03 220));
+  --card: var(--donation-card, oklch(1 0 0));
+  --card-foreground: var(--donation-card-foreground, oklch(0.24 0.03 220));
+  --primary: var(--donation-button, var(--donation-primary, oklch(0.55 0.1 180)));
+  --primary-foreground: var(--donation-button-foreground, var(--donation-primary-foreground, oklch(1 0 0)));
   --secondary: var(--donation-soft, oklch(0.94 0.03 180));
   --secondary-foreground: oklch(0.4 0.08 180);
   --muted: oklch(0.955 0.008 195);
-  --muted-foreground: oklch(0.5 0.02 210);
+  --muted-foreground: var(--donation-card-muted, oklch(0.5 0.02 210));
   --accent: var(--donation-soft, oklch(0.94 0.03 180));
   --accent-foreground: oklch(0.4 0.08 180);
   --destructive: oklch(0.58 0.22 25);
   --border: oklch(0.9 0.012 195);
   --input: oklch(0.9 0.012 195);
-  --ring: var(--donation-primary, oklch(0.55 0.1 180));
+  --ring: var(--donation-button, var(--donation-primary, oklch(0.55 0.1 180)));
 }
 
-/* Tekst in de donatiekleur (bv. "Toegevoegd!"), leesbaar op het witte blok. */
+/* Bedragknoppen en invulveld als lichte vlakken op het (gekleurde) blok; zonder dit maken de dark:-klassen
+   van het thema ze half doorzichtig, waardoor ze op een gele achtergrond wegvallen. */
+.donation-card-light input,
+.donation-card-light .bg-background {
+  background-color: var(--background);
+}
+.donation-card-light .bg-background:hover {
+  background-color: var(--muted);
+}
+
+/* Tekst op het donatieblok (bv. "Toegevoegd!"). */
 .donation-text {
   color: var(--donation-text, var(--primary));
 }
