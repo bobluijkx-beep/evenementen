@@ -275,9 +275,19 @@ export function createPageConfig(options: { imageField?: ImageFieldFactory } = {
           arrayFields: {
             question: { type: "text", label: "Vraag" },
             answer: { type: "textarea", label: richText("Antwoord") },
+            // Verbergen zonder te verwijderen: de vraag blijft bewaard en kan later weer aan.
+            visible: {
+              type: "radio",
+              label: "Tonen op de website",
+              options: [
+                { label: "Ja", value: "yes" },
+                { label: "Nee (verborgen)", value: "no" },
+              ],
+            },
           },
-          defaultItemProps: { question: "Nieuwe vraag", answer: "" },
-          getItemSummary: (item: { question?: string }) => item.question || "Vraag",
+          defaultItemProps: { question: "Nieuwe vraag", answer: "", visible: "yes" },
+          getItemSummary: (item: { question?: string; visible?: string }) =>
+            `${item.visible === "no" ? "(verborgen) " : ""}${item.question || "Vraag"}`,
         },
         background: background(),
       },
@@ -289,7 +299,9 @@ export function createPageConfig(options: { imageField?: ImageFieldFactory } = {
         ],
         background: "default",
       },
-      render: ({ puck: _puck, ...props }: Record<string, unknown>) => <FaqSection {...(props as AnyProps)} />,
+      render: ({ puck, ...props }: Record<string, unknown> & { puck?: { metadata?: unknown } }) => (
+        <FaqSection {...(props as AnyProps)} isEditor={meta(puck).isEditor} />
+      ),
     },
     Location: {
       label: "Locatie en tijden (met kaart)",

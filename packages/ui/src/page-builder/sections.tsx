@@ -438,7 +438,8 @@ export interface FaqProps {
   eyebrow?: string;
   title: string;
   intro?: string;
-  items?: { question?: string; answer?: string }[];
+  /** visible "no" = verborgen op de website (wel bewaard); ontbreekt = zichtbaar. */
+  items?: { question?: string; answer?: string; visible?: string }[];
   background?: SectionBackground;
 }
 
@@ -449,7 +450,11 @@ export function FaqSection({
   items = [],
   background = "default",
   basePath,
-}: FaqProps & { basePath?: string }) {
+  isEditor = false,
+}: FaqProps & { basePath?: string; isEditor?: boolean }) {
+  // Op de website alleen de zichtbare vragen; in de editor ook de verborgen, vaag en met een label.
+  const shown = isEditor ? items : items.filter((item) => item.visible !== "no");
+  const firstVisible = shown.findIndex((item) => item.visible !== "no");
   return (
     <Section background={background}>
       <Eyebrow text={eyebrow} background={background} />
@@ -460,14 +465,24 @@ export function FaqSection({
         </div>
       )}
       <div className="mx-auto mt-10 flex max-w-4xl flex-col gap-4">
-        {items.map((item, i) => (
+        {shown.map((item, i) => (
           <details
             key={i}
-            open={i === 0}
-            className="group rounded-2xl border border-border bg-card px-6 py-5 text-card-foreground open:border-primary/50"
+            open={i === firstVisible}
+            className={cn(
+              "group rounded-2xl border border-border bg-card px-6 py-5 text-card-foreground open:border-primary/50",
+              item.visible === "no" && "border-dashed opacity-50",
+            )}
           >
             <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-display text-lg [font-weight:var(--pb-heading-weight,400)] [&::-webkit-details-marker]:hidden">
-              {item.question}
+              <span>
+                {item.question}
+                {item.visible === "no" && (
+                  <span className="ml-2 rounded bg-muted px-2 py-0.5 align-middle font-sans text-xs font-medium">
+                    verborgen op de website
+                  </span>
+                )}
+              </span>
               <span aria-hidden className="text-primary transition-transform group-open:rotate-180">
                 ▾
               </span>
