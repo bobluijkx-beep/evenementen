@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { Button, Input, Label } from "@lions/ui";
-import { CAMPAIGN_CHANNELS, CAMPAIGN_CHANNEL_LABELS, type CampaignChannelKey } from "@lions/core/utils/campaign";
+import { CAMPAIGN_CHANNEL_LABELS, CAMPAIGN_LINK_CHANNELS, type CampaignChannelKey } from "@lions/core/utils/campaign";
 import { createCampaignLink, updateCampaignLink, type CampaignLinkActionState } from "./actions";
 
 const initialState: CampaignLinkActionState = {};
@@ -24,12 +24,15 @@ function Fields({
     <div className="flex flex-wrap gap-4">
       <div className="flex flex-col gap-1">
         <Label>Kanaal</Label>
-        <select name="channel" defaultValue={defaults?.channel ?? "INSTAGRAM"} className={`${selectClass} w-44`}>
-          {CAMPAIGN_CHANNELS.map((c) => (
-            <option key={c} value={c}>
-              {CAMPAIGN_CHANNEL_LABELS[c]}
-            </option>
-          ))}
+        <select name="channel" defaultValue={defaults?.channel ?? "INSTAGRAM"} className={`${selectClass} w-56`}>
+          {/* Eigen mailings worden al vanzelf gemeten; alleen tonen bij een (oude) link die dat kanaal al heeft. */}
+          {[...CAMPAIGN_LINK_CHANNELS, ...(defaults?.channel === "NEWSLETTER" ? (["NEWSLETTER"] as const) : [])].map(
+            (c) => (
+              <option key={c} value={c}>
+                {CAMPAIGN_CHANNEL_LABELS[c]}
+              </option>
+            ),
+          )}
         </select>
       </div>
       <div className="flex flex-col gap-1">
@@ -76,6 +79,11 @@ export function CreateLinkForm({ eventId, destinations }: { eventId: string; des
     <form action={formAction} className="flex flex-col gap-4">
       <input type="hidden" name="eventId" value={eventId} />
       <Fields destinations={destinations} />
+      <p className="-mt-2 text-xs text-muted-foreground">
+        Voor een mailing uit admin → Mailings hoef je geen link te maken: gebruik in de mailing de knop of link met{" "}
+        {"{{ticketlink}}"}, dan telt die mailing vanzelf mee (onder Nieuwsbrief). Een nieuwsbrief of e-mail die iemand
+        anders verstuurt, krijgt hier wél een eigen link (kanaal &quot;E-mail / nieuwsbrief van anderen&quot;).
+      </p>
       <div className="flex flex-col gap-1">
         <Label>Korte code (optioneel)</Label>
         <Input name="code" placeholder="leeg = gemaakt van het bericht, bv. insta-15dec" className="w-72" />

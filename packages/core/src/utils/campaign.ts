@@ -16,11 +16,15 @@ export const CAMPAIGN_CHANNEL_LABELS: Record<CampaignChannelKey, string> = {
   INSTAGRAM: "Instagram",
   FACEBOOK: "Facebook",
   WHATSAPP: "WhatsApp",
-  NEWSLETTER: "Nieuwsbrief",
-  EMAIL: "E-mail (extern)",
+  NEWSLETTER: "Nieuwsbrief (eigen mailings)",
+  EMAIL: "E-mail / nieuwsbrief van anderen",
   FLYER: "Flyer / poster",
   OTHER: "Overig",
 };
+
+/** Kanalen om een link voor aan te maken. NEWSLETTER niet: mailings uit de eigen nieuwsbrieffunctie
+ * (admin → Mailings) worden al via {{ticketlink}} gemeten en staan vanzelf in die groep van het overzicht. */
+export const CAMPAIGN_LINK_CHANNELS = CAMPAIGN_CHANNELS.filter((c) => c !== "NEWSLETTER");
 
 /** Cookie met de id van de laatst aangeklikte campagnelink (gezet door /k/<code>). */
 export const CAMPAIGN_LINK_COOKIE = "lions_link";

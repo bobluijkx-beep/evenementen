@@ -58,8 +58,9 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
         <p className="max-w-3xl text-sm text-muted-foreground">
           Geef elk bericht (Instagram, Facebook, nieuwsbrief, flyer …) een eigen link of QR-code. Elke klik wordt geteld
           en een bestelling daarna wordt aan die link gekoppeld (30 dagen, de laatst aangeklikte link telt). Mailings
-          uit de eigen nieuwsbrieffunctie tellen vanzelf mee. Bestellingen zonder link staan onder &quot;Zonder
-          campagnelink&quot;, zo goed mogelijk naar herkomst.
+          uit de eigen nieuwsbrieffunctie (admin → Mailings) tellen vanzelf mee, zolang de bestelknop in de mailing{" "}
+          {"{{ticketlink}}"} gebruikt. Bestellingen zonder link staan onder &quot;Zonder campagnelink&quot;, zo goed
+          mogelijk naar herkomst.
         </p>
         <Link
           href={`/campagnes/export?eventId=${event.id}`}
