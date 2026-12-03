@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { Button, Card, CardContent, CardHeader, CardTitle, Input, Label, Textarea } from "@lions/ui";
-import type { EventSite, SiteLink } from "@lions/core/utils/event-site";
+import type { EventPartner, EventSite, SiteLink } from "@lions/core/utils/event-site";
 import { saveSite, type SiteActionState } from "./actions";
 
 const initialState: SiteActionState = {};
@@ -70,6 +70,130 @@ function UspRows({ initial }: { initial: string[] }) {
   );
 }
 
+function PartnerImageField({
+  name,
+  label,
+  help,
+  current,
+}: {
+  name: string;
+  label: string;
+  help: string;
+  current: string;
+}) {
+  return (
+    <div className="flex flex-col gap-2">
+      <Label htmlFor={name}>{label}</Label>
+      <p className="text-xs text-muted-foreground">{help}</p>
+      {current && (
+        <div className="flex flex-wrap items-center gap-3">
+          {/* Donkere en lichte ondergrond: een wit of zwart logo is zo altijd te zien. */}
+          <span className="flex h-16 items-center rounded-lg bg-neutral-800 px-3">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={current} alt="" className="max-h-12 w-auto" />
+          </span>
+          <span className="flex h-16 items-center rounded-lg border border-border bg-white px-3">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={current} alt="" className="max-h-12 w-auto" />
+          </span>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" name={`${name}Remove`} className="size-4" />
+            Verwijderen
+          </label>
+        </div>
+      )}
+      <Input
+        id={name}
+        name={name}
+        type="file"
+        accept="image/png,image/svg+xml,image/webp,image/jpeg"
+        className="w-96"
+      />
+    </div>
+  );
+}
+
+function PartnerCard({ partner }: { partner: EventPartner | null }) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Partner (bv. de bakker)</CardTitle>
+        <p className="text-sm text-muted-foreground">
+          Laat zien met wie je samenwerkt: het woordlogo in de voettekst van elke pagina en (aan te zetten in de
+          paginabouwer, Openingsblok) bovenaan de homepage; het ronde logo met een korte regel op elke productpagina.
+          Leeg laten = geen partner.
+        </p>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-5">
+        <div className="flex flex-wrap gap-4">
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="partnerName">Naam</Label>
+            <Input
+              id="partnerName"
+              name="partnerName"
+              defaultValue={partner?.name ?? ""}
+              placeholder="Bakkerij Verhoog"
+              className="w-64"
+            />
+          </div>
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="partnerLogoColor">Kleur van de logo&apos;s</Label>
+            <select
+              id="partnerLogoColor"
+              name="partnerLogoColor"
+              defaultValue={partner?.logoColor ?? "primary"}
+              className="h-9 w-72 rounded-md border border-input bg-background px-3 text-sm"
+            >
+              <option value="primary">Themakleur van het evenement (bv. goud)</option>
+              <option value="text">Tekstkleur (wit op een donker thema)</option>
+              <option value="original">Originele kleuren van het logo</option>
+            </select>
+          </div>
+        </div>
+        <p className="-mt-3 text-xs text-muted-foreground">
+          Bij themakleur of tekstkleur wordt het logo in één kleur getoond; daarvoor is een logo met een transparante
+          achtergrond nodig (PNG of SVG). In het openingsblok krijgt het logo altijd de tekstkleur van dat blok, zodat
+          het goed leesbaar blijft.
+        </p>
+        <PartnerImageField
+          name="partnerWordmark"
+          label="Woordlogo (breed)"
+          help="Voor de voettekst en het openingsblok."
+          current={partner?.wordmarkUrl ?? ""}
+        />
+        <PartnerImageField
+          name="partnerBadge"
+          label="Rond logo / embleem"
+          help="Klein naast de regel op de productpagina's."
+          current={partner?.badgeUrl ?? ""}
+        />
+        <div className="flex flex-col gap-1">
+          <Label htmlFor="partnerProductText">Regel op de productpagina&apos;s</Label>
+          <Input
+            id="partnerProductText"
+            name="partnerProductText"
+            defaultValue={partner?.productText ?? ""}
+            placeholder="Vers gebakken door Bakkerij Verhoog, sinds 1924"
+            className="max-w-xl"
+          />
+        </div>
+        <div className="flex flex-col gap-1">
+          <Label htmlFor="partnerFooterText">
+            In de voettekst, na &quot;Een actie van Lionsclub Voorschoten ·&quot;
+          </Label>
+          <Input
+            id="partnerFooterText"
+            name="partnerFooterText"
+            defaultValue={partner?.footerText ?? ""}
+            placeholder="in samenwerking met Bakkerij Verhoog"
+            className="max-w-xl"
+          />
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
 export function SiteForm({ eventId, site }: { eventId: string; site: EventSite }) {
   const [state, formAction, pending] = useActionState(saveSite, initialState);
   return (
@@ -80,8 +204,8 @@ export function SiteForm({ eventId, site }: { eventId: string; site: EventSite }
         <CardHeader>
           <CardTitle>Kopbalk</CardTitle>
           <p className="text-sm text-muted-foreground">
-            Bovenaan elke pagina van dit evenement, naast het logo. De winkelwagen staat er altijd bij. Links binnen
-            het evenement beginnen met / (bv. /producten, /contact).
+            Bovenaan elke pagina van dit evenement, naast het logo. De winkelwagen staat er altijd bij. Links binnen het
+            evenement beginnen met / (bv. /producten, /contact).
           </p>
         </CardHeader>
         <CardContent className="flex flex-col gap-5">
@@ -96,11 +220,23 @@ export function SiteForm({ eventId, site }: { eventId: string; site: EventSite }
             </div>
             <div className="flex flex-col gap-1">
               <Label htmlFor="ctaLabel">Knop — tekst (optioneel)</Label>
-              <Input id="ctaLabel" name="ctaLabel" defaultValue={site.ctaLabel} placeholder="Bestel nu" className="w-56" />
+              <Input
+                id="ctaLabel"
+                name="ctaLabel"
+                defaultValue={site.ctaLabel}
+                placeholder="Bestel nu"
+                className="w-56"
+              />
             </div>
             <div className="flex flex-col gap-1">
               <Label htmlFor="ctaLink">Knop — link</Label>
-              <Input id="ctaLink" name="ctaLink" defaultValue={site.ctaLink} placeholder="/producten" className="w-56" />
+              <Input
+                id="ctaLink"
+                name="ctaLink"
+                defaultValue={site.ctaLink}
+                placeholder="/producten"
+                className="w-56"
+              />
             </div>
           </div>
         </CardContent>
@@ -153,6 +289,8 @@ export function SiteForm({ eventId, site }: { eventId: string; site: EventSite }
           </div>
         </CardContent>
       </Card>
+
+      <PartnerCard partner={site.partner} />
 
       <div className="flex items-center gap-3">
         <Button type="submit" disabled={pending}>

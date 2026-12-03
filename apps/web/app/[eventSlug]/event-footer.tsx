@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { EventSite } from "@lions/core/utils/event-site";
 import { CLUB_LOGO_PATH } from "@lions/core/brand/club-logo";
+import { PartnerLogo } from "@lions/ui";
 import { eventHref } from "@/lib/event-path";
 
 /** Voettekst van een evenement (admin → Website): tekst, links en telefoon. */
@@ -14,6 +15,8 @@ export function EventFooter({ site, eventName, basePath }: { site: EventSite; ev
   const paragraphs = site.footerText.split(/\n\s*\n/).filter(Boolean);
   // Alleen een eigen voettekstdeel als er bij admin → Website iets is ingevuld; anders zou er alleen de
   // eventnaam en een Contact-link staan (die al in het menu bovenaan zit).
+  const partner = site.partner;
+  const partnerLogo = partner?.wordmarkUrl || partner?.badgeUrl;
   const hasSiteFooter = paragraphs.length > 0 || site.footerLinks.length > 0 || !!site.phone;
 
   return (
@@ -53,9 +56,25 @@ export function EventFooter({ site, eventName, basePath }: { site: EventSite; ev
       <div
         className={`flex flex-col items-center gap-2 py-6 text-center ${hasSiteFooter ? "border-t border-border" : ""}`}
       >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={CLUB_LOGO_PATH} alt="" className="h-14 w-auto" />
-        <p className="text-sm font-medium">Een actie van Lionsclub Voorschoten</p>
+        <div className="flex items-center gap-5">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={CLUB_LOGO_PATH} alt="" className="h-14 w-auto" />
+          {partner && partnerLogo && (
+            <>
+              <span aria-hidden className="h-10 w-px bg-border" />
+              <PartnerLogo
+                src={partnerLogo}
+                alt={partner.name}
+                color={partner.logoColor}
+                className={partner.wordmarkUrl ? "h-7 sm:h-8" : "h-12"}
+              />
+            </>
+          )}
+        </div>
+        <p className="text-sm font-medium">
+          Een actie van Lionsclub Voorschoten
+          {partner && <> · {partner.footerText || `in samenwerking met ${partner.name}`}</>}
+        </p>
         <p className="text-xs text-muted-foreground">© {new Date().getFullYear()} Lionsclub Voorschoten</p>
       </div>
     </footer>

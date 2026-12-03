@@ -1,6 +1,6 @@
 import "server-only";
 import { Render, type Data } from "@puckeditor/core";
-import { prisma } from "@lions/core";
+import { prisma, readEventSite } from "@lions/core";
 import { createPageConfig, type PageBuilderMetadata } from "@lions/ui/page-builder";
 import { DonationModule } from "@/app/[eventSlug]/producten/donation-module";
 
@@ -41,7 +41,10 @@ export async function renderEventPage(params: {
     orderBy: { createdAt: "asc" },
     select: { id: true, name: true, imageUrl: true, donationPresetsCents: true },
   });
+  const eventSite = await prisma.event.findUnique({ where: { id: params.event.id }, select: { site: true } });
+  const partner = readEventSite(eventSite?.site).partner;
   const metadata: PageBuilderMetadata = {
+    partner,
     donation: donationProduct ? (
       <DonationModule
         productId={donationProduct.id}

@@ -8,7 +8,7 @@ import {
   isOnlineOrderingClosed,
   onlineOrdersClosedMessage,
 } from "@lions/core";
-import { Badge } from "@lions/ui";
+import { Badge, PartnerLogo } from "@lions/ui";
 import { getPublicEvent } from "@/lib/get-event";
 import { eventHref, getEventBasePath } from "@/lib/event-path";
 import { AddToCartButton } from "./add-to-cart-button";
@@ -169,6 +169,21 @@ export default async function ProductDetailPage({
                 </li>
               ))}
             </ul>
+          )}
+
+          {/* Partner (admin → Website → Partner), bv. "Vers gebakken door Bakkerij Verhoog". */}
+          {site.partner && (
+            <div className="mt-6 flex items-center gap-4 rounded-2xl border border-border bg-card/60 p-4 text-card-foreground">
+              {site.partner.badgeUrl && (
+                <PartnerLogo
+                  src={site.partner.badgeUrl}
+                  alt={`Logo ${site.partner.name}`}
+                  color={site.partner.logoColor}
+                  className="size-16 shrink-0"
+                />
+              )}
+              <p className="text-sm font-semibold sm:text-base">{site.partner.productText || site.partner.name}</p>
+            </div>
           )}
 
           {(product.infoTitle || product.infoText) && (

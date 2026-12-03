@@ -7,6 +7,7 @@ import {
   getEventPublicUrl,
   FIXED_EVENT_PAGES,
   isValidPagePath,
+  readEventSite,
 } from "@lions/core";
 import { requireStaffRole } from "@/lib/require-role";
 import { PageEditor } from "./page-editor";
@@ -69,6 +70,7 @@ export default async function PageBuilderPage({
         eventId: event.id,
         isEditor: true,
         donationPresetsCents: donationProduct?.donationPresetsCents,
+        partner: readEventSite(event.site).partner,
         themeStyle: style,
         isDark,
         products: products.map((p) => ({

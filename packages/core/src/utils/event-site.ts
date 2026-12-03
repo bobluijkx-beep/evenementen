@@ -7,6 +7,25 @@ export interface SiteLink {
   link: string;
 }
 
+/** Hoe het partnerlogo wordt getoond: in de themakleur, in de tekstkleur of in de originele kleuren
+ * (zelfde waarden als PartnerLogoColor in @lions/ui). */
+export type EventPartnerLogoColor = "primary" | "text" | "original";
+
+/** Partner van het evenement (bv. de bakker): logo's in het openingsblok (paginabouwer), op de
+ * productpagina's en in de voettekst. */
+export interface EventPartner {
+  name: string;
+  /** Breed woordlogo (openingsblok, voettekst). */
+  wordmarkUrl: string;
+  /** Rond/vierkant embleem (productpagina's). */
+  badgeUrl: string;
+  logoColor: EventPartnerLogoColor;
+  /** Regel naast het embleem op de productpagina's, bv. "Vers gebakken door Bakkerij Verhoog, sinds 1924". */
+  productText: string;
+  /** Na "Een actie van Lionsclub Voorschoten · " in de voettekst, bv. "in samenwerking met Bakkerij Verhoog". */
+  footerText: string;
+}
+
 export interface EventSite {
   /** Menu in de kopbalk; leeg = standaard (Producten, Contact). De winkelwagen staat er altijd. */
   menu: SiteLink[];
@@ -19,6 +38,8 @@ export interface EventSite {
   usps: string[];
   /** Waar en wanneer ophalen — op het afhaalbewijs (pdf) en als {{afhaalinfo}} in e-mails. */
   pickupInfo: string;
+  /** Partner (bv. de bakker); null = geen. */
+  partner: EventPartner | null;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -37,6 +58,22 @@ function links(value: unknown): SiteLink[] {
     .filter((l) => l.label && l.link);
 }
 
+const LOGO_COLORS: EventPartnerLogoColor[] = ["primary", "text", "original"];
+
+function readPartner(value: unknown): EventPartner | null {
+  if (!isRecord(value)) return null;
+  const name = str(value.name);
+  if (!name) return null;
+  return {
+    name,
+    wordmarkUrl: str(value.wordmarkUrl),
+    badgeUrl: str(value.badgeUrl),
+    logoColor: LOGO_COLORS.find((c) => c === value.logoColor) ?? "primary",
+    productText: str(value.productText),
+    footerText: str(value.footerText),
+  };
+}
+
 export function readEventSite(site: unknown): EventSite {
   const raw = isRecord(site) ? site : {};
   return {
@@ -48,6 +85,7 @@ export function readEventSite(site: unknown): EventSite {
     footerLinks: links(raw.footerLinks),
     usps: Array.isArray(raw.usps) ? raw.usps.map(str).filter(Boolean) : [],
     pickupInfo: str(raw.pickupInfo),
+    partner: readPartner(raw.partner),
   };
 }
 

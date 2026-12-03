@@ -33,6 +33,12 @@ export async function uploadEventLogoImage(eventId: string, file: File): Promise
   return uploadToEventImages(`${eventId}-logo-${Date.now()}.${ext}`, file, "Uploaden van logo");
 }
 
+/** Logo van een partner van het evenement (admin → Website → Partner). */
+export async function uploadEventPartnerImage(eventId: string, file: File): Promise<string> {
+  const ext = file.name.split(".").pop()?.toLowerCase() || "png";
+  return uploadToEventImages(`${eventId}/partner-${Date.now()}.${ext}`, file, "Uploaden van partnerlogo");
+}
+
 /** Foto voor een sectie van de paginabouwer (apps/admin paginabouwer). Eigen map per evenement. */
 export async function uploadEventPageImage(eventId: string, file: File): Promise<string> {
   const ext = file.name.split(".").pop()?.toLowerCase() || "jpg";

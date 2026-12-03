@@ -14,4 +14,5 @@ export * from "./components/hero-frame";
 export * from "./components/starfield";
 export * from "./components/fireworks";
 export * from "./components/donation-icon";
+export * from "./components/partner-logo";
 export * from "./components/address-fields";

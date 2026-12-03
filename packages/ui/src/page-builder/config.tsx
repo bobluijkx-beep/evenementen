@@ -60,6 +60,15 @@ export function createPageConfig(options: { imageField?: ImageFieldFactory } = {
         secondaryLabel: { type: "text", label: "Knop 2 — tekst" },
         secondaryLink: { type: "text", label: `Knop 2 — ${linkHelp}` },
         note: { type: "text", label: "Regel onder de knoppen (bv. ★★★★★ of een openingstijd)" },
+        partnerLogo: {
+          type: "radio",
+          label: "Logo van de partner tonen (in te stellen bij Website → Partner)",
+          options: [
+            { label: "Ja", value: "yes" },
+            { label: "Nee", value: "no" },
+          ],
+        },
+        partnerLabel: { type: "text", label: "Regeltje voor het partnerlogo (bv. Gebakken door)" },
         image: imageField("Foto"),
         imagePosition: {
           type: "radio",
@@ -82,9 +91,11 @@ export function createPageConfig(options: { imageField?: ImageFieldFactory } = {
         secondaryLink: "#informatie",
         imagePosition: "right",
         background: "soft",
+        partnerLogo: "no",
+        partnerLabel: "Gebakken door",
       },
       render: ({ puck, ...props }: Record<string, unknown> & { puck?: { metadata?: unknown } }) => (
-        <HeroSection {...(props as AnyProps)} basePath={meta(puck).basePath} />
+        <HeroSection {...(props as AnyProps)} basePath={meta(puck).basePath} metadata={meta(puck)} />
       ),
     },
     FeatureSplit: {

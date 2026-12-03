@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { cn } from "../lib/cn";
 import { DonationIcon } from "../components/donation-icon";
+import { PartnerLogo, type PartnerLogoColor } from "../components/partner-logo";
 
 /* Secties van de paginabouwer (config.tsx). Bewust zonder hooks of browser-API's, zodat ze zowel op
  * de server (de publieke site, Puck <Render>) als in de editor (admin) renderen. Alle kleuren via de
@@ -49,6 +50,8 @@ export interface PageBuilderMetadata {
   donation?: ReactNode;
   /** Standaardbedragen van het donatieproduct, voor de voorbeeldweergave in de editor. */
   donationPresetsCents?: number[];
+  /** Partner van het evenement (admin → Website → Partner), voor het logo in het openingsblok. */
+  partner?: { name: string; wordmarkUrl: string; badgeUrl: string; logoColor: PartnerLogoColor } | null;
 }
 
 export type SectionBackground = "default" | "soft" | "card" | "primary" | "contrast";
@@ -301,12 +304,16 @@ export interface HeroProps {
   secondaryLabel?: string;
   secondaryLink?: string;
   note?: string;
+  /** Logo van de partner (admin → Website) onder de knoppen tonen. */
+  partnerLogo?: "yes" | "no";
+  /** Regeltje voor het partnerlogo, bv. "Gebakken door". */
+  partnerLabel?: string;
   image?: string;
   imagePosition?: "right" | "left" | "none";
   background?: SectionBackground;
 }
 
-export function HeroSection(props: HeroProps & { basePath?: string }) {
+export function HeroSection(props: HeroProps & { basePath?: string; metadata?: PageBuilderMetadata }) {
   const { imagePosition = "right", background = "soft" } = props;
   const hasImage = imagePosition !== "none";
   return (
@@ -336,6 +343,9 @@ export function HeroSection(props: HeroProps & { basePath?: string }) {
               background={background}
             />
           </div>
+          {props.partnerLogo === "yes" && (
+            <HeroPartner label={props.partnerLabel} metadata={props.metadata} center={!hasImage} />
+          )}
           {props.note && <p className="mt-5 text-sm opacity-80">{props.note}</p>}
         </div>
         {hasImage && (
@@ -343,6 +353,32 @@ export function HeroSection(props: HeroProps & { basePath?: string }) {
         )}
       </div>
     </Section>
+  );
+}
+
+function HeroPartner({ label, metadata, center }: { label?: string; metadata?: PageBuilderMetadata; center: boolean }) {
+  const partner = metadata?.partner;
+  const src = partner?.wordmarkUrl || partner?.badgeUrl;
+  if (!partner || !src) {
+    // Alleen in de editor een hint; op de site gewoon niets.
+    return metadata?.isEditor ? (
+      <p className="mt-6 text-sm italic opacity-70">
+        Partnerlogo: stel eerst een partner met logo in bij Website → Partner.
+      </p>
+    ) : null;
+  }
+  return (
+    <div className={cn("mt-7 flex flex-wrap items-center gap-x-4 gap-y-2", center && "justify-center")}>
+      {label && <span className="text-xs font-semibold tracking-[0.2em] uppercase opacity-75">{label}</span>}
+      <PartnerLogo
+        src={src}
+        alt={partner.name}
+        // In het openingsblok altijd de tekstkleur van het blok (de achtergrond verschilt per blok en
+        // thema; de themakleur kan er wegvallen, bv. goud op crème). Originele kleuren blijven origineel.
+        color={partner.logoColor === "original" ? "original" : "text"}
+        className={partner.wordmarkUrl ? "h-9 sm:h-11" : "h-14 sm:h-16"}
+      />
+    </div>
   );
 }
 
