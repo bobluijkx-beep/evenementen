@@ -9,6 +9,44 @@ export const dynamic = "force-dynamic";
 const MIN_STALL_DONATION_CENTS = 50;
 const MAX_STALL_DONATION_CENTS = 1_000_000;
 
+/** Laatste 20 kraamverkopen van het evenement van de verkoper (alle verkopers), om bij twijfel te
+ * controleren of een verkoop goed is doorgekomen. Testverkopen die in de admin op inactief staan niet. */
+export async function GET() {
+  const actor = await getScannerActor();
+  if (!actor || actor.kind !== "staff")
+    return NextResponse.json({ ok: false, error: "Geen verkoper." }, { status: 401 });
+  const sales = await prisma.stallSale.findMany({
+    where: { eventId: actor.staff.eventId, isVisible: true },
+    orderBy: { soldAt: "desc" },
+    take: 20,
+    select: {
+      clientId: true,
+      soldAt: true,
+      staffName: true,
+      paymentMethod: true,
+      totalCents: true,
+      voidedAt: true,
+      items: { select: { quantity: true, lineCents: true, product: { select: { name: true, kind: true } } } },
+    },
+  });
+  return NextResponse.json({
+    ok: true,
+    sales: sales.map((s) => ({
+      clientId: s.clientId,
+      soldAt: s.soldAt.toISOString(),
+      staffName: s.staffName,
+      method: s.paymentMethod,
+      totalCents: s.totalCents,
+      voided: s.voidedAt !== null,
+      items: s.items.map((i) =>
+        i.product.kind === "DONATION"
+          ? { label: "Donatie", amountCents: i.lineCents }
+          : { label: i.product.name, quantity: i.quantity },
+      ),
+    })),
+  });
+}
+
 /** Registreert een kraamverkoop van de ingelogde verkoper. Het bedrag rekent de server zelf uit
  * (zelfde prijzen en staffels als de webshop); de browser stuurt alleen producten en aantallen.
  * Dezelfde `clientId` twee keer (opnieuw verzonden na een haperende verbinding) telt één keer. */

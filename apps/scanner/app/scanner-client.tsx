@@ -250,24 +250,28 @@ export function ScannerClient() {
           : "border-border text-muted-foreground";
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex min-h-0 flex-1 flex-col gap-3">
       {!isOnline && (
-        <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
+        <p className="shrink-0 rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
           Offline — scans worden lokaal opgeslagen en later gesynchroniseerd.
         </p>
       )}
       {pendingCount > 0 && (
-        <p className="rounded-lg bg-amber-500/10 px-3 py-2 text-sm text-amber-600">
+        <p className="shrink-0 rounded-lg bg-amber-500/10 px-3 py-2 text-sm text-amber-600">
           {pendingCount} scan(s) wachten op synchronisatie.
         </p>
       )}
 
-      <Card className="p-0">
+      {/* De camera vult de ruimte die overblijft (object-cover: bijgesneden, niet uitgerekt; qr-scanner houdt
+          daar zelf rekening mee bij het scangebied). */}
+      <Card className="relative min-h-40 flex-1 overflow-hidden p-0">
         {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
-        <video ref={videoRef} className="w-full rounded-xl" muted playsInline />
+        <video ref={videoRef} className="absolute inset-0 size-full rounded-xl object-cover" muted playsInline />
       </Card>
 
-      <div className={`min-h-20 rounded-xl border-2 p-4 text-center ${feedbackClasses}`}>
+      <div
+        className={`max-h-[45%] min-h-20 shrink-0 overflow-y-auto rounded-xl border-2 p-3 text-center ${feedbackClasses}`}
+      >
         {feedback ? (
           <>
             <div className="text-xl font-bold">{feedback.message}</div>

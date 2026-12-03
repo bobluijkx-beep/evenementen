@@ -8,8 +8,9 @@ export default async function ScanPage() {
   if (!actor) redirect("/login");
 
   return (
-    <main className="mx-auto max-w-md p-4">
-      <div className="mb-4 flex items-center justify-between">
+    // Precies één scherm hoog (h-dvh): camera en uitslag passen zonder scrollen.
+    <main className="mx-auto flex h-dvh max-w-md flex-col p-3">
+      <div className="mb-3 flex shrink-0 items-center justify-between">
         <Link href="/" className="rounded-lg border border-border px-3 py-1.5 text-sm font-medium">
           ← Start
         </Link>

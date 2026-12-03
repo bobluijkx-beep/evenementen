@@ -8,7 +8,17 @@ import { createServerSupabaseClient } from "@lions/core/auth/supabase-server";
 // Ververst de Supabase-sessie op elk request en stuurt niet-ingelogde bezoekers naar
 // /login. De echte RBAC-grens zit in requireRole() per pagina/route — dit is alleen de
 // coarse "ben je uberhaupt ingelogd"-check.
+/** Verkoperscode in de adresbalk (?m=<code>): zo opent de app vanaf het beginscherm van de telefoon
+ * meteen op naam van de verkoper. Een app op het beginscherm van een iPhone heeft eigen cookies (los van
+ * Safari), dus de code gaat mee in het startadres (zie api/manifest en InstallButton). De pagina's
+ * controleren de code zelf (getScannerActor). */
+const STAFF_CODE_PATTERN = /^[A-Za-z0-9_-]{20,100}$/;
+
 export async function middleware(request: NextRequest) {
+  const codeParam = request.nextUrl.searchParams.get("m");
+  const staffCode = codeParam && STAFF_CODE_PATTERN.test(codeParam) ? codeParam : null;
+  if (staffCode) request.cookies.set("lions_staff", staffCode);
+
   let response = NextResponse.next({ request });
 
   const supabase = createServerSupabaseClient({
@@ -50,11 +60,20 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
+  if (staffCode) {
+    response.cookies.set("lions_staff", staffCode, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      path: "/",
+      maxAge: 60 * 60 * 24 * 365,
+    });
+  }
   return response;
 }
 
 export const config = {
-  // manifest.json/sw.js/icons moeten publiek en zonder auth-redirect ophaalbaar blijven,
+  // api/manifest/sw.js/icons moeten publiek en zonder auth-redirect ophaalbaar blijven,
   // anders breekt PWA-installatie/service-worker-registratie.
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|manifest.json|sw.js|icons).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|api/manifest|sw.js|icons).*)"],
 };

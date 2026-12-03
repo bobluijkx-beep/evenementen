@@ -35,7 +35,18 @@ interface QueuedSale {
   donation?: { productId: string; amountCents: number };
 }
 
-type Screen = "products" | "qty" | "donation" | "pay" | "confirm";
+type Screen = "products" | "qty" | "donation" | "pay" | "confirm" | "history";
+
+/** Verkoop uit GET /api/stall/sales (lijst "Laatste verkopen"). */
+interface RecentSale {
+  clientId: string;
+  soldAt: string;
+  staffName: string;
+  method: "CASH" | "CARD";
+  totalCents: number;
+  voided: boolean;
+  items: { label: string; quantity?: number; amountCents?: number }[];
+}
 
 /** Kleinste donatie in de kraam (gelijk aan MIN_STALL_DONATION_CENTS in api/stall/sales). */
 const MIN_STALL_DONATION_CENTS = 50;
@@ -75,8 +86,11 @@ async function sendSale(sale: QueuedSale): Promise<"ok" | "retry" | "rejected"> 
   }
 }
 
-const big =
-  "flex items-center justify-center rounded-2xl text-2xl font-bold shadow-sm active:scale-[0.98] disabled:opacity-40 select-none";
+const bigBase =
+  "flex items-center rounded-2xl text-2xl font-bold shadow-sm active:scale-[0.98] disabled:opacity-40 select-none";
+const big = `${bigBase} justify-center`;
+const time = (iso: string) =>
+  new Date(iso).toLocaleTimeString("nl-NL", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Amsterdam" });
 
 export function KassaClient({
   staffName,
@@ -101,6 +115,9 @@ export function KassaClient({
   const [message, setMessage] = useState<string | null>(null);
   const [donationCents, setDonationCents] = useState(0);
   const [customDonation, setCustomDonation] = useState("");
+  const [recent, setRecent] = useState<RecentSale[] | null>(null);
+  const [recentError, setRecentError] = useState<string | null>(null);
+  const [queued, setQueued] = useState<QueuedSale[]>([]);
 
   const items = useMemo(
     () =>
@@ -144,6 +161,22 @@ export function KassaClient({
       clearInterval(timer);
     };
   }, [flush]);
+
+  async function openHistory() {
+    setMessage(null);
+    setScreen("history");
+    setRecentError(null);
+    const d = await db();
+    setQueued(((await d.getAll("sales")) as QueuedSale[]).sort((a, b) => b.soldAt.localeCompare(a.soldAt)));
+    try {
+      const res = await fetch("/api/stall/sales", { cache: "no-store" });
+      const data = (await res.json()) as { ok: boolean; sales?: RecentSale[]; error?: string };
+      if (!res.ok || !data.sales) throw new Error(data.error ?? "Ophalen lukte niet.");
+      setRecent(data.sales);
+    } catch {
+      setRecentError("Geen verbinding: de lijst kan nu niet worden opgehaald.");
+    }
+  }
 
   function reset() {
     setBasket({});
@@ -214,35 +247,46 @@ export function KassaClient({
   };
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-lg flex-col gap-4 p-4">
-      <div className="flex items-center justify-between gap-2 text-sm">
+    // Precies één scherm hoog (h-dvh): de knoppen verdelen de beschikbare ruimte, zodat er niet gescrold
+    // hoeft te worden (alleen bij heel veel producten scrolt de lijst).
+    <main className="mx-auto flex h-dvh max-w-lg flex-col gap-3 overflow-y-auto p-3">
+      <div className="flex shrink-0 items-center justify-between gap-2 text-sm">
         <Link href="/" className="rounded-lg border border-border px-3 py-1.5 font-medium">
           ← Start
         </Link>
+        {screen !== "history" && screen !== "confirm" && (
+          <button
+            type="button"
+            onClick={() => void openHistory()}
+            className="rounded-lg border border-border px-3 py-1.5 font-medium"
+          >
+            Laatste verkopen
+          </button>
+        )}
         <div className="text-right">
           <p className="font-semibold">{staffName}</p>
           <p className="text-xs text-muted-foreground">{eventName}</p>
         </div>
       </div>
       {pending > 0 && (
-        <p className="rounded-xl bg-amber-100 px-3 py-2 text-sm text-amber-900">
+        <p className="shrink-0 rounded-xl bg-amber-100 px-3 py-2 text-sm text-amber-900">
           {pending} verkoop{pending === 1 ? "" : "en"} wacht{pending === 1 ? "" : "en"} op internet — wordt vanzelf
           verstuurd.
         </p>
       )}
 
       {/* Mandje: altijd zichtbaar zolang er iets in zit. */}
-      {hasSale && screen !== "confirm" && (
-        <div className="rounded-2xl border border-border bg-card p-3">
+      {hasSale && screen !== "confirm" && screen !== "history" && (
+        <div className="flex shrink-0 items-center justify-between gap-3 rounded-2xl border border-border bg-card px-3 py-2">
           <p className="text-sm">{summary}</p>
-          <p className="mt-1 text-2xl font-bold">{euro(totalCents)}</p>
+          <p className="shrink-0 text-2xl font-bold">{euro(totalCents)}</p>
         </div>
       )}
 
       {screen === "products" && (
         <>
           {message && (
-            <div className="flex items-center justify-between gap-2 rounded-xl bg-green-100 px-3 py-2 text-sm text-green-900">
+            <div className="flex shrink-0 items-center justify-between gap-2 rounded-xl bg-green-100 px-3 py-2 text-sm text-green-900">
               <span>{message}</span>
               {lastSale && Date.now() - lastSale.at < 15 * 60 * 1000 && (
                 <button
@@ -255,7 +299,7 @@ export function KassaClient({
               )}
             </div>
           )}
-          <div className="grid flex-1 grid-cols-1 gap-3">
+          <div className="grid min-h-0 flex-1 auto-rows-[minmax(4rem,1fr)] grid-cols-1 gap-2">
             {products.map((p) => (
               <button
                 key={p.id}
@@ -265,10 +309,23 @@ export function KassaClient({
                   setMessage(null);
                   setScreen("qty");
                 }}
-                className={`${big} min-h-24 justify-between gap-3 bg-primary px-5 text-left text-primary-foreground`}
+                className={`${bigBase} justify-between gap-3 overflow-hidden bg-primary py-2 pr-4 pl-2 text-left text-xl text-primary-foreground`}
               >
-                <span>{p.name}</span>
-                <span className="text-base font-semibold opacity-90">
+                <span className="flex min-w-0 items-center gap-3">
+                  {p.imageUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={p.imageUrl}
+                      alt=""
+                      className="size-14 shrink-0 rounded-xl bg-white/20 object-cover"
+                      loading="eager"
+                    />
+                  ) : (
+                    <span className="w-2 shrink-0" />
+                  )}
+                  <span className="leading-tight">{p.name}</span>
+                </span>
+                <span className="shrink-0 text-base font-semibold whitespace-nowrap opacity-90">
                   {basket[p.id] ? `${basket[p.id]}× · ` : ""}
                   {euro(p.priceCents)}
                 </span>
@@ -286,20 +343,22 @@ export function KassaClient({
                   setMessage(null);
                   setScreen("donation");
                 }}
-                className={`${big} min-h-20 justify-between gap-3 bg-rose-600 px-5 text-left text-white`}
+                className={`${bigBase} justify-between gap-3 bg-rose-600 py-2 pr-4 pl-2 text-left text-xl text-white`}
               >
                 <span className="flex items-center gap-3">
-                  <DonationIcon className="size-10 shrink-0" />
+                  <span className="flex size-14 shrink-0 items-center justify-center">
+                    <DonationIcon className="size-10" />
+                  </span>
                   Donatie
                 </span>
-                <span className="text-base font-semibold opacity-90">
+                <span className="shrink-0 text-base font-semibold whitespace-nowrap opacity-90">
                   {donationCents > 0 ? euro(donationCents) : "bedrag kiezen"}
                 </span>
               </button>
             )}
           </div>
           {hasSale && (
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid shrink-0 grid-cols-2 gap-3">
               <button
                 type="button"
                 onClick={reset}
@@ -321,11 +380,11 @@ export function KassaClient({
 
       {screen === "qty" && current && (
         <>
-          <div className="text-center">
+          <div className="shrink-0 text-center">
             <p className="text-xl font-semibold">{byId.get(current)?.name}</p>
-            <p className="text-8xl font-bold tabular-nums">{qty}</p>
+            <p className="text-7xl font-bold tabular-nums">{qty}</p>
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid min-h-0 flex-1 auto-rows-[minmax(3.5rem,1fr)] grid-cols-2 gap-2">
             <button type="button" onClick={() => setQty(qty + 5)} className={`${big} min-h-20 bg-secondary`}>
               +5
             </button>
@@ -424,7 +483,7 @@ export function KassaClient({
       {screen === "pay" && (
         <>
           <p className="text-center text-lg font-semibold">Hoe wordt er betaald?</p>
-          <div className="grid flex-1 grid-cols-1 gap-3">
+          <div className="grid min-h-0 flex-1 auto-rows-[minmax(5rem,1fr)] grid-cols-1 gap-3">
             <button
               type="button"
               onClick={() => {
@@ -459,14 +518,18 @@ export function KassaClient({
       {screen === "confirm" && method && (
         <>
           {/* Opvallende opdracht in hetzelfde formaat als de knoppen eronder, geel met zwarte letters. */}
-          <div className={`${big} min-h-20 bg-yellow-400 px-4 text-center text-2xl text-black shadow-md`}>
+          <div className={`${big} min-h-16 shrink-0 bg-yellow-400 px-4 text-center text-2xl text-black shadow-md`}>
             {method === "CASH" ? "Ontvang contant" : "Laat betalen met de kaartlezer"}
           </div>
-          <div className="rounded-2xl border border-border bg-card p-5 text-center">
-            <p className="my-2 text-6xl font-bold tabular-nums">{euro(totalCents)}</p>
+          <div className="shrink-0 rounded-2xl border border-border bg-card p-3 text-center">
+            <p className="my-1 text-5xl font-bold tabular-nums">{euro(totalCents)}</p>
             <p className="text-sm text-muted-foreground">{summary}</p>
           </div>
-          <button type="button" onClick={paymentDone} className={`${big} min-h-28 bg-green-600 text-3xl text-white`}>
+          <button
+            type="button"
+            onClick={paymentDone}
+            className={`${big} min-h-20 flex-1 bg-green-600 text-3xl text-white`}
+          >
             Betaling gelukt
           </button>
           <button
@@ -474,12 +537,81 @@ export function KassaClient({
             onClick={() => {
               if (window.confirm("Verkoop annuleren? Er wordt niets geregistreerd.")) reset();
             }}
-            className={`${big} min-h-16 bg-red-600 text-xl text-white`}
+            className={`${big} min-h-14 shrink-0 bg-red-600 text-xl text-white`}
           >
             Annuleren
           </button>
           <button type="button" onClick={() => setScreen("pay")} className="text-sm text-muted-foreground underline">
             Andere betaalmethode
+          </button>
+        </>
+      )}
+
+      {screen === "history" && (
+        <>
+          <div className="flex shrink-0 items-center justify-between gap-2">
+            <p className="text-lg font-semibold">Laatste verkopen</p>
+            <button
+              type="button"
+              onClick={() => void openHistory()}
+              className="rounded-lg border border-border px-3 py-1.5 text-sm font-medium"
+            >
+              Vernieuwen
+            </button>
+          </div>
+          <ul className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto">
+            {queued.map((s) => (
+              <li key={s.clientId} className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-amber-950">
+                <div className="flex justify-between gap-2 text-sm font-semibold">
+                  <span>
+                    {time(s.soldAt)} · {staffName}
+                  </span>
+                  <span>Wacht op internet</span>
+                </div>
+                <p className="text-sm">
+                  {[
+                    ...s.items.map((i) => `${i.quantity}× ${byId.get(i.productId)?.name ?? "?"}`),
+                    ...(s.donation ? [`Donatie ${euro(s.donation.amountCents)}`] : []),
+                  ].join(" · ")}{" "}
+                  — {s.method === "CASH" ? "contant" : "kaart"}
+                </p>
+              </li>
+            ))}
+            {recent?.map((s) => (
+              <li
+                key={s.clientId}
+                className={`rounded-xl border px-3 py-2 ${s.voided ? "border-border bg-muted text-muted-foreground line-through" : "border-border bg-card"}`}
+              >
+                <div className="flex justify-between gap-2 text-sm font-semibold">
+                  <span>
+                    {time(s.soldAt)} · {s.staffName}
+                  </span>
+                  <span className="shrink-0">
+                    {euro(s.totalCents)} {s.method === "CASH" ? "contant" : "kaart"}
+                  </span>
+                </div>
+                <p className="text-sm">
+                  {s.items
+                    .map((i) =>
+                      i.amountCents !== undefined ? `${i.label} ${euro(i.amountCents)}` : `${i.quantity}× ${i.label}`,
+                    )
+                    .join(" · ")}
+                  {s.voided ? " — ongedaan gemaakt" : ""}
+                </p>
+              </li>
+            ))}
+            {recent && recent.length === 0 && queued.length === 0 && (
+              <li className="text-center text-sm text-muted-foreground">Nog geen verkopen.</li>
+            )}
+            {!recent && !recentError && <li className="text-center text-sm text-muted-foreground">Laden…</li>}
+            {recentError && <li className="text-center text-sm text-destructive">{recentError}</li>}
+          </ul>
+          <button
+            type="button"
+            onClick={() => setScreen("products")}
+            className={`${big} min-h-14 shrink-0 border border-border bg-background text-lg`}
+          >
+            ← Terug naar de kassa
           </button>
         </>
       )}
