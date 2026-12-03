@@ -178,6 +178,22 @@ export async function renderOrderEmail(
       ? renderSystemPlaceholder(systemTemplates.songverzoek, buildSongRequestUrl(order.id))
       : "";
 
+  // Speciaal bedankje bij een donatie (alleen in de bevestiging van een geslaagde bestelling). Templates
+  // zonder {{donatie_bedankje}} (van vóór deze placeholder) krijgen het direct onder het overzicht.
+  const donationCents = order.items
+    .filter((item) => item.product.kind === "DONATION")
+    .reduce((sum, item) => sum + item.quantity * item.unitPriceCents, 0);
+  const donationThanks =
+    type === "ORDER_CONFIRMATION" && donationCents > 0
+      ? renderSystemPlaceholder(
+          systemTemplates.donatie_bedankje,
+          `€${(donationCents / 100).toFixed(2).replace(".", ",")}`,
+        )
+      : "";
+  const templateHasThanks = `${template.subject}${template.bodyHtml}`.includes("{{donatie_bedankje}}");
+  // Alleen een donatie: niets op te halen of te bezorgen.
+  const donationOnly = order.items.length > 0 && order.items.every((item) => item.product.kind === "DONATION");
+
   return renderWithLayout({
     layoutHtml,
     content: template,
@@ -187,17 +203,24 @@ export async function renderOrderEmail(
       voornaam: order.buyerName.split(" ")[0] ?? order.buyerName,
       event_naam: order.event.name,
       // Alle bestelde artikelen (incl. donaties) elk op een eigen regel, en het totaal.
-      bestelling: orderLinesTableHtml(order),
+      bestelling: orderLinesTableHtml(order) + (templateHasThanks ? "" : donationThanks),
+      donatie_bedankje: donationThanks,
       bestelnummer: shortOrderNumber(order.id),
       // Bij bezorgen staat hier het bezorgadres i.p.v. de afhaalinformatie, zodat bestaande templates
       // met {{afhaalinfo}} vanzelf kloppen. Witregel tussen de kop en het adres.
-      afhaalinfo: order.isDelivery
-        ? `<strong>Wij bezorgen je bestelling op:</strong><br><br>${deliveryLines(order).map(escapeHtml).join("<br>")}`
-        : escapeHtml(readEventSite(order.event.site).pickupInfo).split("\n").join("<br>"),
+      afhaalinfo: donationOnly
+        ? "Je hoeft niets op te halen: je donatie gaat rechtstreeks naar de goede doelen."
+        : order.isDelivery
+          ? `<strong>Wij bezorgen je bestelling op:</strong><br><br>${deliveryLines(order).map(escapeHtml).join("<br>")}`
+          : escapeHtml(readEventSite(order.event.site).pickupInfo).split("\n").join("<br>"),
       bezorgadres: order.isDelivery ? deliveryLines(order).map(escapeHtml).join("<br>") : "",
       // Titel en instructie van het afhaal-/bezorgblok: vanzelf de juiste variant per bestelling.
-      afhaal_titel: order.isDelivery ? "Bezorgen" : "Afhalen",
-      afhaal_instructie: order.isDelivery ? systemTemplates.bezorg_instructie : systemTemplates.afhaal_instructie,
+      afhaal_titel: donationOnly ? "Je donatie" : order.isDelivery ? "Bezorgen" : "Afhalen",
+      afhaal_instructie: donationOnly
+        ? ""
+        : order.isDelivery
+          ? systemTemplates.bezorg_instructie
+          : systemTemplates.afhaal_instructie,
       telefoon: escapeHtml(order.buyerPhone ?? ""),
       totaalbedrag: `€${(order.totalCents / 100).toFixed(2).replace(".", ",")}`,
       aantal_tickets: String(order.tickets.length),

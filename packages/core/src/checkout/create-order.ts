@@ -93,7 +93,10 @@ export async function createOrder(params: {
 
   const event = await prisma.event.findUniqueOrThrow({ where: { id: params.eventId } });
   if (event.isCancelled) throw new EventCancelledError();
-  if (isOnlineOrderingClosed(event)) throw new OnlineOrdersClosedError();
+  // Na de sluitingstijd van online bestellen kan alleen nog gedoneerd worden (zie de controle op
+  // productsoort in de transactie hieronder); combi's bevatten altijd producten.
+  const ordersClosed = isOnlineOrderingClosed(event);
+  if (ordersClosed && bundleItems.length > 0) throw new OnlineOrdersClosedError();
   if (params.delivery && !event.deliveryEnabled) throw new Error("Bezorgen is voor dit evenement niet mogelijk.");
   if (params.delivery && !isPostcodeInDeliveryArea(params.delivery.postcode, event.deliveryPostcodes)) {
     throw new DeliveryAreaError();
@@ -171,6 +174,10 @@ export async function createOrder(params: {
       FROM "products" WHERE id = ANY(${productIds}) ORDER BY id FOR UPDATE`;
 
     const byId = new Map(lockedProducts.map((product) => [product.id, product]));
+    if (ordersClosed && lockedProducts.some((p) => p.kind !== "DONATION")) throw new OnlineOrdersClosedError();
+    // Alleen een donatie: niets op te halen of te bezorgen, dus ook geen bezorgkosten.
+    const donationOnly = lockedProducts.length > 0 && lockedProducts.every((p) => p.kind === "DONATION");
+    const delivery = donationOnly ? null : (params.delivery ?? null);
 
     // Beschikbaarheid wordt per product ÉÉNMAAL over alle regels samen gecontroleerd (niet
     // per regel apart) — anders zou een los besteld product + datzelfde product als
@@ -285,7 +292,7 @@ export async function createOrder(params: {
     const productsCents = resolvedLines
       .filter((line) => byId.get(line.productId)?.kind !== "DONATION")
       .reduce((sum, line) => sum + line.unitPriceCents * line.quantity, 0);
-    const deliveryFeeCents = params.delivery ? deliveryFeeFor(productsCents, event) : 0;
+    const deliveryFeeCents = delivery ? deliveryFeeFor(productsCents, event) : 0;
     totalCents += deliveryFeeCents;
 
     for (const line of resolvedLines) {
@@ -301,12 +308,12 @@ export async function createOrder(params: {
         buyerName: params.buyerName,
         buyerEmail: params.buyerEmail,
         buyerPhone: params.buyerPhone || null,
-        isDelivery: !!params.delivery,
-        deliveryStreet: params.delivery?.street ?? null,
-        deliveryHouseNumber: params.delivery?.houseNumber ?? null,
-        deliveryHouseNumberAddition: params.delivery?.houseNumberAddition || null,
-        deliveryPostcode: params.delivery?.postcode ?? null,
-        deliveryCity: params.delivery?.city ?? null,
+        isDelivery: !!delivery,
+        deliveryStreet: delivery?.street ?? null,
+        deliveryHouseNumber: delivery?.houseNumber ?? null,
+        deliveryHouseNumberAddition: delivery?.houseNumberAddition || null,
+        deliveryPostcode: delivery?.postcode ?? null,
+        deliveryCity: delivery?.city ?? null,
         deliveryFeeCents,
         totalCents,
         currency,

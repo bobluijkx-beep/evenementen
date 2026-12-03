@@ -2,12 +2,15 @@ import "server-only";
 import { Render, type Data } from "@puckeditor/core";
 import { prisma } from "@lions/core";
 import { createPageConfig, type PageBuilderMetadata } from "@lions/ui/page-builder";
+import { DonationModule } from "@/app/[eventSlug]/producten/donation-module";
+
+const DEFAULT_DONATION_PRESETS_CENTS = [500, 1000, 2500];
 
 /** Gepubliceerde pagina (of aanvullende secties) uit de paginabouwer van een evenement, kant-en-klaar
  * gerenderd; null als er (nog) niets gepubliceerd is. De echte producten en de context van het
  * contactformulier gaan mee als Puck-metadata. */
 export async function renderEventPage(params: {
-  event: { id: string };
+  event: { id: string; slug: string };
   path: string;
   basePath: string;
   currentPath: string;
@@ -32,7 +35,27 @@ export async function renderEventPage(params: {
       soldStock: true,
     },
   });
+  // Donatieblok in de paginabouwer: de echte bedragkeuze (legt de donatie in de winkelwagen).
+  const donationProduct = await prisma.product.findFirst({
+    where: { eventId: params.event.id, kind: "DONATION", isActive: true, availableOnline: true },
+    orderBy: { createdAt: "asc" },
+    select: { id: true, name: true, imageUrl: true, donationPresetsCents: true },
+  });
   const metadata: PageBuilderMetadata = {
+    donation: donationProduct ? (
+      <DonationModule
+        productId={donationProduct.id}
+        name={donationProduct.name}
+        imageUrl={donationProduct.imageUrl}
+        descriptionHtml={null}
+        presetsCents={
+          donationProduct.donationPresetsCents.length > 0
+            ? donationProduct.donationPresetsCents
+            : DEFAULT_DONATION_PRESETS_CENTS
+        }
+        eventSlug={params.event.slug}
+      />
+    ) : undefined,
     basePath: params.basePath,
     eventId: params.event.id,
     currentPath: params.currentPath,

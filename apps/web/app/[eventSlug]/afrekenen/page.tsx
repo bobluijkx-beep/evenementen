@@ -1,6 +1,4 @@
 import { notFound } from "next/navigation";
-import Link from "next/link";
-import { buttonVariants } from "@lions/ui";
 import { readEventSite } from "@lions/core/utils/event-site";
 import { isOnlineOrderingClosed, onlineOrdersClosedMessage } from "@lions/core/utils/online-orders";
 import { getPublicEvent } from "@/lib/get-event";
@@ -30,23 +28,6 @@ export default async function CheckoutPage({
     currentPath: eventHref(basePath, "/afrekenen"),
   });
 
-  // Online bestellen gesloten: geen formulier, alleen het bericht (createOrder weigert het hoe dan ook).
-  if (isOnlineOrderingClosed(event)) {
-    return (
-      <>
-        <main className="mx-auto max-w-2xl px-4 py-12 text-center">
-          <p className="rounded-2xl bg-amber-300 px-6 py-5 text-base font-semibold whitespace-pre-line text-neutral-900 sm:text-lg">
-            {onlineOrdersClosedMessage(event)}
-          </p>
-          <Link href={eventHref(basePath)} className={buttonVariants({ variant: "outline", className: "mt-6" })}>
-            Terug naar de homepage
-          </Link>
-        </main>
-        {extra}
-      </>
-    );
-  }
-
   return (
     <>
       <CheckoutForm
@@ -58,6 +39,7 @@ export default async function CheckoutPage({
         deliveryFreeFromCents={event.deliveryFreeFromCents}
         deliveryPostcodes={event.deliveryPostcodes ?? ""}
         pickupInfo={readEventSite(event.site).pickupInfo}
+        closedMessage={isOnlineOrderingClosed(event) ? onlineOrdersClosedMessage(event) : null}
       />
       {extra}
     </>

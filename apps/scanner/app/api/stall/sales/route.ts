@@ -4,6 +4,11 @@ import { getScannerActor } from "@/lib/actor";
 
 export const dynamic = "force-dynamic";
 
+/** Kleinste donatie in de kraam (gelijk aan MIN_STALL_DONATION_CENTS in kassa/kassa-client.tsx); online
+ * geldt MIN_DONATION_CENTS. Bovengrens tegen tikfouten. */
+const MIN_STALL_DONATION_CENTS = 50;
+const MAX_STALL_DONATION_CENTS = 1_000_000;
+
 /** Registreert een kraamverkoop van de ingelogde verkoper. Het bedrag rekent de server zelf uit
  * (zelfde prijzen en staffels als de webshop); de browser stuurt alleen producten en aantallen.
  * Dezelfde `clientId` twee keer (opnieuw verzonden na een haperende verbinding) telt één keer. */
@@ -18,6 +23,7 @@ export async function POST(request: Request) {
     method?: unknown;
     soldAt?: unknown;
     items?: unknown;
+    donation?: unknown;
   } | null;
   const clientId =
     typeof body?.clientId === "string" && /^[A-Za-z0-9-]{8,64}$/.test(body.clientId) ? body.clientId : null;
@@ -33,7 +39,21 @@ export async function POST(request: Request) {
         .map((i) => ({ productId: String(i.productId ?? ""), quantity: Number(i.quantity) }))
         .filter((i) => i.productId && Number.isInteger(i.quantity) && i.quantity > 0 && i.quantity <= 1000)
     : [];
-  if (!clientId || !method || items.length === 0) {
+  const donationRaw = (body?.donation ?? null) as { productId?: unknown; amountCents?: unknown } | null;
+  const donationReq =
+    donationRaw && typeof donationRaw === "object"
+      ? { productId: String(donationRaw.productId ?? ""), amountCents: Number(donationRaw.amountCents) }
+      : null;
+  if (
+    donationReq &&
+    (!donationReq.productId ||
+      !Number.isInteger(donationReq.amountCents) ||
+      donationReq.amountCents < MIN_STALL_DONATION_CENTS ||
+      donationReq.amountCents > MAX_STALL_DONATION_CENTS)
+  ) {
+    return NextResponse.json({ ok: false, error: "Ongeldig donatiebedrag." }, { status: 400 });
+  }
+  if (!clientId || !method || (items.length === 0 && !donationReq)) {
     return NextResponse.json({ ok: false, error: "Ongeldige verkoop." }, { status: 400 });
   }
 
@@ -50,7 +70,26 @@ export async function POST(request: Request) {
     tierGroups,
     items,
   );
-  if (cart.lines.length === 0) return NextResponse.json({ ok: false, error: "Onbekende producten." }, { status: 400 });
+  if (items.length > 0 && cart.lines.length === 0) {
+    return NextResponse.json({ ok: false, error: "Onbekende producten." }, { status: 400 });
+  }
+  // Donatie: alleen tegen het donatieproduct van dit evenement (kraam aan), als één regel met het bedrag.
+  const donationProduct = donationReq
+    ? await prisma.product.findFirst({
+        where: { id: donationReq.productId, eventId: staff.eventId, kind: "DONATION", availableInStall: true },
+        select: { id: true },
+      })
+    : null;
+  if (donationReq && !donationProduct) {
+    return NextResponse.json({ ok: false, error: "Onbekend donatieproduct." }, { status: 400 });
+  }
+  const lines = [
+    ...cart.lines.map((l) => ({ productId: l.productId, quantity: l.quantity, lineCents: l.lineCents })),
+    ...(donationReq && donationProduct
+      ? [{ productId: donationProduct.id, quantity: 1, lineCents: donationReq.amountCents }]
+      : []),
+  ];
+  const totalCents = cart.totalCents + (donationReq?.amountCents ?? 0);
 
   try {
     await prisma.stallSale.create({
@@ -60,11 +99,9 @@ export async function POST(request: Request) {
         staffName: staff.name,
         clientId,
         paymentMethod: method,
-        totalCents: cart.totalCents,
+        totalCents,
         soldAt,
-        items: {
-          create: cart.lines.map((l) => ({ productId: l.productId, quantity: l.quantity, lineCents: l.lineCents })),
-        },
+        items: { create: lines },
       },
     });
   } catch (err) {
@@ -72,5 +109,5 @@ export async function POST(request: Request) {
     if ((err as { code?: string }).code === "P2002") return NextResponse.json({ ok: true, duplicate: true });
     throw err;
   }
-  return NextResponse.json({ ok: true, totalCents: cart.totalCents });
+  return NextResponse.json({ ok: true, totalCents });
 }

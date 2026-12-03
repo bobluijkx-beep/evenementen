@@ -25,6 +25,7 @@ export function DonationModule({
   descriptionHtml,
   presetsCents,
   eventSlug,
+  showCartLink = true,
 }: {
   productId: string;
   name: string;
@@ -32,6 +33,8 @@ export function DonationModule({
   descriptionHtml: string | null;
   presetsCents: number[];
   eventSlug: string;
+  /** Na toevoegen een knop "Naar de winkelwagen" tonen (niet nodig in de winkelwagen zelf). */
+  showCartLink?: boolean;
 }) {
   const { items, setItem, removeItem } = useCart();
   const href = useEventHref(eventSlug);
@@ -132,10 +135,12 @@ export function DonationModule({
           )}
           {added && (
             <>
-              <span className="text-sm text-primary">Toegevoegd!</span>
-              <Link href={href("/winkelwagen")} className={buttonVariants()}>
-                Naar de winkelwagen
-              </Link>
+              <span className="text-sm text-primary">{showCartLink ? "Toegevoegd!" : "Dank je wel!"}</span>
+              {showCartLink && (
+                <Link href={href("/winkelwagen")} className={buttonVariants()}>
+                  Naar de winkelwagen
+                </Link>
+              )}
             </>
           )}
         </div>

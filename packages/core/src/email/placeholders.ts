@@ -21,6 +21,7 @@ export const ORDER_TEMPLATE_PLACEHOLDERS = [
   "tickets_sectie",
   "merchandise",
   "songverzoek",
+  "donatie_bedankje",
   "afmeldlink",
 ] as const;
 

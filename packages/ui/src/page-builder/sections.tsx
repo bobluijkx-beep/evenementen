@@ -43,6 +43,11 @@ export interface PageBuilderMetadata {
   contactStatus?: "sent" | "missing" | "error";
   /** In de editor: formulier niet echt laten versturen. */
   isEditor?: boolean;
+  /** Op de publieke site: de echte donatiekeuze (client-component met de winkelwagen) voor het
+   * donatieblok; ontbreekt in de editor (dan een voorbeeldweergave) of als er geen donatieproduct is. */
+  donation?: ReactNode;
+  /** Standaardbedragen van het donatieproduct, voor de voorbeeldweergave in de editor. */
+  donationPresetsCents?: number[];
 }
 
 export type SectionBackground = "default" | "soft" | "card" | "primary" | "contrast";
@@ -533,6 +538,58 @@ export function ProductsSection(props: ProductsProps & { products?: PageBuilderP
           />
         </div>
       )}
+    </Section>
+  );
+}
+
+export interface DonationProps {
+  eyebrow?: string;
+  title?: string;
+  text?: string;
+  background?: SectionBackground;
+  basePath?: string;
+}
+
+/** Donatieblok ("Geen oliebollen nodig? Steun wel het goede doel"): kop + tekst, met daaronder de
+ * echte bedragkeuze van de site (metadata.donation). In de editor een voorbeeld van de knoppen. */
+export function DonationSection(
+  props: DonationProps & { donation?: ReactNode; presetsCents?: number[]; isEditor?: boolean },
+) {
+  const { background = "soft" } = props;
+  const presets = props.presetsCents && props.presetsCents.length > 0 ? props.presetsCents : [500, 1000, 2500];
+  const euro = (c: number) => (c % 100 === 0 ? `€${c / 100}` : `€${(c / 100).toFixed(2).replace(".", ",")}`);
+  return (
+    <Section background={background}>
+      <div className="mx-auto max-w-2xl text-center">
+        <Eyebrow text={props.eyebrow} background={background} center />
+        {props.title && <h2 className={cn(headingClass, "text-3xl sm:text-4xl")}>{props.title}</h2>}
+        {props.text && (
+          <div className="mx-auto mt-3 max-w-2xl text-lg opacity-85">
+            <Paragraphs text={props.text} basePath={props.basePath} />
+          </div>
+        )}
+      </div>
+      <div className="mx-auto mt-8 max-w-xl text-left">
+        {props.donation ??
+          (props.isEditor ? (
+            <div className="rounded-2xl border-2 border-primary bg-white p-5 text-neutral-900">
+              <div className="flex flex-wrap gap-2">
+                {[...presets.map(euro), "Ander bedrag"].map((label) => (
+                  <span key={label} className="rounded-lg border border-neutral-300 px-4 py-2 text-sm font-medium">
+                    {label}
+                  </span>
+                ))}
+              </div>
+              <p className="mt-3 text-xs text-neutral-500">
+                Voorbeeld: op de website kiest de bezoeker hier een bedrag en legt de donatie in de winkelwagen.
+              </p>
+            </div>
+          ) : (
+            <p className="text-center text-sm opacity-70">
+              Doneren is op dit moment niet mogelijk (geen actief donatieproduct).
+            </p>
+          ))}
+      </div>
     </Section>
   );
 }

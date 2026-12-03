@@ -5,21 +5,53 @@ import Link from "next/link";
 import { Button, Card, CardContent, buttonVariants } from "@lions/ui";
 import { useCart } from "../cart-context";
 import { QuantityInput } from "../quantity-input";
+import { DonationModule } from "../producten/donation-module";
+
+export interface CartDonationProduct {
+  id: string;
+  name: string;
+  imageUrl: string | null;
+  donationPresetsCents: number[];
+}
+
+/** Standaardbedragen als er bij het donatieproduct (admin → Producten) geen zijn ingevuld. */
+const DEFAULT_PRESETS_CENTS = [500, 1000, 2500];
 
 export function CartPageClient({
   eventSlug,
   hasMerchandise,
   reminderText,
   closedMessage = null,
+  donation = null,
 }: {
   eventSlug: string;
   hasMerchandise: boolean;
   reminderText: string;
   /** Gezet als online bestellen gesloten is: dan geen knop naar afrekenen maar dit bericht. */
   closedMessage?: string | null;
+  /** Donatieproduct van het evenement: dan het blok "Wil je het goede doel extra steunen?". */
+  donation?: CartDonationProduct | null;
 }) {
   const { items, updateQuantity, removeItem, totalCents, tierSummaries } = useCart();
   const href = useEventHref(eventSlug);
+
+  const donationBlock = donation ? (
+    <section className="mt-8 text-left">
+      <h2 className="mb-1 font-display text-xl">Wil je het goede doel extra steunen?</h2>
+      <p className="mb-3 text-sm text-muted-foreground">
+        Kies een bedrag of vul zelf een bedrag in. De hele opbrengst gaat naar de goede doelen van de Lionsclub.
+      </p>
+      <DonationModule
+        productId={donation.id}
+        name={donation.name}
+        imageUrl={donation.imageUrl}
+        descriptionHtml={null}
+        presetsCents={donation.donationPresetsCents.length > 0 ? donation.donationPresetsCents : DEFAULT_PRESETS_CENTS}
+        eventSlug={eventSlug}
+        showCartLink={false}
+      />
+    </section>
+  ) : null;
 
   if (items.length === 0) {
     return (
@@ -28,9 +60,13 @@ export function CartPageClient({
         <Link href={href("/producten")} className={buttonVariants({ className: "mt-4" })}>
           Bekijk producten
         </Link>
+        {donationBlock && <div className="mx-auto max-w-2xl">{donationBlock}</div>}
       </main>
     );
   }
+
+  // Na sluiting van online bestellen kan een losse donatie nog wel worden afgerekend.
+  const donationOnly = items.every((item) => item.kind === "DONATION");
 
   // Alleen relevant zolang de koper uitsluitend tickets heeft — zodra er al een
   // feestartikel in de winkelwagen ligt (of het event er geen heeft) is de melding
@@ -99,15 +135,22 @@ export function CartPageClient({
           <span>€{(totalCents / 100).toFixed(2)}</span>
         </div>
 
+        {donationBlock}
+
         <Link
           href={href("/producten")}
           className={buttonVariants({ variant: "outline", size: "lg", className: "mt-6 w-full" })}
         >
           Verder winkelen
         </Link>
-        {closedMessage ? (
+        {closedMessage && !donationOnly ? (
           <p className="mt-3 rounded-xl bg-amber-300 px-4 py-3 text-sm font-semibold whitespace-pre-line text-neutral-900">
             {closedMessage}
+            {donation && (
+              <span className="mt-2 block font-normal">
+                Een donatie kan nog wel: verwijder de producten uit je winkelwagen en reken alleen de donatie af.
+              </span>
+            )}
           </p>
         ) : (
           <Link href={href("/afrekenen")} className={buttonVariants({ size: "lg", className: "mt-3 w-full" })}>

@@ -19,6 +19,7 @@ export function CheckoutForm({
   deliveryFeeCents = 0,
   deliveryFreeFromCents = null,
   deliveryPostcodes = "",
+  closedMessage = null,
 }: {
   eventId: string;
   eventSlug: string;
@@ -33,11 +34,15 @@ export function CheckoutForm({
   deliveryFreeFromCents?: number | null;
   /** Bezorggebied als tekst, bv. "2251-2253, 2235"; leeg = overal. */
   deliveryPostcodes?: string;
+  /** Gezet als online bestellen gesloten is: dan kan alleen een losse donatie nog worden afgerekend. */
+  closedMessage?: string | null;
 }) {
   const { items, totalCents, tierSummaries } = useCart();
   const href = useEventHref(eventSlug);
   const [method, setMethod] = useState<"pickup" | "delivery">("pickup");
-  const delivery = deliveryEnabled && method === "delivery";
+  // Alleen een donatie: niets af te halen of te bezorgen, dus geen keuze en geen adres.
+  const donationOnly = items.length > 0 && items.every((item) => item.kind === "DONATION");
+  const delivery = deliveryEnabled && !donationOnly && method === "delivery";
   const [postcode, setPostcode] = useState("");
   const outsideArea =
     delivery && !!normalizePostcode(postcode) && !isPostcodeInDeliveryArea(postcode, deliveryPostcodes);
@@ -57,6 +62,21 @@ export function CheckoutForm({
         <p className="text-sm text-muted-foreground">Je winkelwagen is leeg.</p>
         <Link href={href("/producten")} className={buttonVariants({ className: "mt-4" })}>
           Bekijk producten
+        </Link>
+      </main>
+    );
+  }
+
+  // Online bestellen gesloten: producten kunnen niet meer (createOrder weigert ze hoe dan ook), een
+  // losse donatie wel.
+  if (closedMessage && !donationOnly) {
+    return (
+      <main className="mx-auto max-w-2xl px-4 py-12 text-center">
+        <p className="rounded-2xl bg-amber-300 px-6 py-5 text-base font-semibold whitespace-pre-line text-neutral-900 sm:text-lg">
+          {closedMessage}
+        </p>
+        <Link href={href("/winkelwagen")} className={buttonVariants({ variant: "outline", className: "mt-6" })}>
+          Terug naar de winkelwagen
         </Link>
       </main>
     );
@@ -141,6 +161,11 @@ export function CheckoutForm({
               Op dit adres bezorgen we helaas niet. Kies voor afhalen of een ander adres.
             </p>
           )}
+          {error === "closed" && (
+            <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
+              Online bestellen is gesloten; alleen een donatie kan nog worden afgerekend.
+            </p>
+          )}
           {error === "unknown" && (
             <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
               Er ging iets mis bij het starten van de betaling. Probeer het opnieuw.
@@ -187,7 +212,7 @@ export function CheckoutForm({
             </CardContent>
           </Card>
 
-          {deliveryEnabled && (
+          {deliveryEnabled && !donationOnly && (
             <Card>
               <CardContent className="flex flex-col gap-4">
                 <h2 className="font-heading text-base font-medium">Afhalen of bezorgen</h2>
@@ -255,7 +280,7 @@ export function CheckoutForm({
               wél altijd als bij elkaar passend paar ontworpen (zie de toelichting in
               layout.tsx over donkere thema's). */}
           <Button type="submit" size="lg" disabled={outsideArea}>
-            Afrekenen met iDeal
+            {donationOnly ? "Doneren met iDeal" : "Afrekenen met iDeal"}
           </Button>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img

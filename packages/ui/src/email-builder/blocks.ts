@@ -117,7 +117,7 @@ export function blockHtml(block: { type: string; props: Record<string, unknown> 
           p.showTotal === false
             ? ""
             : `<p style="margin:4px 0 18px;font-size:16px;color:${theme.textColor};"><strong>Totaal: {{totaalbedrag}}</strong></p>`
-        }`,
+        }{{donatie_bedankje}}`,
       );
     case "InfoBox":
       return row(

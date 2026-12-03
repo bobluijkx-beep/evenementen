@@ -2,7 +2,14 @@ import "server-only";
 import { prisma } from "../db";
 
 export interface SystemPlaceholderDef {
-  key: "locatie" | "tickets_sectie" | "merchandise" | "songverzoek" | "afhaal_instructie" | "bezorg_instructie";
+  key:
+    | "locatie"
+    | "tickets_sectie"
+    | "merchandise"
+    | "songverzoek"
+    | "afhaal_instructie"
+    | "bezorg_instructie"
+    | "donatie_bedankje";
   label: string;
   /** Of het template het {{waarde}}-token gebruikt om de berekende waarde in te voegen
    * (locatie/merchandise) — tickets_sectie heeft geen losse waarde, is puur aan/uit. */
@@ -64,6 +71,15 @@ export const SYSTEM_PLACEHOLDER_DEFS: SystemPlaceholderDef[] = [
       "We bezorgen je bestelling op het adres hierboven. Het bezorgbewijs zit als bijlage bij deze e-mail; toon deze aan de bezorger.",
     helpText:
       'Staat op de plek van {{afhaal_instructie}} als de koper voor thuisbezorgen koos. De titel {{afhaal_titel}} wordt dan automatisch "Bezorgen" in plaats van "Afhalen".',
+  },
+  {
+    key: "donatie_bedankje",
+    label: "Bedankje voor een donatie ({{donatie_bedankje}})",
+    hasValue: true,
+    defaultTemplate:
+      "<p><strong>Hartelijk dank voor je extra donatie van {{waarde}}!</strong> Daarmee steun je de goede doelen van de Lionsclub nog meer.</p>",
+    helpText:
+      "{{waarde}} wordt vervangen door het gedoneerde bedrag (bv. €10,00). Wordt alleen getoond als de bestelling een donatie bevat, direct onder het besteloverzicht.",
   },
 ];
 

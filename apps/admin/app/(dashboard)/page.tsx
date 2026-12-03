@@ -172,13 +172,18 @@ async function SalesDashboard({ actor, eventIdParam }: { actor: AppUser; eventId
     row.cents += item.quantity * item.unitPriceCents;
     perProduct.set(item.productId, row);
   }
-  const totalsFor = (kind: string) =>
+  // withStall: ook de kraamverkoop meetellen (donaties: online + in de kraam samen).
+  const totalsFor = (kind: string, withStall = false) =>
     products
       .filter((p) => p.kind === kind)
       .reduce(
         (acc, p) => {
           const row = perProduct.get(p.id);
-          return { quantity: acc.quantity + (row?.quantity ?? 0), cents: acc.cents + (row?.cents ?? 0) };
+          const stall = withStall ? perStall.get(p.id) : undefined;
+          return {
+            quantity: acc.quantity + (row?.quantity ?? 0) + (stall?.quantity ?? 0),
+            cents: acc.cents + (row?.cents ?? 0) + (stall?.cents ?? 0),
+          };
         },
         { quantity: 0, cents: 0 },
       );
@@ -188,7 +193,7 @@ async function SalesDashboard({ actor, eventIdParam }: { actor: AppUser; eventId
   const hasMerch = products.some((p) => p.kind === "MERCHANDISE");
   const hasDonations = products.some((p) => p.kind === "DONATION");
   const merch = totalsFor("MERCHANDISE");
-  const donations = totalsFor("DONATION");
+  const donations = totalsFor("DONATION", true);
 
   const revenueCents = paidAgg._sum.totalCents ?? 0;
   const totalRevenueCents = revenueCents + stallRevenueCents;

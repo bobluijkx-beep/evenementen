@@ -6,7 +6,8 @@ import { openDB, type IDBPDatabase } from "idb";
 import { priceCart } from "@lions/core/pricing/cart";
 import type { TierGroupConfig } from "@lions/core/pricing/tiers";
 
-/* Kassa voor de kraam, in vier schermen: 1. producten, 2. aantal, 3. betaalmethode, 4. bevestigen.
+/* Kassa voor de kraam, in vier schermen: 1. producten, 2. aantal, 3. betaalmethode, 4. bevestigen
+ * (plus een scherm om een donatie toe te voegen).
  * Pas bij "Betaling gelukt" wordt de verkoop vastgelegd. Zonder internet blijft de verkoop op het
  * apparaat bewaard (IndexedDB) en gaat hij vanzelf door zodra er weer verbinding is. */
 
@@ -18,14 +19,25 @@ interface KassaProduct {
   tierGroupId: string | null;
 }
 
+interface KassaDonation {
+  id: string;
+  name: string;
+  presetsCents: number[];
+}
+
 interface QueuedSale {
   clientId: string;
   method: "CASH" | "CARD";
   soldAt: string;
   items: { productId: string; quantity: number }[];
+  /** Donatie bij deze verkoop (vrij bedrag); de server controleert product en minimum opnieuw. */
+  donation?: { productId: string; amountCents: number };
 }
 
-type Screen = "products" | "qty" | "pay" | "confirm";
+type Screen = "products" | "qty" | "donation" | "pay" | "confirm";
+
+/** Kleinste donatie in de kraam (gelijk aan MIN_STALL_DONATION_CENTS in api/stall/sales). */
+const MIN_STALL_DONATION_CENTS = 50;
 
 const euro = (c: number) => `€ ${(c / 100).toFixed(2).replace(".", ",")}`;
 
@@ -70,11 +82,14 @@ export function KassaClient({
   eventName,
   products,
   tierGroups,
+  donation = null,
 }: {
   staffName: string;
   eventName: string;
   products: KassaProduct[];
   tierGroups: TierGroupConfig[];
+  /** Donatieproduct van het evenement (kraam aan); null = geen donatieknop. */
+  donation?: KassaDonation | null;
 }) {
   const [screen, setScreen] = useState<Screen>("products");
   const [basket, setBasket] = useState<Record<string, number>>({});
@@ -83,6 +98,8 @@ export function KassaClient({
   const [pending, setPending] = useState(0);
   const [lastSale, setLastSale] = useState<{ clientId: string; totalCents: number; at: number } | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [donationCents, setDonationCents] = useState(0);
+  const [customDonation, setCustomDonation] = useState("");
 
   const items = useMemo(
     () =>
@@ -101,6 +118,8 @@ export function KassaClient({
     [products, tierGroups, items],
   );
   const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
+  const totalCents = cart.totalCents + donationCents;
+  const hasSale = items.length > 0 || donationCents > 0;
 
   // Wachtrij versturen (bij laden, bij weer online, en elke 20 seconden).
   const flush = useCallback(async () => {
@@ -127,18 +146,26 @@ export function KassaClient({
 
   function reset() {
     setBasket({});
+    setDonationCents(0);
+    setCustomDonation("");
     setCurrent(null);
     setMethod(null);
     setScreen("products");
   }
 
   async function paymentDone() {
-    if (!method || items.length === 0) return;
-    const sale: QueuedSale = { clientId: newId(), method, soldAt: new Date().toISOString(), items };
+    if (!method || !hasSale) return;
+    const sale: QueuedSale = {
+      clientId: newId(),
+      method,
+      soldAt: new Date().toISOString(),
+      items,
+      ...(donation && donationCents > 0 ? { donation: { productId: donation.id, amountCents: donationCents } } : {}),
+    };
     const d = await db();
     await d.put("sales", sale);
-    setLastSale({ clientId: sale.clientId, totalCents: cart.totalCents, at: Date.now() });
-    setMessage(`Verkoop geregistreerd: ${euro(cart.totalCents)} ${method === "CASH" ? "contant" : "per kaart"}`);
+    setLastSale({ clientId: sale.clientId, totalCents, at: Date.now() });
+    setMessage(`Verkoop geregistreerd: ${euro(totalCents)} ${method === "CASH" ? "contant" : "per kaart"}`);
     reset();
     void flush();
   }
@@ -171,7 +198,19 @@ export function KassaClient({
   const qty = current ? (basket[current] ?? 0) : 0;
   const setQty = (value: number) =>
     current && setBasket((b) => ({ ...b, [current]: Math.max(0, Math.min(999, value)) }));
-  const summary = cart.lines.map((l) => `${l.quantity}× ${byId.get(l.productId)?.name ?? "?"}`).join(" · ");
+  const summary = [
+    ...cart.lines.map((l) => `${l.quantity}× ${byId.get(l.productId)?.name ?? "?"}`),
+    ...(donationCents > 0 ? [`Donatie ${euro(donationCents)}`] : []),
+  ].join(" · ");
+  const customCents = Math.round(Number(customDonation.replace(",", ".")) * 100);
+  const customValid =
+    customDonation.trim() !== "" && Number.isFinite(customCents) && customCents >= MIN_STALL_DONATION_CENTS;
+  const donationPresets = donation && donation.presetsCents.length > 0 ? donation.presetsCents : [200, 500, 1000];
+  const chooseDonation = (cents: number) => {
+    setDonationCents(cents);
+    setCustomDonation("");
+    setScreen("products");
+  };
 
   return (
     <main className="mx-auto flex min-h-screen max-w-lg flex-col gap-4 p-4">
@@ -192,10 +231,10 @@ export function KassaClient({
       )}
 
       {/* Mandje: altijd zichtbaar zolang er iets in zit. */}
-      {items.length > 0 && screen !== "confirm" && (
+      {hasSale && screen !== "confirm" && (
         <div className="rounded-2xl border border-border bg-card p-3">
           <p className="text-sm">{summary}</p>
-          <p className="mt-1 text-2xl font-bold">{euro(cart.totalCents)}</p>
+          <p className="mt-1 text-2xl font-bold">{euro(totalCents)}</p>
         </div>
       )}
 
@@ -239,8 +278,23 @@ export function KassaClient({
                 Er zijn geen producten voor de kraam. Zet bij een product &quot;Kraam&quot; aan in de admin.
               </p>
             )}
+            {donation && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMessage(null);
+                  setScreen("donation");
+                }}
+                className={`${big} min-h-20 justify-between gap-3 bg-rose-600 px-5 text-left text-white`}
+              >
+                <span>♥ Donatie</span>
+                <span className="text-base font-semibold opacity-90">
+                  {donationCents > 0 ? euro(donationCents) : "bedrag kiezen"}
+                </span>
+              </button>
+            )}
           </div>
-          {items.length > 0 && (
+          {hasSale && (
             <div className="grid grid-cols-2 gap-3">
               <button
                 type="button"
@@ -295,10 +349,69 @@ export function KassaClient({
             <button
               type="button"
               onClick={() => setScreen("pay")}
-              disabled={items.length === 0}
+              disabled={!hasSale}
               className={`${big} min-h-20 bg-green-600 text-white`}
             >
               Afrekenen
+            </button>
+          </div>
+        </>
+      )}
+
+      {screen === "donation" && donation && (
+        <>
+          <p className="text-center text-xl font-semibold">Donatie voor het goede doel</p>
+          <div className="grid grid-cols-2 gap-3">
+            {donationPresets.map((cents) => (
+              <button
+                key={cents}
+                type="button"
+                onClick={() => chooseDonation(cents)}
+                className={`${big} min-h-20 ${donationCents === cents ? "bg-rose-600 text-white" : "bg-secondary"}`}
+              >
+                {euro(cents)}
+              </button>
+            ))}
+          </div>
+          <div className="rounded-2xl border border-border bg-card p-3">
+            <label htmlFor="custom-donation" className="text-sm font-medium">
+              Ander bedrag (minimaal {euro(MIN_STALL_DONATION_CENTS)})
+            </label>
+            <div className="mt-2 flex gap-2">
+              <input
+                id="custom-donation"
+                type="text"
+                inputMode="decimal"
+                placeholder="bv. 7,50"
+                value={customDonation}
+                onChange={(e) => setCustomDonation(e.target.value.replace(/[^0-9.,]/g, ""))}
+                className="min-w-0 flex-1 rounded-xl border border-border bg-background px-3 text-2xl font-bold"
+              />
+              <button
+                type="button"
+                disabled={!customValid}
+                onClick={() => chooseDonation(customCents)}
+                className={`${big} min-h-16 bg-rose-600 px-5 text-lg text-white`}
+              >
+                Toevoegen
+              </button>
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <button
+              type="button"
+              onClick={() => chooseDonation(0)}
+              disabled={donationCents === 0}
+              className={`${big} min-h-16 border border-border bg-background text-lg`}
+            >
+              Geen donatie
+            </button>
+            <button
+              type="button"
+              onClick={() => setScreen("products")}
+              className={`${big} min-h-16 border border-border bg-background text-lg`}
+            >
+              ← Producten
             </button>
           </div>
         </>
@@ -346,7 +459,7 @@ export function KassaClient({
             {method === "CASH" ? "Ontvang contant" : "Laat betalen met de kaartlezer"}
           </div>
           <div className="rounded-2xl border border-border bg-card p-5 text-center">
-            <p className="my-2 text-6xl font-bold tabular-nums">{euro(cart.totalCents)}</p>
+            <p className="my-2 text-6xl font-bold tabular-nums">{euro(totalCents)}</p>
             <p className="text-sm text-muted-foreground">{summary}</p>
           </div>
           <button type="button" onClick={paymentDone} className={`${big} min-h-28 bg-green-600 text-3xl text-white`}>

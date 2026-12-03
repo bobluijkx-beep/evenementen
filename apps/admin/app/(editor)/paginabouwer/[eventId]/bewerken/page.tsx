@@ -46,6 +46,12 @@ export default async function PageBuilderPage({
       soldStock: true,
     },
   });
+  // Voorbeeld van de bedragknoppen in het donatieblok.
+  const donationProduct = await prisma.product.findFirst({
+    where: { eventId, kind: "DONATION", isActive: true, availableOnline: true },
+    orderBy: { createdAt: "asc" },
+    select: { donationPresetsCents: true },
+  });
   const { style, isDark } = getEventThemeStyle(event.theme);
 
   return (
@@ -62,6 +68,7 @@ export default async function PageBuilderPage({
         basePath: "",
         eventId: event.id,
         isEditor: true,
+        donationPresetsCents: donationProduct?.donationPresetsCents,
         themeStyle: style,
         isDark,
         products: products.map((p) => ({

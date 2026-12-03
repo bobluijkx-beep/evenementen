@@ -17,11 +17,19 @@ export default async function CartPage({ params }: { params: Promise<{ eventSlug
   // feestartikelen): heeft dit event überhaupt actieve feestartikelen om te tonen?
   // Geen notFound() hier — layout.tsx doet die check al voor de hele [eventSlug]-tak.
   const event = await getPublicEvent(eventSlug);
-  const [hasMerchandise, reminderText] = await Promise.all([
+  const [hasMerchandise, reminderText, donationProduct] = await Promise.all([
     event
       ? prisma.product.count({ where: { eventId: event.id, kind: "MERCHANDISE", isActive: true } }).then((n) => n > 0)
       : Promise.resolve(false),
     event ? getCartReminderText(event.organizationId) : Promise.resolve(DEFAULT_CART_REMINDER_TEXT),
+    // Donatieblok "Wil je het goede doel extra steunen?" (ook na sluiting van online bestellen).
+    event
+      ? prisma.product.findFirst({
+          where: { eventId: event.id, kind: "DONATION", isActive: true, availableOnline: true },
+          orderBy: { createdAt: "asc" },
+          select: { id: true, name: true, imageUrl: true, donationPresetsCents: true },
+        })
+      : Promise.resolve(null),
   ]);
 
   // Aanvullende secties uit de paginabouwer ("Winkelwagen — secties onderaan").
@@ -37,6 +45,7 @@ export default async function CartPage({ params }: { params: Promise<{ eventSlug
         hasMerchandise={hasMerchandise}
         reminderText={reminderText}
         closedMessage={event && isOnlineOrderingClosed(event) ? onlineOrdersClosedMessage(event) : null}
+        donation={donationProduct}
       />
       {extra}
     </>

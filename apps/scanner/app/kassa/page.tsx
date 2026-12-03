@@ -28,6 +28,12 @@ export default async function KassaPage() {
     select: { id: true, name: true, priceCents: true, imageUrl: true, priceTierGroupId: true },
   });
   const tierGroups = await getTierGroupConfigs(actor.staff.eventId);
+  // Donatieknop: het donatieproduct van het evenement, als dat in de kraam aan staat.
+  const donation = await prisma.product.findFirst({
+    where: { eventId: actor.staff.eventId, kind: "DONATION", isActive: true, availableInStall: true },
+    orderBy: { createdAt: "asc" },
+    select: { id: true, name: true, donationPresetsCents: true },
+  });
 
   return (
     <KassaClient
@@ -41,6 +47,7 @@ export default async function KassaPage() {
         tierGroupId: p.priceTierGroupId,
       }))}
       tierGroups={tierGroups}
+      donation={donation ? { id: donation.id, name: donation.name, presetsCents: donation.donationPresetsCents } : null}
     />
   );
 }

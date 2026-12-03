@@ -4,6 +4,7 @@ import {
   ColumnsSection,
   ContactFormSection,
   CtaBandSection,
+  DonationSection,
   FaqSection,
   FeatureSplitSection,
   GallerySection,
@@ -172,6 +173,29 @@ export function createPageConfig(options: { imageField?: ImageFieldFactory } = {
       },
       render: ({ puck, ...props }: Record<string, unknown> & { puck?: { metadata?: unknown } }) => (
         <ProductsSection {...(props as AnyProps)} products={meta(puck).products} basePath={meta(puck).basePath} />
+      ),
+    },
+    Donation: {
+      label: "Donatie (bedrag kiezen)",
+      fields: {
+        eyebrow: { type: "text", label: "Bovenregel" },
+        title: { type: "text", label: "Kop" },
+        text: { type: "textarea", label: richText("Tekst") },
+        background: background(),
+      },
+      defaultProps: {
+        eyebrow: "Steun het goede doel",
+        title: "Geen oliebollen nodig? Steun wel het goede doel",
+        text: "Kies een bedrag of vul zelf een bedrag in. De hele opbrengst gaat naar de goede doelen van de Lionsclub.",
+        background: "soft",
+      },
+      render: ({ puck, ...props }: Record<string, unknown> & { puck?: { metadata?: unknown } }) => (
+        <DonationSection
+          {...(props as AnyProps)}
+          donation={meta(puck).donation}
+          presetsCents={meta(puck).donationPresetsCents}
+          isEditor={meta(puck).isEditor}
+        />
       ),
     },
     Columns: {
@@ -417,7 +441,7 @@ export function createPageConfig(options: { imageField?: ImageFieldFactory } = {
         title: "Inhoud",
         components: ["FeatureSplit", "Columns", "TextBlock", "Faq", "Location", "ContactForm"],
       },
-      verkoop: { title: "Verkoop", components: ["Products", "CtaBand"] },
+      verkoop: { title: "Verkoop", components: ["Products", "Donation", "CtaBand"] },
       beeld: { title: "Beeld en ruimte", components: ["Gallery", "ImageBlock", "Spacer"] },
     },
     root: {
