@@ -92,6 +92,7 @@ export function createEmailConfig(options: { imageField?: ImageFieldFactory; def
           options: [
             { label: "Volledig", value: "full" },
             { label: "Half", value: "half" },
+            { label: "Klein (bv. een logo)", value: "small" },
           ],
         },
       },
@@ -147,6 +148,95 @@ export function createEmailConfig(options: { imageField?: ImageFieldFactory; def
       defaultProps: { text: "Ken je iemand die ook oliebollen wil? Deel het!" },
       render: render("Share"),
     },
+    Banner: {
+      label: "Openingsblok (gekleurd vlak)",
+      fields: {
+        image: imageField("Foto bovenin (optioneel)"),
+        eyebrow: { type: "text", label: "Bovenregel (klein, hoofdletters)" },
+        title: { type: "text", label: "Kop" },
+        text: { type: "textarea", label: placeholderHelp },
+        buttonLabel: { type: "text", label: "Knop — tekst (leeg = geen knop)" },
+        buttonLink: { type: "text", label: "Knop — link (bv. {{ticketlink}})" },
+        background: {
+          type: "radio",
+          label: "Achtergrond",
+          options: [
+            { label: "Donker", value: "dark" },
+            { label: "Zacht", value: "soft" },
+            { label: "Wit", value: "white" },
+          ],
+        },
+        align,
+      },
+      defaultProps: {
+        eyebrow: "Nieuws",
+        title: "Kop van het bericht",
+        text: "Korte inleiding.",
+        buttonLabel: "Bestel nu",
+        buttonLink: "{{ticketlink}}",
+        background: "dark",
+        align: "left",
+      },
+      render: render("Banner"),
+    },
+    Highlights: {
+      label: "Kerngegevens (max. 3 naast elkaar)",
+      fields: {
+        items: {
+          type: "array",
+          label: "Gegevens",
+          max: 3,
+          arrayFields: { label: { type: "text", label: "Bovenregel" }, value: { type: "text", label: "Tekst" } },
+          defaultItemProps: { label: "Ophalen", value: "31 december" },
+          getItemSummary: (item: { label?: string }) => item.label || "Gegeven",
+        },
+        background: {
+          type: "radio",
+          label: "Achtergrond",
+          options: [
+            { label: "Donker", value: "dark" },
+            { label: "Zacht", value: "soft" },
+            { label: "Wit", value: "white" },
+          ],
+        },
+      },
+      defaultProps: {
+        items: [
+          { label: "Ophalen", value: "Waar?" },
+          { label: "Wanneer", value: "Datum en tijd" },
+        ],
+        background: "soft",
+      },
+      render: render("Highlights"),
+    },
+    Products: {
+      label: "Producten (naast elkaar)",
+      fields: {
+        title: { type: "text", label: "Kop (optioneel)" },
+        items: {
+          type: "array",
+          label: "Producten",
+          arrayFields: {
+            image: imageField("Foto"),
+            name: { type: "text", label: "Naam" },
+            price: { type: "text", label: "Prijs of korte tekst" },
+            link: { type: "text", label: "Link (bv. {{ticketlink}})" },
+          },
+          defaultItemProps: { image: "", name: "Product", price: "€ 0,00", link: "{{ticketlink}}" },
+          getItemSummary: (item: { name?: string }) => item.name || "Product",
+        },
+        columns: {
+          type: "radio",
+          label: "Naast elkaar",
+          options: [
+            { label: "2", value: "2" },
+            { label: "3", value: "3" },
+          ],
+        },
+      },
+      defaultProps: { title: "", items: [], columns: "3" },
+      render: render("Products"),
+    },
     Divider: { label: "Scheidingslijn", fields: {}, defaultProps: {}, render: render("Divider") },
     Spacer: {
       label: "Witruimte",
@@ -176,6 +266,7 @@ export function createEmailConfig(options: { imageField?: ImageFieldFactory; def
     categories: {
       tekst: { title: "Tekst", components: ["Heading", "Text", "SmallPrint"] },
       bestelling: { title: "Bestelling", components: ["OrderSummary", "InfoBox", "Button"] },
+      vlakken: { title: "Vlakken (zoals de website)", components: ["Banner", "Highlights", "Products"] },
       beeld: { title: "Beeld", components: ["Image", "ImageText"] },
       overig: { title: "Overig", components: ["Share", "Divider", "Spacer"] },
     },
@@ -186,6 +277,13 @@ export function createEmailConfig(options: { imageField?: ImageFieldFactory; def
         textColor: { type: "text", label: "Tekstkleur" },
         backgroundColor: { type: "text", label: "Achtergrond van de mail" },
         fontFamily: { type: "select", label: "Lettertype", options: FONT_OPTIONS },
+        headingFontFamily: {
+          type: "select",
+          label: "Lettertype koppen",
+          options: [{ label: "Zelfde als de tekst", value: "" }, ...FONT_OPTIONS],
+        },
+        darkColor: { type: "text", label: "Kleur donker vlak (bv. #070e23)" },
+        softColor: { type: "text", label: "Kleur zacht vlak (bv. #f2eee6)" },
       },
       defaultProps: {
         subject: "",
@@ -193,6 +291,9 @@ export function createEmailConfig(options: { imageField?: ImageFieldFactory; def
         textColor: DEFAULT_THEME.textColor,
         backgroundColor: DEFAULT_THEME.backgroundColor,
         fontFamily: DEFAULT_THEME.fontFamily,
+        headingFontFamily: "",
+        darkColor: DEFAULT_THEME.darkColor,
+        softColor: DEFAULT_THEME.softColor,
       },
       render: ({
         children,
