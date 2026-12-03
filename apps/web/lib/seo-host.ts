@@ -50,7 +50,9 @@ export async function siteForRequest(): Promise<SiteForHost> {
     return { origin, indexable: true, urls: own.isVisible ? eventUrls(own) : [] };
   }
 
-  const origin = getWebBaseUrl().replace(/\/$/, "");
+  // Hoofddomein: het adres zoals het echt geserveerd wordt (lionsfeest.nl stuurt door naar www.).
+  const base = getWebBaseUrl().replace(/\/$/, "");
+  const origin = isSameSiteHost(host, new URL(base).host) ? requestOrigin : base;
   const urls = [{ loc: `${origin}/` }, { loc: `${origin}/contact` }];
   for (const e of events) if (!e.domain && e.isVisible) urls.push(...eventUrls(e));
   return { origin, indexable: true, urls };
