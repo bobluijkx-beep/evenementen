@@ -144,8 +144,20 @@ export function createEmailConfig(options: { imageField?: ImageFieldFactory; def
     },
     Share: {
       label: "Delen (WhatsApp/Facebook)",
-      fields: { text: { type: "textarea", label: "Tekst boven de knoppen" } },
-      defaultProps: { text: "Ken je iemand die ook oliebollen wil? Deel het!" },
+      fields: {
+        text: { type: "textarea", label: "Tekst boven de knoppen" },
+        whatsappText: {
+          type: "textarea",
+          label:
+            "WhatsApp-bericht (wat de ontvanger kan doorsturen). {{ticketlink}} = de link van deze mailing; of zet er een eigen campagnelink in. Leeg = het algemene bericht uit Instellingen.",
+        },
+        align,
+      },
+      defaultProps: {
+        text: "Ken je iemand die ook oliebollen wil? Deel het!",
+        whatsappText: "Bestel ook oliebollen voor het goede doel bij de Lionsclub: {{ticketlink}}",
+        align: "center",
+      },
       render: render("Share"),
     },
     Banner: {

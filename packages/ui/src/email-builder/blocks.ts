@@ -90,6 +90,19 @@ export function richText(text: string | undefined, theme: EmailTheme, size = 16)
     .join("");
 }
 
+/** wa.me-link met een eigen bericht. {{ticketlink}} blijft staan (wordt per mailing ingevuld; zonder
+ * {{ticketlink}} en zonder eigen link komt die achteraan). Leeg = het algemene bericht uit Instellingen. */
+export function whatsappShareHref(text: string | undefined): string {
+  const message = (text ?? "").trim();
+  if (!message) return "{{whatsapp_share_link}}";
+  const withLink =
+    message.includes("{{ticketlink}}") || /https?:\/\//i.test(message) ? message : `${message} {{ticketlink}}`;
+  return `https://wa.me/?text=${withLink
+    .split("{{ticketlink}}")
+    .map((part) => encodeURIComponent(part))
+    .join("{{ticketlink}}")}`;
+}
+
 const row = (inner: string, padding = "0 32px") => `<tr><td style="padding:${padding};">${inner}</td></tr>`;
 
 /** Knop in de accentkleur, met automatisch leesbare tekstkleur. */
@@ -140,7 +153,7 @@ export type EmailBlock =
   | { type: "Divider"; props: Record<string, never> }
   | { type: "Spacer"; props: { size?: "small" | "medium" | "large" } }
   | { type: "SmallPrint"; props: { text?: string } }
-  | { type: "Share"; props: { text?: string } }
+  | { type: "Share"; props: { text?: string; whatsappText?: string; align?: "left" | "center" } }
   | {
       type: "Banner";
       props: {
@@ -219,10 +232,13 @@ export function blockHtml(block: { type: string; props: Record<string, unknown> 
       return row(
         `<div style="font-size:13px;line-height:1.5;color:#6b7280;">${richText(String(p.text ?? ""), { ...theme, textColor: "#6b7280" }, 13)}</div>`,
       );
-    case "Share":
+    case "Share": {
+      const center = p.align !== "left";
+      const gap = center ? "0 4px 8px" : "0 8px 8px 0";
       return row(
-        `${p.text ? richText(String(p.text), theme) : ""}<p style="margin:0 0 18px;"><a href="{{whatsapp_share_link}}" style="display:inline-block;margin-right:8px;padding:10px 16px;border-radius:8px;background:#25d366;color:#ffffff;font-weight:bold;text-decoration:none;">Deel via WhatsApp</a><a href="{{facebook_share_link}}" style="display:inline-block;padding:10px 16px;border-radius:8px;background:#1877f2;color:#ffffff;font-weight:bold;text-decoration:none;">Deel op Facebook</a></p>`,
+        `<div style="text-align:${center ? "center" : "left"};">${p.text ? richText(String(p.text), theme) : ""}<p style="margin:0 0 10px;"><a href="${whatsappShareHref(p.whatsappText ? String(p.whatsappText) : "")}" style="display:inline-block;margin:${gap};padding:10px 16px;border-radius:8px;background:#25d366;color:#ffffff;font-weight:bold;text-decoration:none;">Deel via WhatsApp</a><a href="{{facebook_share_link}}" style="display:inline-block;padding:10px 16px;border-radius:8px;background:#1877f2;color:#ffffff;font-weight:bold;text-decoration:none;margin:${gap};">Deel op Facebook</a></p></div>`,
       );
+    }
     case "Banner": {
       const c = panelColors(p.background, theme);
       const panelTheme = { ...theme, textColor: c.fg };
