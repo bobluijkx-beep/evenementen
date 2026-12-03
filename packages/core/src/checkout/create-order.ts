@@ -6,6 +6,7 @@ import {
   EventCancelledError,
   InsufficientStockError,
   InvalidDonationAmountError,
+  MinimumOrderError,
   OnlineOrdersClosedError,
 } from "./errors";
 import { isOnlineOrderingClosed } from "../utils/online-orders";
@@ -292,6 +293,10 @@ export async function createOrder(params: {
     const productsCents = resolvedLines
       .filter((line) => byId.get(line.productId)?.kind !== "DONATION")
       .reduce((sum, line) => sum + line.unitPriceCents * line.quantity, 0);
+    // Minimaal bestelbedrag (admin → Evenementen): geldt voor de producten; een losse donatie mag altijd.
+    if (!donationOnly && event.minOrderCents && productsCents < event.minOrderCents) {
+      throw new MinimumOrderError(event.minOrderCents);
+    }
     const deliveryFeeCents = delivery ? deliveryFeeFor(productsCents, event) : 0;
     totalCents += deliveryFeeCents;
 

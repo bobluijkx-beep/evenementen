@@ -21,6 +21,7 @@ export function CheckoutForm({
   deliveryFreeFromCents = null,
   deliveryPostcodes = "",
   closedMessage = null,
+  minOrderCents = null,
 }: {
   eventId: string;
   eventSlug: string;
@@ -37,6 +38,8 @@ export function CheckoutForm({
   deliveryPostcodes?: string;
   /** Gezet als online bestellen gesloten is: dan kan alleen een losse donatie nog worden afgerekend. */
   closedMessage?: string | null;
+  /** Minimaal bestelbedrag (producten, zonder donaties en bezorgkosten); null = geen. */
+  minOrderCents?: number | null;
 }) {
   const { items, totalCents, tierSummaries } = useCart();
   const href = useEventHref(eventSlug);
@@ -52,6 +55,7 @@ export function CheckoutForm({
     .filter((item) => item.kind === "DONATION")
     .reduce((sum, item) => sum + item.priceCents * item.quantity, 0);
   const productsCents = totalCents - donationCents;
+  const belowMinimum = !donationOnly && !!minOrderCents && productsCents < minOrderCents;
   const feeSettings = { deliveryFeeCents, deliveryFreeFromCents };
   const feeCents = delivery ? deliveryFeeFor(productsCents, feeSettings) : 0;
   const freeFromApplies = deliveryFeeCents > 0 && deliveryFreeFromCents != null;
@@ -229,6 +233,15 @@ export function CheckoutForm({
               Online bestellen is gesloten; alleen een donatie kan nog worden afgerekend.
             </p>
           )}
+          {(belowMinimum || error === "minimum") && minOrderCents && (
+            <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
+              Het minimale bestelbedrag is {euro(minOrderCents)} (zonder donatie en bezorgkosten).{" "}
+              <Link href={href("/winkelwagen")} className="font-semibold underline">
+                Pas je winkelwagen aan
+              </Link>
+              .
+            </p>
+          )}
           {error === "unknown" && (
             <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
               Er ging iets mis bij het starten van de betaling. Probeer het opnieuw.
@@ -282,7 +295,7 @@ export function CheckoutForm({
               leesbare lichte-op-lichte combinatie opleverde. primary/primary-foreground is
               wél altijd als bij elkaar passend paar ontworpen (zie de toelichting in
               layout.tsx over donkere thema's). */}
-          <Button type="submit" size="lg" disabled={outsideArea}>
+          <Button type="submit" size="lg" disabled={outsideArea || belowMinimum}>
             {donationOnly ? "Doneren met iDeal" : "Afrekenen met iDeal"}
           </Button>
           {/* eslint-disable-next-line @next/next/no-img-element */}

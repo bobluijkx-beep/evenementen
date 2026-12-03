@@ -15,6 +15,8 @@ export interface CartDonationProduct {
   donationPresetsCents: number[];
 }
 
+const euro = (cents: number) => `€${(cents / 100).toFixed(2).replace(".", ",")}`;
+
 /** Standaardbedragen als er bij het donatieproduct (admin → Producten) geen zijn ingevuld. */
 const DEFAULT_PRESETS_CENTS = [500, 1000, 2500];
 
@@ -24,6 +26,7 @@ export function CartPageClient({
   reminderText,
   closedMessage = null,
   donation = null,
+  minOrderCents = null,
 }: {
   eventSlug: string;
   hasMerchandise: boolean;
@@ -32,6 +35,8 @@ export function CartPageClient({
   closedMessage?: string | null;
   /** Donatieproduct van het evenement: dan het blok "Wil je het goede doel extra steunen?". */
   donation?: CartDonationProduct | null;
+  /** Minimaal bestelbedrag (producten, zonder donaties); null = geen. */
+  minOrderCents?: number | null;
 }) {
   const { items, updateQuantity, removeItem, totalCents, tierSummaries } = useCart();
   const href = useEventHref(eventSlug);
@@ -71,6 +76,11 @@ export function CartPageClient({
 
   // Na sluiting van online bestellen kan een losse donatie nog wel worden afgerekend.
   const donationOnly = items.every((item) => item.kind === "DONATION");
+  // Minimaal bestelbedrag: telt de producten (na staffelkorting), niet de donatie; een losse donatie mag altijd.
+  const productsCents =
+    totalCents -
+    items.filter((item) => item.kind === "DONATION").reduce((sum, item) => sum + item.priceCents * item.quantity, 0);
+  const belowMinimum = !donationOnly && !!minOrderCents && productsCents < minOrderCents;
 
   // Alleen relevant zolang de koper uitsluitend tickets heeft — zodra er al een
   // feestartikel in de winkelwagen ligt (of het event er geen heeft) is de melding
@@ -155,6 +165,11 @@ export function CartPageClient({
                 Een donatie kan nog wel: verwijder de producten uit je winkelwagen en reken alleen de donatie af.
               </span>
             )}
+          </p>
+        ) : belowMinimum ? (
+          <p className="mt-3 rounded-xl bg-amber-300 px-4 py-3 text-sm font-semibold text-neutral-900">
+            Het minimale bestelbedrag is {euro(minOrderCents!)}. Voeg nog voor {euro(minOrderCents! - productsCents)}{" "}
+            aan producten toe om af te rekenen.
           </p>
         ) : (
           <Link href={href("/afrekenen")} className={buttonVariants({ size: "lg", className: "mt-3 w-full" })}>

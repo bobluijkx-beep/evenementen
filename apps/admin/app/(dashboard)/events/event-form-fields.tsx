@@ -24,6 +24,7 @@ export function EventFormFields({
     deliveryEnabled: boolean;
     deliveryFee: string;
     deliveryFreeFrom: string;
+    minOrder: string;
     deliveryPostcodes: string;
     onlineOrdersCloseAt: string;
     onlineOrdersClosedMessage: string;
@@ -57,6 +58,7 @@ export function EventFormFields({
     deliveryEnabled: false,
     deliveryFee: "",
     deliveryFreeFrom: "",
+    minOrder: "",
     deliveryPostcodes: "",
     onlineOrdersCloseAt: "",
     onlineOrdersClosedMessage: "",
@@ -185,6 +187,22 @@ export function EventFormFields({
           />
           Actief
         </label>
+      </div>
+      <div className="flex w-full flex-col gap-1 rounded-lg border border-border p-3">
+        <Label htmlFor="minOrder">Minimaal bestelbedrag (€)</Label>
+        <Input
+          id="minOrder"
+          type="text"
+          inputMode="decimal"
+          name="minOrder"
+          defaultValue={d.minOrder}
+          placeholder="leeg = geen minimum"
+          className="w-40"
+        />
+        <p className="text-xs text-muted-foreground">
+          Online bestellingen moeten minimaal dit bedrag aan producten bevatten (na staffelkorting, zonder donaties en
+          bezorgkosten). Een losse donatie kan altijd. Geldt niet voor de kraam.
+        </p>
       </div>
       <div className="flex w-full flex-col gap-1 rounded-lg border border-border p-3">
         <label htmlFor="deliveryEnabled" className="flex items-center gap-2 text-sm font-medium">

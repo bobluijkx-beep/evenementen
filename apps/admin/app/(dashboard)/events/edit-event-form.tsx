@@ -24,6 +24,7 @@ interface EventDefaults {
   deliveryEnabled: boolean;
   deliveryFee: string;
   deliveryFreeFrom: string;
+  minOrder: string;
   deliveryPostcodes: string;
   onlineOrdersCloseAt: string;
   onlineOrdersClosedMessage: string;

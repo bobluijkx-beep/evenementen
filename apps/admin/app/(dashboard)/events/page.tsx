@@ -53,6 +53,7 @@ export default async function EventsPage() {
               orderCountdownStartsAt: event.orderCountdownStartsAt
                 ? toAmsterdamDatetimeLocalValue(event.orderCountdownStartsAt)
                 : "",
+              minOrder: event.minOrderCents != null ? (event.minOrderCents / 100).toFixed(2).replace(".", ",") : "",
               deliveryFreeFrom:
                 event.deliveryFreeFromCents != null
                   ? (event.deliveryFreeFromCents / 100).toFixed(2).replace(".", ",")

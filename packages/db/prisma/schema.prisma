@@ -192,6 +192,8 @@ model Event {
   deliveryPostcodes         String?
   // Gratis bezorgen vanaf dit bestelbedrag (producten, zonder donaties); leeg = nooit gratis.
   deliveryFreeFromCents     Int?
+  // Minimaal bestelbedrag online (producten na staffelkorting, zonder donaties en bezorgkosten); null = geen.
+  minOrderCents             Int?
   // Online bestellen sluit op dit moment (createOrder weigert daarna; de site toont dan
   // onlineOrdersClosedMessage). Leeg = altijd open. De kraamverkoop (scanner-app) blijft gewoon werken.
   onlineOrdersCloseAt       DateTime?

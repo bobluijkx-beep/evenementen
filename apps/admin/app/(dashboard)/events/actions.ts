@@ -40,6 +40,7 @@ interface ParsedEventForm {
   deliveryEnabled: boolean;
   deliveryFeeCents: number;
   deliveryFreeFromCents: number | null;
+  minOrderCents: number | null;
   deliveryPostcodes: string | null;
   onlineOrdersCloseAt: Date | null;
   onlineOrdersClosedMessage: string | null;
@@ -72,6 +73,8 @@ function parseEventForm(formData: FormData): ParsedEventForm | { error: string }
   const deliveryFeeCents = parseEuroToCents(String(formData.get("deliveryFee") ?? ""));
   const deliveryFreeFromRaw = String(formData.get("deliveryFreeFrom") ?? "").trim();
   const deliveryFreeFromCents = deliveryFreeFromRaw ? parseEuroToCents(deliveryFreeFromRaw) : null;
+  const minOrderRaw = String(formData.get("minOrder") ?? "").trim();
+  const minOrderCents = minOrderRaw ? parseEuroToCents(minOrderRaw) : null;
   const deliveryPostcodes = String(formData.get("deliveryPostcodes") ?? "").trim();
   const postcodeRules = parsePostcodeRules(deliveryPostcodes);
   const onlineOrdersCloseAtRaw = String(formData.get("onlineOrdersCloseAt") ?? "").trim();
@@ -111,6 +114,9 @@ function parseEventForm(formData: FormData): ParsedEventForm | { error: string }
   }
   if (!startsAtRaw) return { error: "Vul een startdatum/-tijd in." };
   if (deliveryFeeCents === null) return { error: "Ongeldige bezorgkosten — vul een bedrag in, bv. 2,50." };
+  if (minOrderRaw && minOrderCents === null) {
+    return { error: "Ongeldig minimaal bestelbedrag — vul een bedrag in, bv. 5,00, of laat het leeg." };
+  }
   if (deliveryFreeFromRaw && deliveryFreeFromCents === null) {
     return { error: "Ongeldig bedrag bij 'Gratis bezorgen vanaf' — vul een bedrag in, bv. 25,00, of laat het leeg." };
   }
@@ -135,6 +141,7 @@ function parseEventForm(formData: FormData): ParsedEventForm | { error: string }
     deliveryEnabled,
     deliveryFeeCents,
     deliveryFreeFromCents,
+    minOrderCents: minOrderCents || null,
     deliveryPostcodes: deliveryPostcodes || null,
     onlineOrdersCloseAt: onlineOrdersCloseAtRaw ? parseAmsterdamDatetimeLocal(onlineOrdersCloseAtRaw) : null,
     onlineOrdersClosedMessage: onlineOrdersClosedMessage || null,

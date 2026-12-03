@@ -14,6 +14,7 @@ import {
   EventCancelledError,
   DeliveryAreaError,
   OnlineOrdersClosedError,
+  MinimumOrderError,
   InsufficientStockError,
   prisma,
   getEventPublicUrl,
@@ -154,6 +155,7 @@ export async function startCheckout(formData: FormData): Promise<void> {
     if (err instanceof EventCancelledError) redirect(checkoutPage("cancelled"));
     if (err instanceof DeliveryAreaError) redirect(checkoutPage("area"));
     if (err instanceof OnlineOrdersClosedError) redirect(checkoutPage("closed"));
+    if (err instanceof MinimumOrderError) redirect(checkoutPage("minimum"));
     console.error("Checkout mislukt", err);
     redirect(checkoutPage("unknown"));
   }

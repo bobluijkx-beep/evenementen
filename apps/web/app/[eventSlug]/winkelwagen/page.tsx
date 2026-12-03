@@ -46,6 +46,7 @@ export default async function CartPage({ params }: { params: Promise<{ eventSlug
         reminderText={reminderText}
         closedMessage={event && isOnlineOrderingClosed(event) ? onlineOrdersClosedMessage(event) : null}
         donation={donationProduct}
+        minOrderCents={event?.minOrderCents ?? null}
       />
       {extra}
     </>

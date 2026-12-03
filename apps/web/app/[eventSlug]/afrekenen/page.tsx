@@ -39,6 +39,7 @@ export default async function CheckoutPage({
         deliveryFreeFromCents={event.deliveryFreeFromCents}
         deliveryPostcodes={event.deliveryPostcodes ?? ""}
         pickupInfo={readEventSite(event.site).pickupInfo}
+        minOrderCents={event.minOrderCents}
         closedMessage={isOnlineOrderingClosed(event) ? onlineOrdersClosedMessage(event) : null}
       />
       {extra}

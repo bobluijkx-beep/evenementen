@@ -27,6 +27,14 @@ export class OnlineOrdersClosedError extends Error {
   }
 }
 
+/** Het bestelbedrag (producten, zonder donaties en bezorgkosten) is lager dan Event.minOrderCents. */
+export class MinimumOrderError extends Error {
+  constructor(public minOrderCents: number) {
+    super("Het minimale bestelbedrag is niet gehaald.");
+    this.name = "MinimumOrderError";
+  }
+}
+
 /** Bezorgen gekozen voor een postcode buiten het bezorggebied van het evenement. */
 export class DeliveryAreaError extends Error {
   constructor() {
