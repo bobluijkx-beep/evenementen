@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { prisma, getEventPublicUrl, getWebBaseUrl, readEventThemeAssets } from "@lions/core";
+import { prisma, getEventPublicUrl, getWebBaseUrl, readEventThemeAssets, isSafeTrackedPath } from "@lions/core";
 import { stripHtml } from "@/lib/strip-html";
 
 const REF_COOKIE_NAME = "feest_ref";
@@ -44,7 +44,10 @@ export async function GET(
 
   if (!campaign) return NextResponse.redirect(new URL("/", getWebBaseUrl()));
 
-  const destination = new URL(`${getEventPublicUrl(campaign.event)}/producten`);
+  // ?naar=/pad: een gewone link naar de eigen site in de mailing (zie trackOwnSiteLinks); anders de webshop.
+  const naar = request.nextUrl.searchParams.get("naar") ?? "";
+  const path = naar && isSafeTrackedPath(naar) ? (naar === "/" ? "" : naar) : "/producten";
+  const destination = new URL(`${getEventPublicUrl(campaign.event)}${path}`);
 
   const userAgent = request.headers.get("user-agent") ?? "";
   if (CRAWLER_UA_PATTERN.test(userAgent)) {

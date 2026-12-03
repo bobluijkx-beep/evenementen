@@ -10,6 +10,7 @@ import { renderWithLayout } from "./layout";
 import { getEmailLayoutHtml } from "./get-layout";
 import { buildUnsubscribeHeaders, buildUnsubscribeLinkHtml } from "./unsubscribe";
 import { buildShareLinks } from "./share-links";
+import { trackOwnSiteLinks } from "./track-links";
 import { getWhatsappShareMessageTemplate } from "../settings/settings";
 import { getEventBaseUrl, getWebBaseUrl } from "../utils/base-url";
 import { isServiceSegment, type CampaignSegment, type SegmentRecipient } from "./segment";
@@ -96,7 +97,7 @@ export async function createBulkCampaign(params: {
   // zelf is door het bestuur aan te passen via /settings (getWhatsappShareMessageTemplate) —
   // Facebook's sharer.php staat geen vooraf ingevulde tekst toe, zie share-links.ts.
   const [event, whatsappMessageTemplate] = await Promise.all([
-    prisma.event.findUniqueOrThrow({ where: { id: params.eventId }, select: { name: true, domain: true } }),
+    prisma.event.findUniqueOrThrow({ where: { id: params.eventId }, select: { name: true, domain: true, slug: true } }),
     getWhatsappShareMessageTemplate(params.actor.organizationId),
   ]);
   // Op het eigen domein van het evenement (als dat er is), zodat de link er voor de ontvanger
@@ -116,6 +117,15 @@ export async function createBulkCampaign(params: {
   const whatsappIconUrl = `${getWebBaseUrl()}/icons/whatsapp.png`;
   const facebookIconUrl = `${getWebBaseUrl()}/icons/facebook.png`;
 
+  // Gewone links naar de eigen website (bv. een knop naar https://www.oliebollenlions.nl/producten) ook
+  // via de meetlink laten lopen, zodat een bestelling daarna altijd bij deze mailing telt.
+  const bodyHtml = trackOwnSiteLinks(params.bodyHtml, {
+    ticketlink,
+    eventDomain: event.domain,
+    webBaseUrl: getWebBaseUrl(),
+    eventSlug: event.slug,
+  });
+
   const campaign = await prisma.$transaction(async (tx) => {
     const created = await tx.emailCampaign.create({
       data: {
@@ -126,7 +136,7 @@ export async function createBulkCampaign(params: {
         createdByUserId: params.actor.id,
         mailingTemplateId: params.mailingTemplateId || null,
         subject: params.subject,
-        bodyHtml: params.bodyHtml,
+        bodyHtml,
         layoutId: params.layoutId || null,
         segment: params.segment as unknown as Prisma.InputJsonValue,
         totalRecipients: recipients.length,

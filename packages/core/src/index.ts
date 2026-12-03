@@ -33,6 +33,7 @@ export * from "./email/segment";
 export * from "./email/unsubscribe";
 export * from "./email/share-links";
 export * from "./email/bulk-campaign";
+export * from "./email/track-links";
 export * from "./contacts/contacts";
 export * from "./song-requests/token";
 export * from "./song-requests/song-requests";

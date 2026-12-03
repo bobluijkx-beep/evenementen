@@ -105,7 +105,8 @@ export function emailStarter(
         b("Heading", { text: "Hoi {{voornaam}}!", size: "large", align: "left" }),
         b("Image", { image: "", link: "", alt: "", width: "full" }),
         b("Text", { text: "Schrijf hier je bericht.", align: "left" }),
-        b("Button", { label: "Bestel nu", link: opts.eventUrl, align: "left" }),
+        // {{ticketlink}}: de webshop, en de mailing telt mee bij admin → Campagnelinks.
+        b("Button", { label: "Bestel nu", link: "{{ticketlink}}", align: "left" }),
         b("Share", { text: "Ken je iemand die dit ook leuk vindt? Deel het!" }),
       );
       break;

@@ -80,9 +80,9 @@ export function CreateLinkForm({ eventId, destinations }: { eventId: string; des
       <input type="hidden" name="eventId" value={eventId} />
       <Fields destinations={destinations} />
       <p className="-mt-2 text-xs text-muted-foreground">
-        Voor een mailing uit admin → Mailings hoef je geen link te maken: gebruik in de mailing de knop of link met{" "}
-        {"{{ticketlink}}"}, dan telt die mailing vanzelf mee (onder Nieuwsbrief). Een nieuwsbrief of e-mail die iemand
-        anders verstuurt, krijgt hier wél een eigen link (kanaal &quot;E-mail / nieuwsbrief van anderen&quot;).
+        Voor een mailing uit admin → Mailings hoef je geen link te maken: links naar de eigen website in de mailing
+        worden bij het versturen vanzelf gemeten (onder Nieuwsbrief). Een nieuwsbrief of e-mail die iemand anders
+        verstuurt, krijgt hier wél een eigen link (kanaal &quot;E-mail / nieuwsbrief van anderen&quot;).
       </p>
       <div className="flex flex-col gap-1">
         <Label>Korte code (optioneel)</Label>
