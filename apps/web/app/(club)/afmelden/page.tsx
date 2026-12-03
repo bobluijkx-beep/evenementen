@@ -7,11 +7,7 @@ export const metadata: Metadata = { title: "Afmelden — Lionsclub Voorschoten" 
  * neutrale clubopmaak ((club)/layout.tsx) en met een bevestiging op deze pagina zelf: de link
  * komt uit mail van elk evenement (feest, oliebollen, ...), dus geen doorsturen naar één
  * evenement. Het afmelden geldt voor alle evenementen (EmailOptOut is gedeeld). */
-export default async function UnsubscribePage({
-  searchParams,
-}: {
-  searchParams: Promise<{ token?: string }>;
-}) {
+export default async function UnsubscribePage({ searchParams }: { searchParams: Promise<{ token?: string }> }) {
   const { token } = await searchParams;
   const verified = token ? verifyUnsubscribeToken(token) : null;
 
@@ -29,7 +25,7 @@ export default async function UnsubscribePage({
         <>
           <h1 className="font-heading text-2xl font-bold text-primary">Je bent afgemeld</h1>
           <p className="text-muted-foreground">
-            {verified.email} ontvangt geen mailings meer van Lionsclub Voorschoten. Over je eigen bestellingen
+            {verified.email} ontvangt geen mailings meer van Lionsclub Voorschoten. Over jouw eigen bestellingen
             (bevestigingen en belangrijke wijzigingen) blijven we je wel mailen.
           </p>
         </>

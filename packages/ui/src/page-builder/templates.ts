@@ -20,7 +20,7 @@ const salesPage = (): Data => ({
       block("Hero", {
         eyebrow: "Oliebollen bestellen & ophalen",
         title: "Verse oliebollen en appelbeignets voor het goede doel",
-        text: "Bestel online en haal je bestelling op oudejaarsdag op. De volledige opbrengst gaat naar goede doelen in Voorschoten.",
+        text: "Bestel online en haal jouw bestelling op oudejaarsdag op. De volledige opbrengst gaat naar goede doelen in Voorschoten.",
         primaryLabel: "Direct bestellen",
         primaryLink: "/producten",
         secondaryLabel: "Zo werkt het",
@@ -40,7 +40,7 @@ const salesPage = (): Data => ({
       }),
       block("Products", {
         eyebrow: "Assortiment",
-        title: "Kies je favorieten",
+        title: "Kies jouw favorieten",
         text: "Hoe meer je bestelt, hoe voordeliger — de korting zie je direct bij elk product en in de winkelwagen.",
         maxItems: 8,
         buttonLabel: "Bekijk alle producten",
@@ -49,7 +49,7 @@ const salesPage = (): Data => ({
       block("FeatureSplit", {
         eyebrow: "Voor het goede doel",
         title: "Elke oliebol helpt",
-        text: "Met de opbrengst steunen we lokale projecten. Zo maak je van je oudejaarstraditie iets extra's.",
+        text: "Met de opbrengst steunen we lokale projecten. Zo maak je van jouw oudejaarstraditie iets extra's.",
         items: [
           { icon: "check", title: "Ambachtelijk gebakken", text: "Vers op de dag zelf." },
           {
@@ -70,9 +70,13 @@ const salesPage = (): Data => ({
         title: "In drie stappen",
         columns: 3,
         items: [
-          { icon: "gift", title: "1. Kies", text: "Kies je producten in de webshop." },
+          { icon: "gift", title: "1. Kies", text: "Kies jouw producten in de webshop." },
           { icon: "euro", title: "2. Betaal", text: "Reken veilig af met iDEAL." },
-          { icon: "pin", title: "3. Haal op", text: "Haal je bestelling op de ophaaldag op met je bevestigingsmail." },
+          {
+            icon: "pin",
+            title: "3. Haal op",
+            text: "Haal jouw bestelling op de ophaaldag op met jouw bevestigingsmail.",
+          },
         ],
         background: "default",
       }),
@@ -98,7 +102,7 @@ const salesPage = (): Data => ({
         background: "default",
       }),
       block("CtaBand", {
-        title: "Bestel vandaag nog je oliebollen",
+        title: "Bestel vandaag nog jouw oliebollen",
         text: "Op = op. Zorg dat je er op tijd bij bent.",
         buttonLabel: "Naar de webshop",
         buttonLink: "/producten",
@@ -137,7 +141,7 @@ const ticketPage = (): Data => ({
       }),
       block("Products", {
         eyebrow: "Tickets",
-        title: "Koop je tickets",
+        title: "Koop jouw tickets",
         maxItems: 8,
         buttonLabel: "",
         background: "card",

@@ -35,7 +35,7 @@ export const SYSTEM_PLACEHOLDER_DEFS: SystemPlaceholderDef[] = [
     label: "Tickets-vermelding ({{tickets_sectie}})",
     hasValue: false,
     defaultTemplate:
-      "<p>Je tickets (met QR-code) vind je als bijlage bij deze e-mail. Neem ze mee op je telefoon of geprint naar het evenement.</p>",
+      "<p>Jouw tickets (met QR-code) vind je als bijlage bij deze e-mail. Neem ze mee op jouw telefoon of geprint naar het evenement.</p>",
     helpText: "Wordt alleen getoond als de bestelling ook echt tickets bevat.",
   },
   {
@@ -59,7 +59,7 @@ export const SYSTEM_PLACEHOLDER_DEFS: SystemPlaceholderDef[] = [
     key: "afhaal_instructie",
     label: "Instructie bij afhalen ({{afhaal_instructie}})",
     hasValue: false,
-    defaultTemplate: "Neem het afhaalbewijs uit de bijlage mee (op je telefoon of geprint): we scannen de QR-code.",
+    defaultTemplate: "Neem het afhaalbewijs uit de bijlage mee (op jouw telefoon of geprint): we scannen de QR-code.",
     helpText:
       "Staat op de plek van {{afhaal_instructie}} als de koper voor afhalen koos. Bij bezorgen komt daar de tekst hieronder te staan.",
   },
@@ -68,7 +68,7 @@ export const SYSTEM_PLACEHOLDER_DEFS: SystemPlaceholderDef[] = [
     label: "Instructie bij bezorgen ({{afhaal_instructie}})",
     hasValue: false,
     defaultTemplate:
-      "We bezorgen je bestelling op het adres hierboven. Het bezorgbewijs zit als bijlage bij deze e-mail; toon deze aan de bezorger.",
+      "We bezorgen jouw bestelling op het adres hierboven. Het bezorgbewijs zit als bijlage bij deze e-mail; toon deze aan de bezorger.",
     helpText:
       'Staat op de plek van {{afhaal_instructie}} als de koper voor thuisbezorgen koos. De titel {{afhaal_titel}} wordt dan automatisch "Bezorgen" in plaats van "Afhalen".',
   },
@@ -77,7 +77,7 @@ export const SYSTEM_PLACEHOLDER_DEFS: SystemPlaceholderDef[] = [
     label: "Bedankje voor een donatie ({{donatie_bedankje}})",
     hasValue: true,
     defaultTemplate:
-      "<p><strong>Hartelijk dank voor je extra donatie van {{waarde}}!</strong> Daarmee steun je de goede doelen van de Lionsclub nog meer.</p>",
+      "<p><strong>Hartelijk dank voor jouw extra donatie van {{waarde}}!</strong> Daarmee steun je de goede doelen van de Lionsclub nog meer.</p>",
     helpText:
       "{{waarde}} wordt vervangen door het gedoneerde bedrag (bv. €10,00). Wordt alleen getoond als de bestelling een donatie bevat, direct onder het besteloverzicht.",
   },

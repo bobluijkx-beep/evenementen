@@ -42,7 +42,7 @@ export default async function EventPage({
       <main>
         {error === "stock" && (
           <p className="mx-auto mt-4 max-w-6xl rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
-            Helaas, er zijn niet meer genoeg artikelen beschikbaar. Pas je winkelwagen aan.
+            Helaas, er zijn niet meer genoeg artikelen beschikbaar. Pas jouw winkelwagen aan.
           </p>
         )}
         {built}
@@ -109,7 +109,7 @@ export default async function EventPage({
 
       {error === "stock" && (
         <p className="mt-4 rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
-          Helaas, er zijn niet meer genoeg artikelen beschikbaar. Pas je winkelwagen aan.
+          Helaas, er zijn niet meer genoeg artikelen beschikbaar. Pas jouw winkelwagen aan.
         </p>
       )}
       {error === "unknown" && (

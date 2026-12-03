@@ -21,7 +21,7 @@ export default async function ContactPage({
 
         {verzonden === "1" && (
           <p role="status" className="mt-6 rounded-lg border border-primary px-3 py-2 text-sm text-primary">
-            Bedankt voor je bericht! We reageren zo snel mogelijk.
+            Bedankt voor jouw bericht! We reageren zo snel mogelijk.
           </p>
         )}
 
@@ -39,7 +39,7 @@ export default async function ContactPage({
 
           {fout === "ontbrekend" && (
             <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
-              Vul je naam, e-mailadres en bericht in.
+              Vul jouw naam, e-mailadres en bericht in.
             </p>
           )}
           {fout === "onbekend" && (

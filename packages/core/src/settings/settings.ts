@@ -90,7 +90,7 @@ export async function setContactFormRecipients(organizationId: string, emails: s
 const CART_REMINDER_SETTING = "cart_only_tickets_reminder";
 
 export const DEFAULT_CART_REMINDER_TEXT =
-  "Je hebt alleen tickets in je winkelwagen — vergeet je de feestartikelen niet? Denk aan een petje of waaier voor erbij.";
+  "Je hebt alleen tickets in jouw winkelwagen — vergeet je de feestartikelen niet? Denk aan een petje of waaier voor erbij.";
 
 /** Tekst van de melding op de winkelwagenpagina wanneer de koper alleen tickets heeft en
  * het event ook feestartikelen verkoopt (cart-page-client.tsx) — door het bestuur zelf te
@@ -108,7 +108,7 @@ export async function setCartReminderText(organizationId: string, text: string):
 const WHATSAPP_SHARE_MESSAGE_SETTING = "whatsapp_share_message";
 
 export const DEFAULT_WHATSAPP_SHARE_MESSAGE_TEMPLATE =
-  "Ik ga naar {{event_naam}}! Ga jij ook mee? Koop hier je kaartjes: {{ticketlink}}";
+  "Ik ga naar {{event_naam}}! Ga jij ook mee? Koop hier jouw kaartjes: {{ticketlink}}";
 
 /** Sjabloon voor het bericht dat wa.me vooraf invult zodra iemand de "WhatsApp-knop" in een
  * mailing aanklikt (share-links.ts/bulk-campaign.ts) — door het bestuur zelf te beheren via

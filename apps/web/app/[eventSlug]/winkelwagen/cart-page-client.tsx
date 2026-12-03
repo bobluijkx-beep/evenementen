@@ -65,7 +65,7 @@ export function CartPageClient({
   if (items.length === 0) {
     return (
       <main className="mx-auto max-w-2xl px-4 py-12 text-center md:max-w-4xl lg:max-w-6xl">
-        <p className="text-sm text-muted-foreground">Je winkelwagen is leeg.</p>
+        <p className="text-sm text-muted-foreground">De winkelwagen is leeg.</p>
         <Link href={href("/producten")} className={buttonVariants({ className: "mt-4" })}>
           Bekijk producten
         </Link>
@@ -162,7 +162,7 @@ export function CartPageClient({
             <ClosedMessage text={closedMessage} />
             {donation && (
               <span className="mt-2 block font-normal">
-                Een donatie kan nog wel: verwijder de producten uit je winkelwagen en reken alleen de donatie af.
+                Een donatie kan nog wel: verwijder de producten uit de winkelwagen en reken alleen de donatie af.
               </span>
             )}
           </p>

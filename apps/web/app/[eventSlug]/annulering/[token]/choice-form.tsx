@@ -55,7 +55,7 @@ export function ChoiceForm({ token, amountCents }: { token: string; amountCents:
       title: "Deels doneren?",
       lines: [
         `Je doneert ${formatEuro(donateCents)} aan het goede doel.`,
-        `Je ontvangt ${formatEuro(amountCents - donateCents)} terug op je rekening.`,
+        `Je ontvangt ${formatEuro(amountCents - donateCents)} terug op jouw rekening.`,
       ],
       donateEuros: donateInput,
     });
@@ -120,7 +120,7 @@ export function ChoiceForm({ token, amountCents }: { token: string; amountCents:
 
       <div className={optionClassName}>
         <p className="font-medium">3. Het hele bedrag terugstorten</p>
-        <p className="text-xs text-muted-foreground">Je ontvangt {amountLabel} terug op je rekening.</p>
+        <p className="text-xs text-muted-foreground">Je ontvangt {amountLabel} terug op jouw rekening.</p>
         <Button
           type="button"
           size="lg"

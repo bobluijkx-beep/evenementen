@@ -61,13 +61,13 @@ export function createEmailConfig(options: { imageField?: ImageFieldFactory; def
         },
         align,
       },
-      defaultProps: { text: "Bedankt voor je bestelling, {{voornaam}}!", size: "large", align: "left" },
+      defaultProps: { text: "Bedankt voor jouw bestelling, {{voornaam}}!", size: "large", align: "left" },
       render: render("Heading"),
     },
     Text: {
       label: "Tekst",
       fields: { text: { type: "textarea", label: placeholderHelp }, align },
-      defaultProps: { text: "Hoi {{voornaam}},\n\nSchrijf hier je tekst.", align: "left" },
+      defaultProps: { text: "Hoi {{voornaam}},\n\nSchrijf hier jouw tekst.", align: "left" },
       render: render("Text"),
     },
     Button: {
@@ -130,7 +130,7 @@ export function createEmailConfig(options: { imageField?: ImageFieldFactory; def
           ],
         },
       },
-      defaultProps: { title: "Je bestelling", showTotal: true },
+      defaultProps: { title: "Jouw bestelling", showTotal: true },
       render: render("OrderSummary"),
     },
     InfoBox: {

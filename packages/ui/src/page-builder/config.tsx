@@ -84,7 +84,7 @@ export function createPageConfig(options: { imageField?: ImageFieldFactory } = {
       defaultProps: {
         eyebrow: "Vers gebakken voor het goede doel",
         title: "Oliebollen bestellen bij de Lions",
-        text: "Bestel online en haal je bestelling op oudejaarsdag op.",
+        text: "Bestel online en haal jouw bestelling op oudejaarsdag op.",
         primaryLabel: "Direct bestellen",
         primaryLink: "/producten",
         secondaryLabel: "Meer informatie",
@@ -241,9 +241,9 @@ export function createPageConfig(options: { imageField?: ImageFieldFactory } = {
         title: "In drie stappen",
         columns: 3,
         items: [
-          { icon: "gift", title: "1. Kies", text: "Kies je producten in de webshop." },
+          { icon: "gift", title: "1. Kies", text: "Kies jouw producten in de webshop." },
           { icon: "euro", title: "2. Betaal", text: "Reken veilig af met iDEAL." },
-          { icon: "pin", title: "3. Haal op", text: "Haal je bestelling op de afgesproken dag op." },
+          { icon: "pin", title: "3. Haal op", text: "Haal jouw bestelling op de afgesproken dag op." },
         ],
         background: "default",
       },
@@ -383,7 +383,7 @@ export function createPageConfig(options: { imageField?: ImageFieldFactory } = {
         background: background(),
       },
       defaultProps: {
-        title: "Bestel nu je oliebollen",
+        title: "Bestel nu jouw oliebollen",
         text: "",
         buttonLabel: "Naar de webshop",
         buttonLink: "/producten",

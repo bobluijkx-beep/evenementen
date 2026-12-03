@@ -27,7 +27,7 @@ export function SongRequestSuccessDialog() {
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
-          <DialogTitle>Bedankt voor je verzoek!</DialogTitle>
+          <DialogTitle>Bedankt voor jouw verzoek!</DialogTitle>
           <DialogDescription>We proberen er zoveel mogelijk rekening mee te houden op het feest.</DialogDescription>
         </DialogHeader>
       </DialogContent>

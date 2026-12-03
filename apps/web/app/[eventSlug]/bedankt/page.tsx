@@ -6,7 +6,7 @@ import { eventHref, getEventBasePath } from "@/lib/event-path";
 
 const PENDING_COPY = {
   title: "Betaling wordt verwerkt…",
-  message: "We wachten op bevestiging van je bank. Deze pagina wordt automatisch bijgewerkt.",
+  message: "We wachten op bevestiging van jouw bank. Deze pagina wordt automatisch bijgewerkt.",
 };
 
 // Sleutels van STATUS_COPY in ../order-confirmation-dialog.tsx — bij een terminale status

@@ -64,7 +64,7 @@ export function CheckoutForm({
   if (items.length === 0) {
     return (
       <main className="mx-auto max-w-2xl px-4 py-12 text-center md:max-w-4xl lg:max-w-6xl">
-        <p className="text-sm text-muted-foreground">Je winkelwagen is leeg.</p>
+        <p className="text-sm text-muted-foreground">De winkelwagen is leeg.</p>
         <Link href={href("/producten")} className={buttonVariants({ className: "mt-4" })}>
           Bekijk producten
         </Link>
@@ -122,7 +122,7 @@ export function CheckoutForm({
                               ? `bezorgkosten ${euro(deliveryFeeCents)}${freeFromApplies ? `, gratis vanaf ${euro(deliveryFreeFromCents!)}` : ""}`
                               : "gratis"
                           }).`,
-                          freeFromApplies && missingForFree === 0 ? "Je bestelling wordt gratis bezorgd!" : "",
+                          freeFromApplies && missingForFree === 0 ? "Jouw bestelling wordt gratis bezorgd!" : "",
                           deliveryPostcodes.trim() ? `Alleen in postcodegebied ${deliveryPostcodes.trim()}.` : "",
                         ]
                           .filter(Boolean)
@@ -204,7 +204,7 @@ export function CheckoutForm({
 
           {error === "stock" && (
             <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
-              Helaas, er zijn niet meer genoeg artikelen van (één van) de gekozen soorten beschikbaar. Pas je
+              Helaas, er zijn niet meer genoeg artikelen van (één van) de gekozen soorten beschikbaar. Pas jouw
               winkelwagen aan.
             </p>
           )}
@@ -220,7 +220,7 @@ export function CheckoutForm({
           )}
           {error === "address" && (
             <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
-              Vul je volledige bezorgadres in: postcode, huisnummer, straat en plaats.
+              Vul het volledige bezorgadres in: postcode, huisnummer, straat en plaats.
             </p>
           )}
           {error === "area" && (
@@ -237,7 +237,7 @@ export function CheckoutForm({
             <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
               Het minimale bestelbedrag is {euro(minOrderCents)} (zonder donatie en bezorgkosten).{" "}
               <Link href={href("/winkelwagen")} className="font-semibold underline">
-                Pas je winkelwagen aan
+                Pas jouw winkelwagen aan
               </Link>
               .
             </p>

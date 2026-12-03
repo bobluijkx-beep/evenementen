@@ -195,7 +195,7 @@ function unsubscribeFooter(email: string, baseUrl: string): string {
  * krijgen. Wie niet is afgemeld krijgt nog wel de gewone afmeldlink voor wervende mailings. */
 function serviceFooter(email: string, optedOut: boolean, baseUrl: string): string {
   const note =
-    "Dit is een servicebericht over je bestelling voor een evenement dat niet doorgaat. Je ontvangt het ook als je je hebt afgemeld voor wervende e-mails; die sturen we je niet meer.";
+    "Dit is een servicebericht over jouw bestelling voor een evenement dat niet doorgaat. Je ontvangt het ook als je je hebt afgemeld voor wervende e-mails; die sturen we je niet meer.";
   const unsubscribe = optedOut
     ? ""
     : ` Wil je geen wervende e-mails meer ontvangen? ${buildUnsubscribeLinkHtml(email, baseUrl)}.`;

@@ -211,13 +211,13 @@ export async function renderOrderEmail(
       // Bij bezorgen staat hier het bezorgadres i.p.v. de afhaalinformatie, zodat bestaande templates
       // met {{afhaalinfo}} vanzelf kloppen. Witregel tussen de kop en het adres.
       afhaalinfo: donationOnly
-        ? "Je hoeft niets op te halen: je donatie gaat rechtstreeks naar de goede doelen."
+        ? "Je hoeft niets op te halen: jouw donatie gaat rechtstreeks naar de goede doelen."
         : order.isDelivery
-          ? `<strong>Wij bezorgen je bestelling op:</strong><br><br>${deliveryLines(order).map(escapeHtml).join("<br>")}`
+          ? `<strong>Wij bezorgen jouw bestelling op:</strong><br><br>${deliveryLines(order).map(escapeHtml).join("<br>")}`
           : escapeHtml(readEventSite(order.event.site).pickupInfo).split("\n").join("<br>"),
       bezorgadres: order.isDelivery ? deliveryLines(order).map(escapeHtml).join("<br>") : "",
       // Titel en instructie van het afhaal-/bezorgblok: vanzelf de juiste variant per bestelling.
-      afhaal_titel: donationOnly ? "Je donatie" : order.isDelivery ? "Bezorgen" : "Afhalen",
+      afhaal_titel: donationOnly ? "Jouw donatie" : order.isDelivery ? "Bezorgen" : "Afhalen",
       afhaal_instructie: donationOnly
         ? ""
         : order.isDelivery

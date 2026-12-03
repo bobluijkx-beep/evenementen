@@ -11,12 +11,12 @@ import { useCart } from "./cart-context";
  * PENDING-status moet daar blijven pollen), maar stuurt bij een terminale status nu door
  * naar de eventpagina zelf met ?bestelling=<key>, waar deze pop-up 'm toont. */
 const STATUS_COPY: Record<string, { title: string; description: string }> = {
-  paid: { title: "Bedankt voor je bestelling!", description: "Je tickets zijn onderweg naar je e-mailadres." },
+  paid: { title: "Bedankt voor jouw bestelling!", description: "Jouw tickets zijn onderweg naar je e-mailadres." },
   paid_no_tickets: {
-    title: "Bedankt voor je bestelling!",
+    title: "Bedankt voor jouw bestelling!",
     description: "Je ontvangt zo een bevestiging per e-mail.",
   },
-  failed: { title: "Betaling mislukt", description: "Er ging iets mis met je betaling. Probeer het opnieuw." },
+  failed: { title: "Betaling mislukt", description: "Er ging iets mis met de betaling. Probeer het opnieuw." },
   cancelled: { title: "Betaling geannuleerd", description: "Je hebt de betaling geannuleerd." },
   expired: { title: "Betaling verlopen", description: "De betaaltermijn is verlopen. Probeer het opnieuw." },
   refunded: { title: "Bestelling terugbetaald", description: "Deze bestelling is terugbetaald." },

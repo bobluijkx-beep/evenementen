@@ -38,7 +38,7 @@ export default async function CancellationChoicePage({
   const chosenDonation = notice.chosenDonationCents ?? 0;
   const processingNote = notice.processedAt
     ? null
-    : "We verwerken je terugbetaling nog; lukt het niet automatisch, dan nemen wij contact met je op.";
+    : "We verwerken jouw terugbetaling nog; lukt het niet automatisch, dan nemen wij contact met je op.";
   // Betaling bleek al eerder volledig in Mollie terugbetaald (buiten de site om): geen
   // terugbetaal-/donatieverhaal tonen, er is niets meer te regelen.
   const alreadyRefunded =
@@ -47,26 +47,26 @@ export default async function CancellationChoicePage({
     ? null
     : notice.choice === "DONATE"
       ? {
-          title: "Bedankt voor je donatie!",
+          title: "Bedankt voor jouw donatie!",
           lines: [
             `Je hebt ${amount} gedoneerd aan ons goede doel.`,
-            "Je tickets zijn vervallen en er wordt niets teruggestort.",
+            "Jouw tickets zijn vervallen en er wordt niets teruggestort.",
             "Je ontvangt een bevestiging per e-mail.",
           ],
         }
       : notice.choice === "PARTIAL"
         ? {
-            title: "Bedankt voor je keuze!",
+            title: "Bedankt voor jouw keuze!",
             lines: [
               `Je doneert ${formatEuro(chosenDonation)} aan ons goede doel.`,
-              `Je ontvangt ${formatEuro(notice.amountCents - chosenDonation)} terug op je rekening; dat kan enkele werkdagen duren.`,
-              "Je tickets zijn vervallen. Je ontvangt een bevestiging per e-mail.",
+              `Je ontvangt ${formatEuro(notice.amountCents - chosenDonation)} terug op jouw rekening; dat kan enkele werkdagen duren.`,
+              "Jouw tickets zijn vervallen. Je ontvangt een bevestiging per e-mail.",
               ...(processingNote ? [processingNote] : []),
             ],
           }
         : notice.choice === "REFUND"
           ? {
-              title: "Je terugbetaling is onderweg",
+              title: "Jouw terugbetaling is onderweg",
               lines: [
                 `We storten ${amount} terug op de rekening waarmee je hebt betaald; dat kan enkele werkdagen duren.`,
                 "Je ontvangt een bevestiging per e-mail.",
@@ -100,7 +100,7 @@ export default async function CancellationChoicePage({
                 <p className="text-xs text-muted-foreground">
                   Een terugbetaling gaat naar de rekening waarmee je hebt betaald en kan enkele werkdagen duren.
                   {notice.event.cancellationDeadline
-                    ? ` Maak je keuze uiterlijk ${formatDeadline(notice.event.cancellationDeadline)}; kies je niet, dan storten we het bedrag daarna terug.`
+                    ? ` Maak jouw keuze uiterlijk ${formatDeadline(notice.event.cancellationDeadline)}; kies je niet, dan storten we het bedrag daarna terug.`
                     : " Kies je niet, dan storten we het bedrag na de deadline terug."}
                 </p>
               </>
@@ -108,7 +108,7 @@ export default async function CancellationChoicePage({
 
             {alreadyRefunded && (
               <>
-                <p>Je betaling voor {event.name} is al eerder volledig aan je teruggestort.</p>
+                <p>Jouw betaling voor {event.name} is al eerder volledig aan je teruggestort.</p>
                 <p>Er hoeft niets meer te gebeuren.</p>
               </>
             )}
@@ -117,8 +117,8 @@ export default async function CancellationChoicePage({
               <>
                 <p>
                   {notice.processedAt
-                    ? `Je terugbetaling van ${amount} is in gang gezet.`
-                    : `We verwerken je terugbetaling van ${amount}.`}
+                    ? `Jouw terugbetaling van ${amount} is in gang gezet.`
+                    : `We verwerken jouw terugbetaling van ${amount}.`}
                 </p>
                 <p>
                   Het bedrag wordt teruggestort op de rekening waarmee je hebt betaald; dat kan enkele werkdagen duren.
@@ -132,14 +132,14 @@ export default async function CancellationChoicePage({
             {!alreadyRefunded && notice.choice === "PARTIAL" && (
               <>
                 <p>
-                  Bedankt voor je keuze! Je doneert {formatEuro(notice.chosenDonationCents ?? 0)} aan ons goede doel en
-                  ontvangt {formatEuro(notice.amountCents - (notice.chosenDonationCents ?? 0))} terug.
+                  Bedankt voor jouw keuze! Je doneert {formatEuro(notice.chosenDonationCents ?? 0)} aan ons goede doel
+                  en ontvangt {formatEuro(notice.amountCents - (notice.chosenDonationCents ?? 0))} terug.
                 </p>
                 <p>
                   {notice.processedAt
                     ? "De terugbetaling is in gang gezet en wordt op de rekening waarmee je hebt betaald teruggestort; dat kan enkele werkdagen duren."
-                    : "We verwerken je terugbetaling. Lukt het niet automatisch, dan nemen wij contact met je op."}{" "}
-                  Je tickets zijn vervallen.
+                    : "We verwerken jouw terugbetaling. Lukt het niet automatisch, dan nemen wij contact met je op."}{" "}
+                  Jouw tickets zijn vervallen.
                 </p>
                 {donatedNote && <p>{donatedNote}</p>}
               </>
@@ -148,7 +148,9 @@ export default async function CancellationChoicePage({
             {!alreadyRefunded && notice.choice === "DONATE" && (
               <>
                 <p>Hartelijk dank! Je hebt {amount} gedoneerd aan ons goede doel.</p>
-                <p>Je tickets zijn vervallen en er wordt niets teruggestort. Je ontvangt een bevestiging per e-mail.</p>
+                <p>
+                  Jouw tickets zijn vervallen en er wordt niets teruggestort. Je ontvangt een bevestiging per e-mail.
+                </p>
                 {donatedNote && <p>{donatedNote}</p>}
               </>
             )}

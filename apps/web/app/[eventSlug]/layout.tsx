@@ -96,7 +96,7 @@ export default async function EventLayout({
               per event overschrijfbare primary/accent: moet op elk thema opvallen. */}
             {event.isCancelled && (
               <div className="bg-destructive px-4 py-3 text-center text-sm font-semibold text-white">
-                {event.name} gaat helaas niet door. Heb je al een ticket? Kijk in je e-mail voor je mogelijkheden.
+                {event.name} gaat helaas niet door. Heb je al een ticket? Kijk in jouw e-mail voor jouw mogelijkheden.
               </div>
             )}
             {/* Online bestellen gesloten (bericht) of nog open met aftelklok — admin → Evenementen. */}

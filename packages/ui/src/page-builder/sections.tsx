@@ -883,7 +883,7 @@ export function ContactFormSection(props: ContactFormProps & { metadata?: PageBu
         )}
         {status === "sent" ? (
           <p role="status" className="mt-8 rounded-2xl border border-primary/50 bg-primary/10 px-5 py-4 text-base">
-            Bedankt voor je bericht! We reageren zo snel mogelijk.
+            Bedankt voor jouw bericht! We reageren zo snel mogelijk.
           </p>
         ) : (
           <form
@@ -903,7 +903,7 @@ export function ContactFormSection(props: ContactFormProps & { metadata?: PageBu
               className="absolute left-[-9999px] h-0 w-0 opacity-0"
             />
             {status === "missing" && (
-              <p className="text-sm text-destructive">Vul je naam, e-mailadres en bericht in.</p>
+              <p className="text-sm text-destructive">Vul jouw naam, e-mailadres en bericht in.</p>
             )}
             {status === "error" && (
               <p className="text-sm text-destructive">Versturen is niet gelukt. Probeer het later nog eens.</p>
