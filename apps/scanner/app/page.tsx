@@ -27,14 +27,6 @@ export default async function StartPage() {
         </form>
       </div>
 
-      <Link
-        href="/scan"
-        className="flex flex-1 flex-col items-center justify-center gap-2 rounded-3xl bg-primary p-5 text-2xl font-bold text-primary-foreground shadow-lg active:scale-[0.99]"
-      >
-        <ScanLine aria-hidden className="size-14" />
-        Scanner
-        <span className="text-sm font-normal opacity-90">Tickets en afhaalbewijzen</span>
-      </Link>
       {actor.kind === "staff" ? (
         <Link
           href="/kassa"
@@ -49,6 +41,14 @@ export default async function StartPage() {
           De kraamverkoop opent via de persoonlijke QR-code van een verkoper (admin → Verkopers).
         </p>
       )}
+      <Link
+        href="/scan"
+        className="flex flex-1 flex-col items-center justify-center gap-2 rounded-3xl bg-primary p-5 text-2xl font-bold text-primary-foreground shadow-lg active:scale-[0.99]"
+      >
+        <ScanLine aria-hidden className="size-14" />
+        Scanner
+        <span className="text-sm font-normal opacity-90">Tickets en afhaalbewijzen</span>
+      </Link>
       <InstallButton staffCode={actor.kind === "staff" ? actor.staff.token : null} />
     </main>
   );

@@ -251,14 +251,14 @@ export function KassaClient({
     // hoeft te worden (alleen bij heel veel producten scrolt de lijst).
     <main className="mx-auto flex h-dvh max-w-lg flex-col gap-3 overflow-y-auto p-3">
       <div className="flex shrink-0 items-center justify-between gap-2 text-sm">
-        <Link href="/" className="rounded-lg border border-border px-3 py-1.5 font-medium">
+        <Link href="/" className="rounded-lg bg-primary px-3 py-1.5 font-semibold text-primary-foreground shadow-sm">
           ← Start
         </Link>
         {screen !== "history" && screen !== "confirm" && (
           <button
             type="button"
             onClick={() => void openHistory()}
-            className="rounded-lg border border-border px-3 py-1.5 font-medium"
+            className="rounded-lg bg-amber-400 px-3 py-1.5 font-semibold text-black shadow-sm"
           >
             Laatste verkopen
           </button>
