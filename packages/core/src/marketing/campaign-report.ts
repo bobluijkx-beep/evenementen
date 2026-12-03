@@ -13,7 +13,7 @@ export interface CampaignReportRow {
   detail?: string;
   /** Campagnelink (voor bewerken/QR); ontbreekt bij mailings, herkomst en kraam. */
   linkId?: string;
-  /** Klikken op de link; null = niet gemeten (mailing, herkomst, kraam). */
+  /** Klikken op de link of mailing; null = niet gemeten (herkomst, kraam). */
   clicks: number | null;
   orders: number;
   totalCents: number;
@@ -67,7 +67,7 @@ export async function getCampaignReport(eventId: string): Promise<CampaignReport
     }),
     prisma.emailCampaign.findMany({
       where: { eventId },
-      select: { id: true, subject: true, createdAt: true, sentCount: true },
+      select: { id: true, subject: true, createdAt: true, sentCount: true, clickCount: true },
       orderBy: { createdAt: "asc" },
     }),
     prisma.order.findMany({
@@ -109,7 +109,10 @@ export async function getCampaignReport(eventId: string): Promise<CampaignReport
   const mailingRows = new Map(
     mailings.map((m) => [
       m.id,
-      { ...emptyRow(`mailing-${m.id}`, `Mailing: ${m.subject}`), detail: dateLabel(m.createdAt) } as CampaignReportRow,
+      {
+        ...emptyRow(`mailing-${m.id}`, `Mailing: ${m.subject}`, m.clickCount),
+        detail: dateLabel(m.createdAt),
+      } as CampaignReportRow,
     ]),
   );
   const referrerRows = new Map<string, CampaignReportRow>();

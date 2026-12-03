@@ -76,6 +76,12 @@ export async function GET(
     return new NextResponse(html, { headers: { "content-type": "text/html; charset=utf-8" } });
   }
 
+  // Klik tellen voor admin → Campagnelinks (crawlers hierboven tellen niet mee); een telfout mag de
+  // bezoeker nooit tegenhouden.
+  await prisma.emailCampaign
+    .update({ where: { id: campaign.id }, data: { clickCount: { increment: 1 } } })
+    .catch(() => undefined);
+
   const response = NextResponse.redirect(destination);
   response.cookies.set(REF_COOKIE_NAME, campaign.id, {
     maxAge: REF_COOKIE_MAX_AGE_SECONDS,

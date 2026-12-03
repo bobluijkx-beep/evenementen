@@ -626,6 +626,8 @@ model EmailCampaign {
   sentCount         Int                      @default(0)
   failedCount       Int                      @default(0)
   skippedCount      Int                      @default(0)
+  // Klikken op de meetlinks van deze mailing (/tickets/<shortCode>), voor admin → Campagnelinks.
+  clickCount        Int                      @default(0)
   createdAt         DateTime                 @default(now())
   updatedAt         DateTime                 @updatedAt
   recipients        EmailCampaignRecipient[]
