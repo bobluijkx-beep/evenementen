@@ -105,6 +105,7 @@ export default async function EventLayout({
                 closed={isOnlineOrderingClosed(event)}
                 closedMessage={onlineOrdersClosedMessage(event)}
                 showCountdown={event.showOrderCountdown}
+                countdownStartsAt={event.orderCountdownStartsAt?.toISOString() ?? null}
               />
             )}
             {children}

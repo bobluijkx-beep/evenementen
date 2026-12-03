@@ -28,9 +28,11 @@ export function EventFormFields({
     onlineOrdersCloseAt: string;
     onlineOrdersClosedMessage: string;
     showOrderCountdown: boolean;
+    orderCountdownStartsAt: string;
     primaryColor: string;
     backgroundColor: string;
     accentColor: string;
+    donationColor: string;
     logoUrl: string;
     heroImageUrl: string;
     dark: boolean;
@@ -59,9 +61,11 @@ export function EventFormFields({
     onlineOrdersCloseAt: "",
     onlineOrdersClosedMessage: "",
     showOrderCountdown: true,
+    orderCountdownStartsAt: "",
     primaryColor: "#1d4ed8",
     backgroundColor: "#ffffff",
     accentColor: "#f59e0b",
+    donationColor: "",
     logoUrl: "",
     heroImageUrl: "",
     dark: false,
@@ -269,7 +273,20 @@ export function EventFormFields({
             />
             Aftelklok tonen (&quot;Online bestellen is nog 3 dagen en 5 uur mogelijk&quot;)
           </label>
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="orderCountdownStartsAt">Aftelklok zichtbaar vanaf</Label>
+            <Input
+              id="orderCountdownStartsAt"
+              type="datetime-local"
+              name="orderCountdownStartsAt"
+              defaultValue={d.orderCountdownStartsAt}
+              className="w-56"
+            />
+          </div>
         </div>
+        <p className="text-xs text-muted-foreground">
+          Aftelklok zichtbaar vanaf: leeg = meteen zichtbaar; anders verschijnt de aftelklok vanzelf op dat moment.
+        </p>
         <div className="flex flex-col gap-1">
           <Label htmlFor="onlineOrdersClosedMessage">Bericht als online bestellen gesloten is</Label>
           <textarea
@@ -281,7 +298,10 @@ export function EventFormFields({
             placeholder="Online bestellen is niet meer mogelijk. De oliebollenkraam is wel open t/m 31-12-2026 16:00 uur."
             className="w-full max-w-2xl rounded-md border border-input bg-transparent px-3 py-2 text-sm"
           />
-          <p className="text-xs text-muted-foreground">Leeg = &quot;Online bestellen is niet meer mogelijk.&quot;</p>
+          <p className="text-xs text-muted-foreground">
+            Leeg = &quot;Online bestellen is niet meer mogelijk.&quot; Een link maak je zo: [de
+            kraam](#waar-en-wanneer), [contact](/contact) of [website](https://...); **tekst** wordt vet.
+          </p>
         </div>
       </div>
       <fieldset className="flex w-full flex-col gap-3 rounded-lg border border-border p-3">
@@ -378,7 +398,33 @@ export function EventFormFields({
               className="h-8 w-10 rounded-md border border-input"
             />
           </div>
+          <div className="flex items-center gap-2">
+            {/* Zelfde aanpak als de achtergrondkleur: alleen opslaan als aangevinkt, anders blijft het
+                donatieblok in de standaardkleur. */}
+            <label htmlFor="useDonationColor" className="flex items-center gap-1.5 text-sm">
+              <input
+                id="useDonationColor"
+                type="checkbox"
+                name="useDonationColor"
+                value="true"
+                defaultChecked={!!d.donationColor}
+                className="h-4 w-4 rounded border-input"
+              />
+              Kleur donatieblok
+            </label>
+            <input
+              id="donationColor"
+              type="color"
+              name="donationColor"
+              defaultValue={d.donationColor || "#eec05b"}
+              className="h-8 w-10 rounded-md border border-input"
+            />
+          </div>
         </div>
+        <p className="text-xs text-muted-foreground">
+          Kleur donatieblok: knoppen, rand en gloed van het donatieblok (winkelwagen, producten, paginabouwer). Niet
+          aangevinkt = de standaard groenblauwe kleur.
+        </p>
         <div className="flex flex-col gap-1">
           <Label htmlFor="logo">Logo (optioneel)</Label>
           {d.logoUrl && (

@@ -28,9 +28,11 @@ interface EventDefaults {
   onlineOrdersCloseAt: string;
   onlineOrdersClosedMessage: string;
   showOrderCountdown: boolean;
+  orderCountdownStartsAt: string;
   primaryColor: string;
   backgroundColor: string;
   accentColor: string;
+  donationColor: string;
   logoUrl: string;
   heroImageUrl: string;
   dark: boolean;

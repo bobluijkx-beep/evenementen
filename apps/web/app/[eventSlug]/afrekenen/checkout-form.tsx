@@ -7,6 +7,7 @@ import { AddressFields, Button, Card, CardContent, Input, Label, buttonVariants 
 import { useCart } from "../cart-context";
 import { deliveryFeeFor, isPostcodeInDeliveryArea, normalizePostcode } from "@lions/core/utils/address";
 import { lookupAddress, startCheckout } from "../actions";
+import { ClosedMessage } from "../closed-message";
 
 const euro = (cents: number) => `€${(cents / 100).toFixed(2).replace(".", ",")}`;
 
@@ -73,7 +74,7 @@ export function CheckoutForm({
     return (
       <main className="mx-auto max-w-2xl px-4 py-12 text-center">
         <p className="rounded-2xl bg-amber-300 px-6 py-5 text-base font-semibold whitespace-pre-line text-neutral-900 sm:text-lg">
-          {closedMessage}
+          <ClosedMessage text={closedMessage} />
         </p>
         <Link href={href("/winkelwagen")} className={buttonVariants({ variant: "outline", className: "mt-6" })}>
           Terug naar de winkelwagen
@@ -98,6 +99,68 @@ export function CheckoutForm({
               )}
             </Fragment>
           ))}
+
+          {/* Eerst de keuze afhalen/bezorgen, daarna het overzicht (met eventuele bezorgkosten). */}
+          {deliveryEnabled && !donationOnly && (
+            <Card>
+              <CardContent className="flex flex-col gap-4">
+                <h2 className="font-heading text-base font-medium">Afhalen of bezorgen</h2>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {(
+                    [
+                      ["pickup", "Afhalen", pickupInfo || "Je haalt de bestelling zelf op."],
+                      [
+                        "delivery",
+                        "Thuisbezorgen",
+                        [
+                          `We bezorgen de bestelling bij je thuis (${
+                            deliveryFeeCents > 0
+                              ? `bezorgkosten ${euro(deliveryFeeCents)}${freeFromApplies ? `, gratis vanaf ${euro(deliveryFreeFromCents!)}` : ""}`
+                              : "gratis"
+                          }).`,
+                          freeFromApplies && missingForFree === 0 ? "Je bestelling wordt gratis bezorgd!" : "",
+                          deliveryPostcodes.trim() ? `Alleen in postcodegebied ${deliveryPostcodes.trim()}.` : "",
+                        ]
+                          .filter(Boolean)
+                          .join("\n"),
+                      ],
+                    ] as const
+                  ).map(([value, label, info]) => (
+                    <label
+                      key={value}
+                      className={`flex cursor-pointer gap-3 rounded-xl border p-3 text-sm transition ${
+                        method === value ? "border-primary bg-primary/10" : "border-border"
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="deliveryMethod"
+                        value={value}
+                        checked={method === value}
+                        onChange={() => setMethod(value)}
+                        className="mt-0.5 size-4 shrink-0 accent-[var(--primary)]"
+                      />
+                      <span>
+                        <span className="block font-medium">{label}</span>
+                        <span className="block whitespace-pre-line text-muted-foreground">{info}</span>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+                {delivery && (
+                  <div className="flex flex-col gap-2">
+                    <h3 className="text-sm font-medium">Bezorgadres</h3>
+                    <AddressFields lookup={lookupAddress} required onPostcodeChange={setPostcode} />
+                    {outsideArea && (
+                      <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
+                        Op deze postcode bezorgen we helaas niet. Kies voor afhalen.
+                      </p>
+                    )}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          )}
 
           <Card>
             <CardContent className="flex flex-col gap-2">
@@ -211,67 +274,6 @@ export function CheckoutForm({
               </div>
             </CardContent>
           </Card>
-
-          {deliveryEnabled && !donationOnly && (
-            <Card>
-              <CardContent className="flex flex-col gap-4">
-                <h2 className="font-heading text-base font-medium">Afhalen of bezorgen</h2>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  {(
-                    [
-                      ["pickup", "Afhalen", pickupInfo || "Je haalt de bestelling zelf op."],
-                      [
-                        "delivery",
-                        "Thuisbezorgen",
-                        [
-                          `We bezorgen de bestelling bij je thuis (${
-                            deliveryFeeCents > 0
-                              ? `bezorgkosten ${euro(deliveryFeeCents)}${freeFromApplies ? `, gratis vanaf ${euro(deliveryFreeFromCents!)}` : ""}`
-                              : "gratis"
-                          }).`,
-                          freeFromApplies && missingForFree === 0 ? "Je bestelling wordt gratis bezorgd!" : "",
-                          deliveryPostcodes.trim() ? `Alleen in postcodegebied ${deliveryPostcodes.trim()}.` : "",
-                        ]
-                          .filter(Boolean)
-                          .join("\n"),
-                      ],
-                    ] as const
-                  ).map(([value, label, info]) => (
-                    <label
-                      key={value}
-                      className={`flex cursor-pointer gap-3 rounded-xl border p-3 text-sm transition ${
-                        method === value ? "border-primary bg-primary/10" : "border-border"
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="deliveryMethod"
-                        value={value}
-                        checked={method === value}
-                        onChange={() => setMethod(value)}
-                        className="mt-0.5 size-4 shrink-0 accent-[var(--primary)]"
-                      />
-                      <span>
-                        <span className="block font-medium">{label}</span>
-                        <span className="block whitespace-pre-line text-muted-foreground">{info}</span>
-                      </span>
-                    </label>
-                  ))}
-                </div>
-                {delivery && (
-                  <div className="flex flex-col gap-2">
-                    <h3 className="text-sm font-medium">Bezorgadres</h3>
-                    <AddressFields lookup={lookupAddress} required onPostcodeChange={setPostcode} />
-                    {outsideArea && (
-                      <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
-                        Op deze postcode bezorgen we helaas niet. Kies voor afhalen.
-                      </p>
-                    )}
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          )}
 
           {/* bg-primary/text-primary-foreground i.p.v. de eerdere accent-kleuren: --accent
               wordt per event overschreven (bv. dit event zet 'm op een licht zilver) maar

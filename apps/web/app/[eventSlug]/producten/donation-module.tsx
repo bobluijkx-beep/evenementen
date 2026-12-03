@@ -135,7 +135,7 @@ export function DonationModule({
           )}
           {added && (
             <>
-              <span className="text-sm text-primary">{showCartLink ? "Toegevoegd!" : "Dank je wel!"}</span>
+              <span className="donation-text text-sm font-medium">{showCartLink ? "Toegevoegd!" : "Dank je wel!"}</span>
               {showCartLink && (
                 <Link href={href("/winkelwagen")} className={buttonVariants()}>
                   Naar de winkelwagen

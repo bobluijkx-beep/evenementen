@@ -8,6 +8,7 @@
     ".": "./src/index.ts",
     "./theme.css": "./src/theme.css",
     "./page-builder": "./src/page-builder/index.ts",
+    "./page-builder/rich-text": "./src/page-builder/rich-text.ts",
     "./email-builder": "./src/email-builder/index.ts",
     "./email-builder/server": "./src/email-builder/server.ts"
   },

@@ -197,6 +197,8 @@ model Event {
   onlineOrdersClosedMessage String?
   // Aftelklok "Online bestellen is nog x dagen en y uur mogelijk" tonen zolang het nog open is.
   showOrderCountdown        Boolean              @default(true)
+  // Aftelklok pas tonen vanaf dit moment (null = meteen zodra er een sluitingstijd is).
+  orderCountdownStartsAt    DateTime?
   // Uiterste reactiedatum voor kopers van een geannuleerd event: alleen informatief (keuzepagina,
   // {{deadline}} in de keuzemail) — er wordt niets automatisch op uitgevoerd, de admin start
   // de terugbetaling van niet-reageerders zelf.

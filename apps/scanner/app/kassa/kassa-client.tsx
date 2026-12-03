@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { openDB, type IDBPDatabase } from "idb";
+import { DonationIcon } from "@lions/ui";
 import { priceCart } from "@lions/core/pricing/cart";
 import type { TierGroupConfig } from "@lions/core/pricing/tiers";
 
@@ -287,7 +288,10 @@ export function KassaClient({
                 }}
                 className={`${big} min-h-20 justify-between gap-3 bg-rose-600 px-5 text-left text-white`}
               >
-                <span>♥ Donatie</span>
+                <span className="flex items-center gap-3">
+                  <DonationIcon className="size-10 shrink-0" />
+                  Donatie
+                </span>
                 <span className="text-base font-semibold opacity-90">
                   {donationCents > 0 ? euro(donationCents) : "bedrag kiezen"}
                 </span>

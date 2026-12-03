@@ -2,10 +2,11 @@
 
 import { useEventHref } from "../event-path-context";
 import Link from "next/link";
-import { Button, Card, CardContent, buttonVariants } from "@lions/ui";
+import { Button, Card, CardContent, DonationIcon, buttonVariants } from "@lions/ui";
 import { useCart } from "../cart-context";
 import { QuantityInput } from "../quantity-input";
 import { DonationModule } from "../producten/donation-module";
+import { ClosedMessage } from "../closed-message";
 
 export interface CartDonationProduct {
   id: string;
@@ -37,7 +38,10 @@ export function CartPageClient({
 
   const donationBlock = donation ? (
     <section className="mt-8 text-left">
-      <h2 className="mb-1 font-display text-xl">Wil je het goede doel extra steunen?</h2>
+      <h2 className="mb-1 flex items-center gap-3 font-display text-xl">
+        <DonationIcon className="size-10 shrink-0 text-[var(--donation-primary,var(--primary))]" />
+        Wil je het goede doel extra steunen?
+      </h2>
       <p className="mb-3 text-sm text-muted-foreground">
         Kies een bedrag of vul zelf een bedrag in. De hele opbrengst gaat naar de goede doelen van de Lionsclub.
       </p>
@@ -145,7 +149,7 @@ export function CartPageClient({
         </Link>
         {closedMessage && !donationOnly ? (
           <p className="mt-3 rounded-xl bg-amber-300 px-4 py-3 text-sm font-semibold whitespace-pre-line text-neutral-900">
-            {closedMessage}
+            <ClosedMessage text={closedMessage} />
             {donation && (
               <span className="mt-2 block font-normal">
                 Een donatie kan nog wel: verwijder de producten uit je winkelwagen en reken alleen de donatie af.

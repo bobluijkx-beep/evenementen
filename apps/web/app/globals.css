@@ -35,21 +35,29 @@ html {
    opnieuw op dit ene blok, exact zoals .dark dat voor de hele pagina doet. Elk gedeeld
    component daarbinnen (Card/Button/Input/Label/...) pakt daardoor vanzelf de lichte
    kleuren, ongeacht het (soms donkere) thema van het event eromheen. */
+/* Per evenement een eigen kleur voor dit blok: admin → Evenementen → Huisstijl → "Kleur donatieblok" zet de
+   --donation-*-variabelen (packages/core/src/utils/event-theme-style.ts); zonder die instelling de
+   standaard groenblauwe kleuren hieronder. */
 .donation-card-light {
   --background: oklch(0.985 0.006 195);
   --foreground: oklch(0.24 0.03 220);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.24 0.03 220);
-  --primary: oklch(0.55 0.1 180);
-  --primary-foreground: oklch(1 0 0);
-  --secondary: oklch(0.94 0.03 180);
+  --primary: var(--donation-primary, oklch(0.55 0.1 180));
+  --primary-foreground: var(--donation-primary-foreground, oklch(1 0 0));
+  --secondary: var(--donation-soft, oklch(0.94 0.03 180));
   --secondary-foreground: oklch(0.4 0.08 180);
   --muted: oklch(0.955 0.008 195);
   --muted-foreground: oklch(0.5 0.02 210);
-  --accent: oklch(0.94 0.03 180);
+  --accent: var(--donation-soft, oklch(0.94 0.03 180));
   --accent-foreground: oklch(0.4 0.08 180);
   --destructive: oklch(0.58 0.22 25);
   --border: oklch(0.9 0.012 195);
   --input: oklch(0.9 0.012 195);
-  --ring: oklch(0.55 0.1 180);
+  --ring: var(--donation-primary, oklch(0.55 0.1 180));
+}
+
+/* Tekst in de donatiekleur (bv. "Toegevoegd!"), leesbaar op het witte blok. */
+.donation-text {
+  color: var(--donation-text, var(--primary));
 }

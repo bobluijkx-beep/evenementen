@@ -2,7 +2,7 @@
 
 import { createContext, useContext } from "react";
 
-const EventBasePathContext = createContext<string | null>(null);
+export const EventBasePathContext = createContext<string | null>(null);
 
 /** Geeft het link-voorvoegsel van het evenement door aan client-componenten (zie
  * lib/event-path.ts getEventBasePath): "" op het eigen domein, "/<slug>" op het hoofddomein. */

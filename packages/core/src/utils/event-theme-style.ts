@@ -48,6 +48,25 @@ function str(value: unknown): string | undefined {
   return typeof value === "string" && value ? value : undefined;
 }
 
+/** Eigen kleur van het donatieblok (Event.theme.donationColor, hex): zet de --donation-*-variabelen die
+ * .donation-card-light (apps/web/app/globals.css) gebruikt. Zonder kleur blijft het blok standaard groenblauw.
+ * Tekst op de knoppen wordt donker op een lichte kleur (bv. geel) en wit op een donkere. */
+function donationStyleVars(themeRaw: Record<string, unknown>): Record<string, string> {
+  const hex = str(themeRaw.donationColor);
+  if (!hex || !/^#[0-9a-f]{6}$/i.test(hex)) return {};
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+  const lin = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  const luminance = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+  const light = luminance > 0.4;
+  return {
+    "--donation-primary": hex,
+    "--donation-primary-foreground": light ? "oklch(0.22 0.03 260)" : "oklch(1 0 0)",
+    "--donation-soft": `color-mix(in oklch, ${hex} 18%, white)`,
+    // Tekst in de donatiekleur op wit (bv. "Dank je wel!"): bij een lichte kleur flink donkerder, anders onleesbaar.
+    "--donation-text": light ? `color-mix(in oklch, ${hex} 45%, black)` : hex,
+  };
+}
+
 /** Leidt de per-event huisstijl (Event.theme, vrije-vorm JSON) af tot toepasbare
  * CSS-vars — gedeeld door [eventSlug]/layout.tsx en (site)/layout.tsx (de laatste past
  * 'm toe op HOME_EVENT_SLUG, zie lib/site-config.ts, zodat de niet-event-gebonden
@@ -58,7 +77,7 @@ export function getEventThemeStyle(theme: unknown): EventThemeStyle {
   if (preset) {
     // Een preset bepaalt alle kleuren en is altijd donker; de losse kleurvelden tellen dan niet.
     return {
-      style: { ...preset.style, ...fontStyleVars(themeRaw) },
+      style: { ...preset.style, ...fontStyleVars(themeRaw), ...donationStyleVars(themeRaw) },
       isDark: true,
       logoUrl: str(themeRaw.logoUrl),
       decoration: preset.decoration,
@@ -71,7 +90,7 @@ export function getEventThemeStyle(theme: unknown): EventThemeStyle {
   if (primaryColor) style["--primary"] = primaryColor;
   if (backgroundColor) style["--background"] = backgroundColor;
   if (accentColor) style["--accent"] = accentColor;
-  Object.assign(style, fontStyleVars(themeRaw));
+  Object.assign(style, fontStyleVars(themeRaw), donationStyleVars(themeRaw));
 
   return {
     style,

@@ -3,6 +3,7 @@ import { getActiveBundle, isOnlineOrderingClosed, onlineOrdersClosedMessage } fr
 import { Badge } from "@lions/ui";
 import { getPublicEvent } from "@/lib/get-event";
 import { AddToCartButton } from "../../[productId]/add-to-cart-button";
+import { ClosedMessage } from "../../../closed-message";
 
 export default async function BundleDetailPage({
   params,
@@ -41,7 +42,7 @@ export default async function BundleDetailPage({
           </Badge>
         ) : isOnlineOrderingClosed(event) ? (
           <p className="mt-4 rounded-xl bg-amber-300 px-4 py-3 text-sm font-semibold whitespace-pre-line text-neutral-900">
-            {onlineOrdersClosedMessage(event)}
+            <ClosedMessage text={onlineOrdersClosedMessage(event)} />
           </p>
         ) : (
           <AddToCartButton

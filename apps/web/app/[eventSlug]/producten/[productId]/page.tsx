@@ -13,6 +13,7 @@ import { getPublicEvent } from "@/lib/get-event";
 import { eventHref, getEventBasePath } from "@/lib/event-path";
 import { AddToCartButton } from "./add-to-cart-button";
 import { ProductGrid } from "../product-grid";
+import { ClosedMessage } from "../../closed-message";
 
 const euro = (cents: number) => `€${(cents / 100).toFixed(2).replace(".", ",")}`;
 
@@ -125,7 +126,7 @@ export default async function ProductDetailPage({
               <Badge variant="secondary">Uitverkocht</Badge>
             ) : isOnlineOrderingClosed(event) ? (
               <p className="rounded-xl bg-amber-300 px-4 py-3 text-sm font-semibold whitespace-pre-line text-neutral-900">
-                {onlineOrdersClosedMessage(event)}
+                <ClosedMessage text={onlineOrdersClosedMessage(event)} />
               </p>
             ) : (
               <AddToCartButton

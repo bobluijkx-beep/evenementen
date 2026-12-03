@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Clock, Store } from "lucide-react";
 import { formatTimeLeft } from "@lions/core/utils/online-orders";
+import { ClosedMessage } from "./closed-message";
 
 /** Balk onder de kopregel op elke pagina van het evenement:
  * - online bestellen gesloten: het ingestelde bericht (bv. "… de kraam is wel open t/m …");
@@ -15,11 +16,14 @@ export function OnlineOrdersNotice({
   closed,
   closedMessage,
   showCountdown,
+  countdownStartsAt = null,
 }: {
   closeAt: string | null;
   closed: boolean;
   closedMessage: string;
   showCountdown: boolean;
+  /** Aftelklok pas tonen vanaf dit moment (admin → Evenementen); null = meteen. */
+  countdownStartsAt?: string | null;
 }) {
   const router = useRouter();
   // Pas na het laden in de browser rekenen (geen verschil tussen server- en browsertijd bij hydratie).
@@ -52,13 +56,16 @@ export function OnlineOrdersNotice({
       <div className="bg-amber-300 px-4 py-3 text-center text-sm font-semibold text-neutral-900 sm:text-base">
         <span className="inline-flex items-center gap-2">
           <Store aria-hidden className="size-5 shrink-0" />
-          <span className="text-balance whitespace-pre-line">{closedMessage}</span>
+          <span className="text-balance">
+            <ClosedMessage text={closedMessage} />
+          </span>
         </span>
       </div>
     );
   }
 
   if (!closeAt || !showCountdown || now === null) return null;
+  if (countdownStartsAt && now < new Date(countdownStartsAt).getTime()) return null;
   const left = new Date(closeAt).getTime() - now;
   if (left <= 0) return null;
 

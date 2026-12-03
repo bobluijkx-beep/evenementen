@@ -44,6 +44,7 @@ interface ParsedEventForm {
   onlineOrdersCloseAt: Date | null;
   onlineOrdersClosedMessage: string | null;
   showOrderCountdown: boolean;
+  orderCountdownStartsAt: Date | null;
   theme: Prisma.InputJsonValue;
 }
 
@@ -78,6 +79,7 @@ function parseEventForm(formData: FormData): ParsedEventForm | { error: string }
     .trim()
     .slice(0, 500);
   const showOrderCountdown = formData.get("showOrderCountdown") === "true";
+  const orderCountdownStartsAtRaw = String(formData.get("orderCountdownStartsAt") ?? "").trim();
   const primaryColor = String(formData.get("primaryColor") ?? "").trim();
   // Alleen meesturen als expliciet aangevinkt — zie de toelichting bij het checkbox-veld
   // in event-form-fields.tsx. Ongevinkt = geen override, de pagina valt terug op de
@@ -85,6 +87,9 @@ function parseEventForm(formData: FormData): ParsedEventForm | { error: string }
   const useBackgroundColor = formData.get("useBackgroundColor") === "true";
   const backgroundColor = useBackgroundColor ? String(formData.get("backgroundColor") ?? "").trim() : "";
   const accentColor = String(formData.get("accentColor") ?? "").trim();
+  const donationColorRaw =
+    formData.get("useDonationColor") === "true" ? String(formData.get("donationColor") ?? "").trim() : "";
+  const donationColor = /^#[0-9a-f]{6}$/i.test(donationColorRaw) ? donationColorRaw : "";
   const dark = formData.get("dark") === "true" ? "true" : "";
   // Kant-en-klaar thema (zie apps/web/lib/event-theme-style.ts); leeg = de eigen kleuren hieronder.
   const preset = ["oud-en-nieuw"].includes(String(formData.get("preset") ?? "")) ? String(formData.get("preset")) : "";
@@ -134,7 +139,8 @@ function parseEventForm(formData: FormData): ParsedEventForm | { error: string }
     onlineOrdersCloseAt: onlineOrdersCloseAtRaw ? parseAmsterdamDatetimeLocal(onlineOrdersCloseAtRaw) : null,
     onlineOrdersClosedMessage: onlineOrdersClosedMessage || null,
     showOrderCountdown,
-    theme: { primaryColor, backgroundColor, accentColor, dark, preset, fontHeading, fontBody },
+    orderCountdownStartsAt: orderCountdownStartsAtRaw ? parseAmsterdamDatetimeLocal(orderCountdownStartsAtRaw) : null,
+    theme: { primaryColor, backgroundColor, accentColor, donationColor, dark, preset, fontHeading, fontBody },
   };
 }
 

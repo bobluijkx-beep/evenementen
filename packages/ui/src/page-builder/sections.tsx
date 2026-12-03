@@ -15,6 +15,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "../lib/cn";
+import { DonationIcon } from "../components/donation-icon";
 
 /* Secties van de paginabouwer (config.tsx). Bewust zonder hooks of browser-API's, zodat ze zowel op
  * de server (de publieke site, Puck <Render>) als in de editor (admin) renderen. Alle kleuren via de
@@ -124,7 +125,7 @@ export function normalizeAnchor(value: unknown): string {
 
 /** Eén regel tekst met eenvoudige opmaak: [linktekst](/producten), [tekst](#anker) of
  * [tekst](https://...), en **vet**. Alles verder is gewone tekst (geen HTML). */
-function InlineText({ line, basePath }: { line: string; basePath?: string }) {
+export function InlineText({ line, basePath }: { line: string; basePath?: string }) {
   const out: ReactNode[] = [];
   const pattern = /\[([^\]]+)\]\(([^)\s]+)\)|\*\*(.+?)\*\*/g;
   let last = 0;
@@ -561,6 +562,7 @@ export function DonationSection(
   return (
     <Section background={background}>
       <div className="mx-auto max-w-2xl text-center">
+        <DonationIcon className="mx-auto mb-4 size-16 text-[var(--donation-primary,var(--primary))]" />
         <Eyebrow text={props.eyebrow} background={background} center />
         {props.title && <h2 className={cn(headingClass, "text-3xl sm:text-4xl")}>{props.title}</h2>}
         {props.text && (
