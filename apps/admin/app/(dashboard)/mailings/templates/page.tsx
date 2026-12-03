@@ -81,10 +81,10 @@ export default async function MailingTemplatesPage() {
                   <TableCell>
                     <div className="flex items-center gap-2">
                       <Link
-                        href={`/emailbouwer/mailing/${t.id}`}
+                        href={t.design ? `/emailbouwer/mailing/${t.id}` : `/mailings/templates/${t.id}`}
                         className={buttonVariants({ size: "sm", variant: "outline" })}
                       >
-                        Bewerken in e-mailbouwer
+                        {t.design ? "Bewerken in e-mailbouwer" : "Bewerken (HTML)"}
                       </Link>
                       <DuplicateTemplateButton id={t.id} name={t.name} />
                       <RenameTemplateButton id={t.id} name={t.name} />
