@@ -100,7 +100,7 @@ export default async function CancellationChoicePage({
                 <p className="text-xs text-muted-foreground">
                   Een terugbetaling gaat naar de rekening waarmee je hebt betaald en kan enkele werkdagen duren.
                   {notice.event.cancellationDeadline
-                    ? ` Maak jouw keuze uiterlijk ${formatDeadline(notice.event.cancellationDeadline)}; kies je niet, dan storten we het bedrag daarna terug.`
+                    ? ` Maak de keuze uiterlijk ${formatDeadline(notice.event.cancellationDeadline)}; kies je niet, dan storten we het bedrag daarna terug.`
                     : " Kies je niet, dan storten we het bedrag na de deadline terug."}
                 </p>
               </>
