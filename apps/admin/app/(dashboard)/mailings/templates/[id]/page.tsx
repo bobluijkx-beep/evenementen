@@ -13,7 +13,15 @@ export default async function EditMailingTemplatePage({ params }: { params: Prom
   const [template, layouts, customPlaceholders] = await Promise.all([
     prisma.mailingTemplate.findUnique({
       where: { id },
-      select: { id: true, organizationId: true, name: true, subject: true, bodyHtml: true, layoutId: true, eventId: true },
+      select: {
+        id: true,
+        organizationId: true,
+        name: true,
+        subject: true,
+        bodyHtml: true,
+        layoutId: true,
+        eventId: true,
+      },
     }),
     prisma.emailLayout.findMany({
       where: { organizationId: actor.organizationId },

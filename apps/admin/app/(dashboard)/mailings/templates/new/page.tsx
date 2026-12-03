@@ -26,11 +26,7 @@ export default async function NewMailingTemplatePage() {
         <CardTitle>Nieuwe mailing-template</CardTitle>
       </CardHeader>
       <CardContent>
-        <TemplateForm
-          layouts={layouts}
-          customPlaceholderKeys={customPlaceholders.map((p) => p.key)}
-          events={events}
-        />
+        <TemplateForm layouts={layouts} customPlaceholderKeys={customPlaceholders.map((p) => p.key)} events={events} />
       </CardContent>
     </Card>
   );

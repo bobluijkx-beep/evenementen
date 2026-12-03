@@ -26,14 +26,26 @@ export async function saveTemplate(_prevState: TemplateActionState, formData: Fo
   if (!bodyHtml.trim()) return { error: "Vul een inhoud in." };
 
   const eventId = eventIdRaw
-    ? ((await prisma.event.findFirst({ where: { id: eventIdRaw, organizationId: actor.organizationId }, select: { id: true } }))?.id ?? null)
+    ? ((
+        await prisma.event.findFirst({
+          where: { id: eventIdRaw, organizationId: actor.organizationId },
+          select: { id: true },
+        })
+      )?.id ?? null)
     : null;
 
   if (id) {
     const existing = await prisma.mailingTemplate.findUnique({ where: { id } });
     if (!existing || existing.organizationId !== actor.organizationId) return { error: "Template niet gevonden." };
 
-    await prisma.mailingTemplate.update({ where: { id }, data: { name, subject, bodyHtml, layoutId, eventId, design: Prisma.DbNull } });
+    // Ontwerp uit de e-mailbouwer alleen loslaten als de HTML zelf is aangepast; bij alleen een andere
+    // naam, onderwerp of lay-out blijft het ontwerp (met het nieuwe onderwerp) bewaard.
+    const keepDesign = existing.design !== null && bodyHtml === existing.bodyHtml;
+    const design = keepDesign ? withSubject(existing.design, subject) : Prisma.DbNull;
+    await prisma.mailingTemplate.update({
+      where: { id },
+      data: { name, subject, bodyHtml, layoutId, eventId, design },
+    });
     await logAudit({
       organizationId: actor.organizationId,
       actorUserId: actor.id,
@@ -59,16 +71,28 @@ export async function saveTemplate(_prevState: TemplateActionState, formData: Fo
   redirect("/mailings/templates");
 }
 
+/** Onderwerp ook in het ontwerp van de e-mailbouwer zetten (daar staat het in root.props.subject). */
+function withSubject(design: Prisma.JsonValue, subject: string): Prisma.InputJsonValue {
+  const d = (design ?? {}) as { root?: { props?: Record<string, unknown> } };
+  return { ...d, root: { ...d.root, props: { ...d.root?.props, subject } } } as Prisma.InputJsonValue;
+}
+
+/** Kopie van een template (bv. de vorige nieuwsbrief als basis voor een nieuwe); een ontworpen kopie
+ * opent meteen in de e-mailbouwer. */
 export async function duplicateTemplate(formData: FormData): Promise<void> {
   const actor = await requireStaffRole(["ADMIN", "EDITOR"]);
   const id = String(formData.get("id") ?? "");
   const existing = await prisma.mailingTemplate.findUnique({ where: { id } });
   if (!existing || existing.organizationId !== actor.organizationId) return;
+  const name =
+    String(formData.get("name") ?? "")
+      .trim()
+      .slice(0, 120) || `${existing.name} (kopie)`;
 
-  await prisma.mailingTemplate.create({
+  const created = await prisma.mailingTemplate.create({
     data: {
       organizationId: actor.organizationId,
-      name: `${existing.name} (kopie)`,
+      name,
       subject: existing.subject,
       bodyHtml: existing.bodyHtml,
       layoutId: existing.layoutId,
@@ -83,9 +107,31 @@ export async function duplicateTemplate(formData: FormData): Promise<void> {
     action: "mailing_template_duplicated",
     entityType: "mailing_template",
     entityId: id,
-    metadata: { name: existing.name },
+    metadata: { name: existing.name, copyId: created.id, copyName: name },
   });
 
+  revalidatePath("/mailings/templates");
+  redirect(existing.design ? `/emailbouwer/mailing/${created.id}` : `/mailings/templates/${created.id}`);
+}
+
+/** Alleen de naam wijzigen (ontwerp en inhoud blijven ongemoeid). */
+export async function renameTemplate(formData: FormData): Promise<void> {
+  const actor = await requireStaffRole(["ADMIN", "EDITOR"]);
+  const id = String(formData.get("id") ?? "");
+  const name = String(formData.get("name") ?? "")
+    .trim()
+    .slice(0, 120);
+  const existing = await prisma.mailingTemplate.findUnique({ where: { id } });
+  if (!name || !existing || existing.organizationId !== actor.organizationId) return;
+  await prisma.mailingTemplate.update({ where: { id }, data: { name } });
+  await logAudit({
+    organizationId: actor.organizationId,
+    actorUserId: actor.id,
+    action: "mailing_template_renamed",
+    entityType: "mailing_template",
+    entityId: id,
+    metadata: { from: existing.name, to: name },
+  });
   revalidatePath("/mailings/templates");
 }
 

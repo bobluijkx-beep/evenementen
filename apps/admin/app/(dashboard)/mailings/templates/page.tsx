@@ -9,11 +9,10 @@ import {
   TableRow,
   TableHead,
   TableCell,
-  Button,
   buttonVariants,
 } from "@lions/ui";
 import { requireStaffRole } from "@/lib/require-role";
-import { duplicateTemplate } from "./actions";
+import { DuplicateTemplateButton, RenameTemplateButton } from "./template-name-buttons";
 import { DeleteTemplateButton } from "./delete-template-button";
 
 export default async function MailingTemplatesPage() {
@@ -27,6 +26,7 @@ export default async function MailingTemplatesPage() {
       name: true,
       subject: true,
       updatedAt: true,
+      design: true,
       event: { select: { name: true, isVisible: true } },
     },
   });
@@ -67,7 +67,11 @@ export default async function MailingTemplatesPage() {
               {templates.map((t) => (
                 <TableRow key={t.id}>
                   <TableCell>
-                    <Link href={`/mailings/templates/${t.id}`} className="text-primary hover:underline">
+                    {/* Ontworpen in de e-mailbouwer: daar ook bewerken (het HTML-formulier zou het ontwerp loslaten). */}
+                    <Link
+                      href={t.design ? `/emailbouwer/mailing/${t.id}` : `/mailings/templates/${t.id}`}
+                      className="text-primary hover:underline"
+                    >
                       {t.name}
                     </Link>
                   </TableCell>
@@ -80,14 +84,10 @@ export default async function MailingTemplatesPage() {
                         href={`/emailbouwer/mailing/${t.id}`}
                         className={buttonVariants({ size: "sm", variant: "outline" })}
                       >
-                        E-mailbouwer
+                        Bewerken in e-mailbouwer
                       </Link>
-                      <form action={duplicateTemplate}>
-                        <input type="hidden" name="id" value={t.id} />
-                        <Button type="submit" variant="outline" size="sm">
-                          Kopiëren
-                        </Button>
-                      </form>
+                      <DuplicateTemplateButton id={t.id} name={t.name} />
+                      <RenameTemplateButton id={t.id} name={t.name} />
                       {actor.role === "ADMIN" && <DeleteTemplateButton id={t.id} name={t.name} />}
                     </div>
                   </TableCell>
