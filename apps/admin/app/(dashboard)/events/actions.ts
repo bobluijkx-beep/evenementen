@@ -218,16 +218,21 @@ export async function updateEvent(_prevState: EventActionState, formData: FormDa
     const existing = await prisma.event.findUnique({ where: { id }, select: { theme: true } });
     const existingTheme = (existing?.theme as Record<string, unknown> | null) ?? {};
 
+    // Nieuw bestand gaat voor; anders "Verwijderen" aangevinkt (leeg), anders het bestaande houden.
     const heroImageUrl = heroImage
       ? await uploadEventHeroImage(id, heroImage)
-      : typeof existingTheme.heroImageUrl === "string"
-        ? existingTheme.heroImageUrl
-        : undefined;
+      : formData.get("heroImageRemove") === "on"
+        ? undefined
+        : typeof existingTheme.heroImageUrl === "string"
+          ? existingTheme.heroImageUrl
+          : undefined;
     const logoUrl = logo
       ? await uploadEventLogoImage(id, logo)
-      : typeof existingTheme.logoUrl === "string"
-        ? existingTheme.logoUrl
-        : undefined;
+      : formData.get("logoRemove") === "on"
+        ? undefined
+        : typeof existingTheme.logoUrl === "string"
+          ? existingTheme.logoUrl
+          : undefined;
 
     await prisma.event.update({
       where: { id },

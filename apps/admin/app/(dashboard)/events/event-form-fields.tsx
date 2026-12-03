@@ -449,6 +449,12 @@ export function EventFormFields({
             // eslint-disable-next-line @next/next/no-img-element
             <img src={d.logoUrl} alt="" className="mb-1 h-16 w-auto rounded-md border border-input bg-black/20 p-1" />
           )}
+          {d.logoUrl && (
+            <label className="mb-1 flex items-center gap-2 text-sm">
+              <input type="checkbox" name="logoRemove" className="size-4" />
+              Logo verwijderen
+            </label>
+          )}
           <input id="logo" type="file" name="logo" accept="image/*" className="w-full max-w-md text-sm" />
           <p className="text-xs text-muted-foreground">Verschijnt gecentreerd onderaan de hero.</p>
         </div>
@@ -461,6 +467,12 @@ export function EventFormFields({
               alt=""
               className="mb-1 h-20 w-full max-w-md rounded-md border border-input object-cover"
             />
+          )}
+          {d.heroImageUrl && (
+            <label className="mb-1 flex items-center gap-2 text-sm">
+              <input type="checkbox" name="heroImageRemove" className="size-4" />
+              Hero-afbeelding verwijderen
+            </label>
           )}
           <input id="heroImage" type="file" name="heroImage" accept="image/*" className="w-full max-w-md text-sm" />
           <p className="text-xs text-muted-foreground">
