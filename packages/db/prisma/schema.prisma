@@ -52,6 +52,8 @@ enum EmailTemplateType {
   CANCELLATION_REFUND
   CANCELLATION_PARTIAL
   CANCELLATION_DONATE
+  // Bevestiging van een bestelling met alleen een donatie (geen producten), zie order-confirmation.ts.
+  DONATION_CONFIRMATION
 }
 
 enum ProductKind {

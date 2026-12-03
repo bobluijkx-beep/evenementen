@@ -3,7 +3,14 @@ import type { Data } from "@puckeditor/core";
 /* Startontwerpen voor de e-mailbouwer, met placeholders die bij het versturen worden ingevuld. */
 
 export type EmailStarterKind =
-  "order-product" | "order-tickets" | "payment-failed" | "cancelled" | "cancellation" | "mailing" | "empty";
+  | "order-product"
+  | "order-tickets"
+  | "donation"
+  | "payment-failed"
+  | "cancelled"
+  | "cancellation"
+  | "mailing"
+  | "empty";
 
 let seq = 0;
 const b = (type: string, props: Record<string, unknown>) => ({ type, props: { id: `${type}-${++seq}`, ...props } });
@@ -42,6 +49,20 @@ export function emailStarter(
         b("Button", { label: "Naar de webshop", link: opts.eventUrl, align: "left" }),
         b("Divider", {}),
         footer,
+      );
+      break;
+    case "donation":
+      content.push(
+        b("Heading", { text: "Hartelijk dank voor je donatie, {{voornaam}}!", size: "large", align: "left" }),
+        b("Text", {
+          text: "Je donatie van **{{donatie_bedrag}}** is in goede orde ontvangen.\n\nMet jouw gift steunt Lionsclub Voorschoten de goede doelen. Daar zijn we je heel dankbaar voor!",
+          align: "left",
+        }),
+        b("Text", { text: "Met vriendelijke groet,\nLionsclub Voorschoten", align: "left" }),
+        b("Divider", {}),
+        b("SmallPrint", {
+          text: "Kenmerk van je donatie: {{bestelnummer}}. Je ontvangt deze e-mail omdat je een donatie hebt gedaan via {{event_naam}}. {{afmeldlink}}",
+        }),
       );
       break;
     case "order-tickets":

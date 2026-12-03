@@ -4,6 +4,16 @@ import type { RenderableTemplate } from "./template-engine";
 /** Fallback zolang er nog geen EmailTemplate-rij voor dit event/type bestaat (de
  * bewerkbare templates + editor zijn onderdeel van fase 2). */
 export const defaultEmailTemplates: Record<EmailTemplateType, RenderableTemplate> = {
+  DONATION_CONFIRMATION: {
+    subject: "Bedankt voor je donatie",
+    bodyHtml: `
+      <p>Beste {{voornaam}},</p>
+      <p>Hartelijk dank voor je donatie van <strong>{{donatie_bedrag}}</strong>! Je betaling is gelukt.</p>
+      <p>Met jouw gift steunt Lionsclub Voorschoten de goede doelen. Daar zijn we je heel dankbaar voor.</p>
+      <p>Met vriendelijke groet,<br/>Lionsclub Voorschoten</p>
+      <p style="margin-top:24px;font-size:12px;color:#8a8a8d;">Kenmerk van je donatie: {{bestelnummer}}. Wil je geen e-mails meer van ons ontvangen? {{afmeldlink}}.</p>
+    `.trim(),
+  },
   ORDER_CONFIRMATION: {
     subject: "Je bestelling voor {{event_naam}}",
     bodyHtml: `

@@ -205,6 +205,8 @@ export async function renderOrderEmail(
       // Alle bestelde artikelen (incl. donaties) elk op een eigen regel, en het totaal.
       bestelling: orderLinesTableHtml(order) + (templateHasThanks ? "" : donationThanks),
       donatie_bedankje: donationThanks,
+      // Gedoneerd bedrag (bv. "€25,00"), vooral voor de bedankmail bij alleen een donatie.
+      donatie_bedrag: `€${(donationCents / 100).toFixed(2).replace(".", ",")}`,
       bestelnummer: shortOrderNumber(order.id),
       // Bij bezorgen staat hier het bezorgadres i.p.v. de afhaalinformatie, zodat bestaande templates
       // met {{afhaalinfo}} vanzelf kloppen. Witregel tussen de kop en het adres.
@@ -280,7 +282,12 @@ export async function sendOrderConfirmationEmail(orderId: string): Promise<void>
     },
   });
 
-  const { subject, bodyHtml } = await renderOrderEmail(order, "ORDER_CONFIRMATION");
+  // Alleen een donatie (geen producten of tickets): een eigen bedankmail i.p.v. de orderbevestiging.
+  const donationOnly = order.items.length > 0 && order.items.every((item) => item.product.kind === "DONATION");
+  const { subject, bodyHtml } = await renderOrderEmail(
+    order,
+    donationOnly ? "DONATION_CONFIRMATION" : "ORDER_CONFIRMATION",
+  );
   const lines = merchandiseLines(order);
 
   const productNameById = new Map(order.items.map((item) => [item.productId, item.product.name]));

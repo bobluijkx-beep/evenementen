@@ -12,6 +12,7 @@ export interface SaveTemplateState {
 
 const VALID_TYPES: EmailTemplateType[] = [
   "ORDER_CONFIRMATION",
+  "DONATION_CONFIRMATION",
   "PAYMENT_FAILED",
   "PAYMENT_REMINDER",
   "CANCELLED",
@@ -20,10 +21,7 @@ const VALID_TYPES: EmailTemplateType[] = [
   "CANCELLATION_DONATE",
 ];
 
-export async function saveEmailTemplate(
-  _prevState: SaveTemplateState,
-  formData: FormData,
-): Promise<SaveTemplateState> {
+export async function saveEmailTemplate(_prevState: SaveTemplateState, formData: FormData): Promise<SaveTemplateState> {
   const actor = await requireStaffRole(["ADMIN", "EDITOR"]);
 
   const eventId = String(formData.get("eventId") ?? "");

@@ -22,6 +22,7 @@ export const ORDER_TEMPLATE_PLACEHOLDERS = [
   "merchandise",
   "songverzoek",
   "donatie_bedankje",
+  "donatie_bedrag",
   "afmeldlink",
 ] as const;
 

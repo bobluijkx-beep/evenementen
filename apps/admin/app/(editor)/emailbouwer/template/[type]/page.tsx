@@ -12,6 +12,7 @@ export const metadata = { title: "E-mailbouwer — Lionsclub Voorschoten" };
 
 const LABELS: Record<string, string> = {
   ORDER_CONFIRMATION: "Orderbevestiging",
+  DONATION_CONFIRMATION: "Bedankmail donatie",
   PAYMENT_FAILED: "Betaling mislukt",
   PAYMENT_REMINDER: "Betaalherinnering",
   CANCELLED: "Bestelling geannuleerd",
@@ -44,11 +45,13 @@ export default async function TemplateEmailBuilderPage({
       ? hasTickets
         ? "order-tickets"
         : "order-product"
-      : type === "PAYMENT_FAILED" || type === "PAYMENT_REMINDER"
-        ? "payment-failed"
-        : type === "CANCELLED"
-          ? "cancelled"
-          : "cancellation";
+      : type === "DONATION_CONFIRMATION"
+        ? "donation"
+        : type === "PAYMENT_FAILED" || type === "PAYMENT_REMINDER"
+          ? "payment-failed"
+          : type === "CANCELLED"
+            ? "cancelled"
+            : "cancellation";
   const accent = defaultAccentFor(event.theme);
   const initialData =
     (existing?.design as Data | null | undefined) ??

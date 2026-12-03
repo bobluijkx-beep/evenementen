@@ -9,6 +9,7 @@ import { EmailTemplateForm } from "../email-template-form";
 
 const VALID_TYPES: EmailTemplateType[] = [
   "ORDER_CONFIRMATION",
+  "DONATION_CONFIRMATION",
   "PAYMENT_FAILED",
   "PAYMENT_REMINDER",
   "CANCELLED",

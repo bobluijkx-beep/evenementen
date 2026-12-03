@@ -85,8 +85,16 @@ export async function startCheckout(formData: FormData): Promise<void> {
   if (!eventId || !buyerName || !buyerEmail || (items.length === 0 && bundleItems.length === 0)) {
     redirect(checkoutPage("stock"));
   }
-  // Telefoonnummer is altijd verplicht (ook bij afhalen), zodat we de koper kunnen bereiken.
-  if (!buyerPhone) redirect(checkoutPage("phone"));
+  // Telefoonnummer is verplicht (ook bij afhalen), zodat we de koper kunnen bereiken — behalve bij alleen een
+  // donatie (niets af te halen of te bezorgen). Of het écht alleen donaties zijn, bepaalt de database.
+  const donationOnly =
+    bundleItems.length === 0 &&
+    items.length > 0 &&
+    (await prisma.product.count({
+      where: { id: { in: items.map((i) => i.productId) }, eventId, kind: "DONATION" },
+    })) === new Set(items.map((i) => i.productId)).size;
+  if (!buyerPhone && phoneRaw) redirect(checkoutPage("phone"));
+  if (!buyerPhone && !donationOnly) redirect(checkoutPage("phone"));
 
   // Bezorgen: een volledig adres is dan verplicht (de bezorger moet je kunnen vinden). createOrder() controleert nog of bezorgen voor dit evenement aan staat.
   let delivery: DeliveryAddress | null = null;

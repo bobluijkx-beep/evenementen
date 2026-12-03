@@ -247,7 +247,8 @@ export function CheckoutForm({
                 <Input id="buyerEmail" name="buyerEmail" type="email" autoComplete="email" required />
               </div>
               <div className="flex flex-col gap-2">
-                <Label htmlFor="buyerPhone">Telefoonnummer</Label>
+                {/* Bij alleen een donatie is er niets af te halen of te bezorgen: telefoonnummer optioneel. */}
+                <Label htmlFor="buyerPhone">Telefoonnummer{donationOnly ? " (optioneel)" : ""}</Label>
                 <Input
                   id="buyerPhone"
                   name="buyerPhone"
@@ -255,7 +256,7 @@ export function CheckoutForm({
                   autoComplete="tel"
                   inputMode="tel"
                   placeholder="06 12345678"
-                  required
+                  required={!donationOnly}
                   maxLength={20}
                 />
               </div>

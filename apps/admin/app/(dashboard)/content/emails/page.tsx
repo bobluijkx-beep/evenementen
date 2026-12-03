@@ -8,6 +8,7 @@ import { EventTabs } from "@/lib/event-tabs";
 
 const TYPES: { type: EmailTemplateType; label: string }[] = [
   { type: "ORDER_CONFIRMATION", label: "Orderbevestiging" },
+  { type: "DONATION_CONFIRMATION", label: "Bedankmail donatie (bestelling met alleen een donatie)" },
   { type: "PAYMENT_FAILED", label: "Betaling mislukt / geannuleerd" },
   { type: "PAYMENT_REMINDER", label: "Betaalherinnering (nog niet actief verstuurd)" },
   { type: "CANCELLED", label: "Bestelling geannuleerd" },
@@ -16,11 +17,7 @@ const TYPES: { type: EmailTemplateType; label: string }[] = [
   { type: "CANCELLATION_DONATE", label: "Evenement geannuleerd: bevestiging donatie" },
 ];
 
-export default async function EmailTemplatesPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ eventId?: string }>;
-}) {
+export default async function EmailTemplatesPage({ searchParams }: { searchParams: Promise<{ eventId?: string }> }) {
   const actor = await requireStaffRole(["ADMIN", "EDITOR"]);
   const { eventId } = await searchParams;
   const { events, selected: event } = await getSelectedEvent(actor, eventId);

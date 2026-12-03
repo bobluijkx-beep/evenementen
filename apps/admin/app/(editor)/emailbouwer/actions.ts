@@ -14,6 +14,7 @@ export interface EmailActionResult {
 
 const VALID_TYPES: EmailTemplateType[] = [
   "ORDER_CONFIRMATION",
+  "DONATION_CONFIRMATION",
   "PAYMENT_FAILED",
   "PAYMENT_REMINDER",
   "CANCELLED",
