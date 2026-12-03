@@ -2,6 +2,7 @@ import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage } from "pdf-lib";
 import QRCode from "qrcode";
+import { BRAND_BAND_HEIGHT, drawBrandBand, embedClubLogo } from "../brand/pdf-brand-band";
 
 /* Afhaalbewijs voor een productverkoop (bv. oliebollen): een pdf bij de orderbevestiging met een
  * ondertekende QR-code. De scanner-app (apps/scanner/app/api/checkin) herkent de code, toont wat er
@@ -118,7 +119,8 @@ export async function generatePickupPdf(params: {
   pdf.setTitle(`${isDelivery ? "Bezorgbewijs" : "Afhaalbewijs"} ${params.eventName}`);
   const font = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
-  const logo = await embedImage(pdf, params.logoUrl);
+  // Eigen eventlogo als dat is ingesteld, anders het Lions-logo (zelfde keuze als in de e-mail).
+  const logo = (await embedImage(pdf, params.logoUrl)) ?? (await embedClubLogo(pdf));
   const qrPng = await QRCode.toBuffer(signPickupToken(params.orderId), { margin: 1, width: 600 });
   const qr = await pdf.embedPng(qrPng);
 
@@ -130,8 +132,8 @@ export async function generatePickupPdf(params: {
       : [];
   const QR_SIZE = 190;
   const height =
+    BRAND_BAND_HEIGHT +
     MARGIN +
-    (logo ? 70 : 0) +
     110 + // titel, status, gegevens
     (params.lines.length + (isDelivery ? 1 : 0)) * 20 +
     60 + // totaal
@@ -140,15 +142,9 @@ export async function generatePickupPdf(params: {
     60 +
     MARGIN;
   const page = pdf.addPage([PAGE_WIDTH, Math.max(560, height)]);
-  let y = page.getHeight() - MARGIN;
-
-  if (logo) {
-    const scale = Math.min(60 / logo.height, 160 / logo.width);
-    const w = logo.width * scale;
-    const h = logo.height * scale;
-    page.drawImage(logo, { x: MARGIN, y: y - h, width: w, height: h });
-    y -= h + 12;
-  }
+  // Bovenaan dezelfde zwarte merkbalk als in de e-mail: logo en "LIONSCLUB VOORSCHOTEN".
+  const bandBottom = drawBrandBand(page, { top: page.getHeight(), width: PAGE_WIDTH, logo, boldFont: bold });
+  let y = bandBottom - MARGIN;
 
   page.drawText(safe(params.eventName), { x: MARGIN, y: y - 18, size: 18, font: bold, color: TEXT });
   y -= 40;

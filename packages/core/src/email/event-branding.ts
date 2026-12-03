@@ -1,6 +1,7 @@
 import "server-only";
 import { readEventThemeAssets } from "../utils/event-theme";
 import { getImageDimensions } from "../utils/image-dimensions";
+import { clubLogoEmailHtml } from "../brand/club-logo";
 
 const LOGO_TARGET_HEIGHT = 56;
 const HERO_TARGET_WIDTH = 560;
@@ -30,7 +31,8 @@ export async function eventBrandingVars(theme: unknown): Promise<Record<string, 
     heroImageUrl ? getImageDimensions(heroImageUrl) : Promise.resolve(null),
   ]);
 
-  let event_logo_html = "";
+  // Zonder eigen eventlogo: het Lions-logo (boven "Lionsclub Voorschoten" in de kopbalk).
+  let event_logo_html = clubLogoEmailHtml();
   if (logoUrl) {
     const width = logoDimensions
       ? Math.round((logoDimensions.width / logoDimensions.height) * LOGO_TARGET_HEIGHT)

@@ -128,7 +128,7 @@ export function CheckoutForm({
           )}
           {error === "phone" && (
             <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
-              Vul een geldig telefoonnummer in (bij bezorgen is dat verplicht).
+              Vul een geldig telefoonnummer in.
             </p>
           )}
           {error === "address" && (
@@ -159,7 +159,7 @@ export function CheckoutForm({
                 <Input id="buyerEmail" name="buyerEmail" type="email" autoComplete="email" required />
               </div>
               <div className="flex flex-col gap-2">
-                <Label htmlFor="buyerPhone">Telefoonnummer{delivery ? "" : " (optioneel)"}</Label>
+                <Label htmlFor="buyerPhone">Telefoonnummer</Label>
                 <Input
                   id="buyerPhone"
                   name="buyerPhone"
@@ -167,7 +167,7 @@ export function CheckoutForm({
                   autoComplete="tel"
                   inputMode="tel"
                   placeholder="06 12345678"
-                  required={delivery}
+                  required
                   maxLength={20}
                 />
               </div>

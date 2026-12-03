@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Phone, ShoppingBag, Menu } from "lucide-react";
 import type { SiteLink } from "@lions/core/utils/event-site";
+import { CLUB_LOGO_PATH } from "@lions/core/brand/club-logo";
 import { useEventHref } from "./event-path-context";
 import { useCart } from "./cart-context";
 
@@ -46,9 +47,14 @@ export function StorefrontHeader({
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-2">
         <Link href={href()} className="flex min-w-0 items-center gap-3 font-display text-lg">
           {/* Bewust groter dan de tekstregel eromheen — anders is het logo onleesbaar klein. */}
-          {logoUrl && (
+          {logoUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={logoUrl} alt="" className="h-[64px] w-auto shrink-0 md:h-[82px]" />
+          ) : (
+            // Geen eigen eventlogo: het Lions-logo, zodat altijd zichtbaar is dat dit een actie van de
+            // Lionsclub is. De eventnaam blijft er (ook op mobiel) naast staan.
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={CLUB_LOGO_PATH} alt="Lionsclub Voorschoten" className="h-[48px] w-auto shrink-0 md:h-[60px]" />
           )}
           {/* Op mobiel is er naast het logo te weinig ruimte voor een lange eventnaam. */}
           <span className={logoUrl ? "hidden truncate sm:inline" : "truncate"}>{eventName}</span>

@@ -84,10 +84,10 @@ export async function startCheckout(formData: FormData): Promise<void> {
   if (!eventId || !buyerName || !buyerEmail || (items.length === 0 && bundleItems.length === 0)) {
     redirect(checkoutPage("stock"));
   }
-  if (phoneRaw && !buyerPhone) redirect(checkoutPage("phone"));
+  // Telefoonnummer is altijd verplicht (ook bij afhalen), zodat we de koper kunnen bereiken.
+  if (!buyerPhone) redirect(checkoutPage("phone"));
 
-  // Bezorgen: telefoonnummer en een volledig adres zijn dan verplicht (de bezorger moet je kunnen
-  // vinden en bellen). createOrder() controleert nog of bezorgen voor dit evenement aan staat.
+  // Bezorgen: een volledig adres is dan verplicht (de bezorger moet je kunnen vinden). createOrder() controleert nog of bezorgen voor dit evenement aan staat.
   let delivery: DeliveryAddress | null = null;
   if (wantsDelivery) {
     const postcode = normalizePostcode(String(formData.get("postcode") ?? ""));
@@ -98,7 +98,6 @@ export async function startCheckout(formData: FormData): Promise<void> {
     const city = String(formData.get("city") ?? "")
       .trim()
       .slice(0, 80);
-    if (!buyerPhone) redirect(checkoutPage("phone"));
     if (!postcode || !houseNumber || !street || !city) redirect(checkoutPage("address"));
     delivery = {
       postcode,

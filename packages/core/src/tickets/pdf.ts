@@ -1,12 +1,10 @@
 import "server-only";
 import { PDFDocument, StandardFonts, rgb, type PDFImage, type PDFFont, type PDFPage } from "pdf-lib";
 import QRCode from "qrcode";
+import { BRAND_BAND_HEIGHT, BRAND_DARK, drawBrandBand, embedClubLogo } from "../brand/pdf-brand-band";
 
 const PAGE_WIDTH = 420;
 const MIN_PAGE_HEIGHT = 640;
-const DARK_BG = rgb(0.04, 0.04, 0.04);
-const WHITE = rgb(1, 1, 1);
-const MUTED_LIGHT = rgb(0.78, 0.79, 0.82);
 const BODY_TEXT = rgb(0.1, 0.1, 0.1);
 const ACCENT_LINE = rgb(0.78, 0.79, 0.82);
 
@@ -36,9 +34,7 @@ async function embedImage(pdf: PDFDocument, url: string | undefined): Promise<PD
 }
 
 type ContentOp =
-  | { kind: "line"; text: string; size: number; bold?: boolean }
-  | { kind: "accent" }
-  | { kind: "gap"; amount: number };
+  { kind: "line"; text: string; size: number; bold?: boolean } | { kind: "accent" } | { kind: "gap"; amount: number };
 
 /** Bouwt de tekstblok-inhoud tussen kop en QR-code op als een lijst instructies i.p.v.
  * die meteen te tekenen, zodat exact dezelfde lijst zowel de benodigde hoogte kan meten
@@ -128,9 +124,11 @@ export async function generateTicketPdf(params: {
   const font = await pdf.embedFont(StandardFonts.Helvetica);
   const boldFont = await pdf.embedFont(StandardFonts.HelveticaBold);
 
-  const [hero, logo] = await Promise.all([embedImage(pdf, params.heroImageUrl), embedImage(pdf, params.logoUrl)]);
+  const [hero, eventLogo] = await Promise.all([embedImage(pdf, params.heroImageUrl), embedImage(pdf, params.logoUrl)]);
+  // Eigen eventlogo als dat is ingesteld, anders het Lions-logo (zelfde keuze als in de e-mail).
+  const logo = eventLogo ?? (await embedClubLogo(pdf));
 
-  const bandHeight = (hero ? 130 : 0) + 90;
+  const bandHeight = (hero ? 130 : 0) + BRAND_BAND_HEIGHT;
   const contentOps = buildContentOps(params);
   const contentHeight = measureContentHeight(contentOps);
   // De paginahoogte was voorheen een vaste 640pt, ongeacht hoeveel tekst (locatie,
@@ -160,22 +158,28 @@ export async function generateTicketPdf(params: {
   return pdf.save();
 }
 
-/** Tekent de donkere merkkop (zelfde `#0a0a0a` als de e-mailenvelop, layout.ts) bovenaan
- * het ticket: optioneel de sfeerfoto van het event (contain-fit, niet uitgerekt — een
- * band met een andere beeldverhouding dan de foto krijgt dan wat "letterboxing" die door
- * de donkere achtergrond heen niet opvalt), en daaronder het clublogo + de clubnaam.
- * Geeft de y-coördinaat van de onderkant van de kop terug, zodat de rest van het ticket
- * daar meteen op kan aansluiten. */
-function drawHeader(page: PDFPage, pageHeight: number, boldFont: PDFFont, hero: PDFImage | null, logo: PDFImage | null): number {
+/** Tekent de donkere merkkop bovenaan het ticket, zoals de kopbalk van de e-mail (email/layout.ts):
+ * optioneel de sfeerfoto van het event (contain-fit, niet uitgerekt — de donkere achtergrond vangt
+ * eventuele "letterboxing" op), en daaronder de merkbalk met logo en "LIONSCLUB VOORSCHOTEN"
+ * (brand/pdf-brand-band.ts). Geeft de y-coördinaat van de onderkant van de kop terug. */
+function drawHeader(
+  page: PDFPage,
+  pageHeight: number,
+  boldFont: PDFFont,
+  hero: PDFImage | null,
+  logo: PDFImage,
+): number {
   const photoAreaHeight = hero ? 130 : 0;
-  const brandStripHeight = 90;
-  const bandHeight = photoAreaHeight + brandStripHeight;
   const bandTop = pageHeight;
-  const bandBottom = pageHeight - bandHeight;
-
-  page.drawRectangle({ x: 0, y: bandBottom, width: PAGE_WIDTH, height: bandHeight, color: DARK_BG });
 
   if (hero) {
+    page.drawRectangle({
+      x: 0,
+      y: bandTop - photoAreaHeight,
+      width: PAGE_WIDTH,
+      height: photoAreaHeight,
+      color: BRAND_DARK,
+    });
     const inset = 14;
     const maxWidth = PAGE_WIDTH - inset * 2;
     const maxHeight = photoAreaHeight - inset;
@@ -190,38 +194,5 @@ function drawHeader(page: PDFPage, pageHeight: number, boldFont: PDFFont, hero: 
     });
   }
 
-  const stripCenterY = bandBottom + brandStripHeight / 2;
-  const clubName = "LIONSCLUB VOORSCHOTEN";
-
-  if (logo) {
-    const logoHeight = 34;
-    const logoWidth = (logo.width / logo.height) * logoHeight;
-    const nameSize = 9;
-    const nameWidth = boldFont.widthOfTextAtSize(clubName, nameSize);
-    page.drawImage(logo, {
-      x: (PAGE_WIDTH - logoWidth) / 2,
-      y: stripCenterY - logoHeight / 2 + 8,
-      width: logoWidth,
-      height: logoHeight,
-    });
-    page.drawText(clubName, {
-      x: (PAGE_WIDTH - nameWidth) / 2,
-      y: stripCenterY - logoHeight / 2 - 8,
-      size: nameSize,
-      font: boldFont,
-      color: MUTED_LIGHT,
-    });
-  } else {
-    const nameSize = 14;
-    const nameWidth = boldFont.widthOfTextAtSize(clubName, nameSize);
-    page.drawText(clubName, {
-      x: (PAGE_WIDTH - nameWidth) / 2,
-      y: stripCenterY - nameSize / 2,
-      size: nameSize,
-      font: boldFont,
-      color: WHITE,
-    });
-  }
-
-  return bandBottom;
+  return drawBrandBand(page, { top: bandTop - photoAreaHeight, width: PAGE_WIDTH, logo, boldFont });
 }

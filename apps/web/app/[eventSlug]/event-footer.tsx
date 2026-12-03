@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { EventSite } from "@lions/core/utils/event-site";
+import { CLUB_LOGO_PATH } from "@lions/core/brand/club-logo";
 import { eventHref } from "@/lib/event-path";
 
 /** Voettekst van een evenement (admin → Website): tekst, links en telefoon. */
@@ -43,9 +44,13 @@ export function EventFooter({ site, eventName, basePath }: { site: EventSite; ev
           </Link>
         </nav>
       </div>
-      <p className="border-t border-border py-4 text-center text-xs text-muted-foreground">
-        © {new Date().getFullYear()} Lionsclub Voorschoten
-      </p>
+      {/* Op elke pagina: duidelijk dat dit een actie van de Lionsclub Voorschoten is. */}
+      <div className="flex flex-col items-center gap-2 border-t border-border py-6 text-center">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={CLUB_LOGO_PATH} alt="" className="h-14 w-auto" />
+        <p className="text-sm font-medium">Een actie van Lionsclub Voorschoten</p>
+        <p className="text-xs text-muted-foreground">© {new Date().getFullYear()} Lionsclub Voorschoten</p>
+      </div>
     </footer>
   );
 }

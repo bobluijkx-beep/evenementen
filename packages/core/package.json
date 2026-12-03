@@ -13,6 +13,7 @@
     "./pricing/tiers": "./src/pricing/tiers.ts",
     "./utils/event-domain": "./src/utils/event-domain.ts",
     "./utils/event-site": "./src/utils/event-site.ts",
+    "./brand/club-logo": "./src/brand/club-logo.ts",
     "./utils/address": "./src/utils/address.ts",
     "./pages/event-pages": "./src/pages/event-pages.ts",
     "./pricing/cart": "./src/pricing/cart.ts"

@@ -1,4 +1,5 @@
 import { renderTemplate, type RenderableTemplate } from "./template-engine";
+import { clubLogoEmailHtml } from "../brand/club-logo";
 
 /** Gedeelde e-mail-laag: omlijst de per-type/per-campagne inhoud (order-confirmation.ts/
  * bulk-campaign.ts leveren alleen de binnenkant, zie default-templates.ts) met een
@@ -10,8 +11,7 @@ import { renderTemplate, type RenderableTemplate } from "./template-engine";
  * wordt zowel server-side (bij het echt verzenden) als in de browser (het admin-
  * voorbeeldscherm) gebruikt, zodat bestuursleden precies zien wat er verstuurd wordt. */
 
-const WEB_SAFE_BODY_FONT =
-  "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
+const WEB_SAFE_BODY_FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
 const WEB_SAFE_DISPLAY_FONT = "'Arial Black', Arial, 'Segoe UI', sans-serif";
 
 /** Onzichtbare preview-snippet die mailclients tonen naast de afzender in de inbox-lijst
@@ -89,10 +89,11 @@ export function renderWithLayout(params: {
   vars: Record<string, string>;
 }): RenderableTemplate {
   const { layoutHtml, content, vars } = params;
-  // event_logo_html/event_hero_html/afmeldlink standaard leeg: een aanroeper die ze niet
-  // meegeeft (bv. wrapEmailHtml, of een toekomstig e-mailtype zonder bekende ontvanger)
-  // mag nooit de kale placeholder-tekst laten doorlekken in de verzonden e-mail.
-  const mergedVars = { event_logo_html: "", event_hero_html: "", afmeldlink: "", ...vars };
+  // event_hero_html/afmeldlink standaard leeg: een aanroeper die ze niet meegeeft (bv.
+  // wrapEmailHtml, of een toekomstig e-mailtype zonder bekende ontvanger) mag nooit de kale
+  // placeholder-tekst laten doorlekken in de verzonden e-mail. event_logo_html valt terug op het
+  // Lions-logo, zodat dat altijd boven "Lionsclub Voorschoten" in de kopbalk staat.
+  const mergedVars = { event_logo_html: clubLogoEmailHtml(), event_hero_html: "", afmeldlink: "", ...vars };
   const renderedContent = renderTemplate(content, mergedVars);
   const withPreheader = preheader(renderedContent.subject) + renderedContent.bodyHtml;
   const page = renderTemplate(
