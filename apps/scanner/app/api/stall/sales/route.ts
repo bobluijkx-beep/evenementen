@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { prisma, priceCart, getTierGroupConfigs } from "@lions/core";
+import { prisma, priceCart, getTierGroupConfigs, parseAmsterdamDatetimeLocal } from "@lions/core";
 import { getScannerActor } from "@/lib/actor";
 
 export const dynamic = "force-dynamic";
@@ -9,28 +9,62 @@ export const dynamic = "force-dynamic";
 const MIN_STALL_DONATION_CENTS = 50;
 const MAX_STALL_DONATION_CENTS = 1_000_000;
 
-/** Laatste 20 kraamverkopen van het evenement van de verkoper (alle verkopers), om bij twijfel te
- * controleren of een verkoop goed is doorgekomen. Testverkopen die in de admin op inactief staan niet. */
-export async function GET() {
+/** Datum (JJJJ-MM-DD) n dagen later. */
+function addDays(day: string, n: number): string {
+  const [y, m, d] = day.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
+}
+
+/** Kraamverkopen van één dag (Nederlandse tijd; ?datum=JJJJ-MM-DD, standaard vandaag) van het evenement
+ * van de verkoper (alle verkopers), met de dagtotalen per betaalmethode: om bij twijfel te controleren of
+ * een verkoop goed is doorgekomen en of de kas klopt. Ongedaan gemaakte verkopen staan in de lijst maar
+ * tellen niet mee; testverkopen die in de admin op inactief staan ontbreken helemaal. */
+export async function GET(request: Request) {
   const actor = await getScannerActor();
   if (!actor || actor.kind !== "staff")
     return NextResponse.json({ ok: false, error: "Geen verkoper." }, { status: 401 });
-  const sales = await prisma.stallSale.findMany({
-    where: { eventId: actor.staff.eventId, isVisible: true },
-    orderBy: { soldAt: "desc" },
-    take: 20,
-    select: {
-      clientId: true,
-      soldAt: true,
-      staffName: true,
-      paymentMethod: true,
-      totalCents: true,
-      voidedAt: true,
-      items: { select: { quantity: true, lineCents: true, product: { select: { name: true, kind: true } } } },
-    },
-  });
+
+  const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Amsterdam" });
+  const asked = new URL(request.url).searchParams.get("datum") ?? "";
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(asked) && Number.isFinite(Date.parse(asked)) ? asked : today;
+  const from = parseAmsterdamDatetimeLocal(`${day}T00:00`);
+  const to = parseAmsterdamDatetimeLocal(`${addDays(day, 1)}T00:00`);
+  const where = { eventId: actor.staff.eventId, isVisible: true, soldAt: { gte: from, lt: to } };
+
+  const [sales, sums] = await Promise.all([
+    prisma.stallSale.findMany({
+      where,
+      orderBy: { soldAt: "desc" },
+      take: 500,
+      select: {
+        clientId: true,
+        soldAt: true,
+        staffName: true,
+        paymentMethod: true,
+        totalCents: true,
+        voidedAt: true,
+        items: { select: { quantity: true, lineCents: true, product: { select: { name: true, kind: true } } } },
+      },
+    }),
+    // Totalen uit de database zelf: kloppen ook als de lijst bij heel veel verkopen is afgekapt.
+    prisma.stallSale.groupBy({
+      by: ["paymentMethod"],
+      where: { ...where, voidedAt: null },
+      _sum: { totalCents: true },
+      _count: { _all: true },
+    }),
+  ]);
+  const total = (method: "CASH" | "CARD") => {
+    const row = sums.find((r) => r.paymentMethod === method);
+    return { cents: row?._sum.totalCents ?? 0, count: row?._count._all ?? 0 };
+  };
+
   return NextResponse.json({
     ok: true,
+    date: day,
+    today,
+    totals: { CASH: total("CASH"), CARD: total("CARD") },
+    truncated: sales.length === 500,
     sales: sales.map((s) => ({
       clientId: s.clientId,
       soldAt: s.soldAt.toISOString(),

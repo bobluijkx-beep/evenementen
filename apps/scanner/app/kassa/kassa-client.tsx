@@ -91,6 +91,24 @@ const bigBase =
 const big = `${bigBase} justify-center`;
 const time = (iso: string) =>
   new Date(iso).toLocaleTimeString("nl-NL", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Amsterdam" });
+/** Datum (JJJJ-MM-DD) in Nederlandse tijd. */
+const amsterdamDay = (d: Date) => d.toLocaleDateString("sv-SE", { timeZone: "Europe/Amsterdam" });
+const addDays = (day: string, n: number) => {
+  const [y, m, d] = day.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
+};
+const dayLabel = (day: string) =>
+  new Date(`${day}T12:00:00Z`).toLocaleDateString("nl-NL", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  });
+type MethodFilter = "ALL" | "CASH" | "CARD";
+interface DayTotals {
+  CASH: { cents: number; count: number };
+  CARD: { cents: number; count: number };
+}
 
 export function KassaClient({
   staffName,
@@ -118,6 +136,12 @@ export function KassaClient({
   const [recent, setRecent] = useState<RecentSale[] | null>(null);
   const [recentError, setRecentError] = useState<string | null>(null);
   const [queued, setQueued] = useState<QueuedSale[]>([]);
+  // Overzicht verkopen: dag, filter op betaalmethode en dagtotalen (kascontrole).
+  const [historyDay, setHistoryDay] = useState<string>(() => amsterdamDay(new Date()));
+  const [historyToday, setHistoryToday] = useState<string>(() => amsterdamDay(new Date()));
+  const [methodFilter, setMethodFilter] = useState<MethodFilter>("ALL");
+  const [totals, setTotals] = useState<DayTotals | null>(null);
+  const [truncated, setTruncated] = useState(false);
 
   const items = useMemo(
     () =>
@@ -162,17 +186,30 @@ export function KassaClient({
     };
   }, [flush]);
 
-  async function openHistory() {
+  /** Verkopen van een dag ophalen (standaard vandaag); bij openen vanuit de kassa altijd vandaag. */
+  async function openHistory(day: string = amsterdamDay(new Date())) {
     setMessage(null);
     setScreen("history");
     setRecentError(null);
+    setHistoryDay(day);
+    setHistoryToday(amsterdamDay(new Date()));
+    setRecent(null);
+    setTotals(null);
     const d = await db();
     setQueued(((await d.getAll("sales")) as QueuedSale[]).sort((a, b) => b.soldAt.localeCompare(a.soldAt)));
     try {
-      const res = await fetch("/api/stall/sales", { cache: "no-store" });
-      const data = (await res.json()) as { ok: boolean; sales?: RecentSale[]; error?: string };
-      if (!res.ok || !data.sales) throw new Error(data.error ?? "Ophalen lukte niet.");
+      const res = await fetch(`/api/stall/sales?datum=${day}`, { cache: "no-store" });
+      const data = (await res.json()) as {
+        ok: boolean;
+        sales?: RecentSale[];
+        totals?: DayTotals;
+        truncated?: boolean;
+        error?: string;
+      };
+      if (!res.ok || !data.sales || !data.totals) throw new Error(data.error ?? "Ophalen lukte niet.");
       setRecent(data.sales);
+      setTotals(data.totals);
+      setTruncated(Boolean(data.truncated));
     } catch {
       setRecentError("Geen verbinding: de lijst kan nu niet worden opgehaald.");
     }
@@ -547,74 +584,178 @@ export function KassaClient({
         </>
       )}
 
-      {screen === "history" && (
-        <>
-          <div className="flex shrink-0 items-center justify-between gap-2">
-            <p className="text-lg font-semibold">Laatste verkopen</p>
+      {screen === "history" &&
+        (() => {
+          const matches = (m: "CASH" | "CARD") => methodFilter === "ALL" || methodFilter === m;
+          const queuedToday = queued.filter((q) => amsterdamDay(new Date(q.soldAt)) === historyDay);
+          const queuedCents = (m: "CASH" | "CARD") =>
+            queuedToday
+              .filter((q) => q.method === m)
+              .reduce(
+                (sum, q) =>
+                  sum +
+                  // Zelfde prijsberekening (met staffels) als de kassa en de server.
+                  priceCart(
+                    products.map((p) => ({ id: p.id, priceCents: p.priceCents, tierGroupId: p.tierGroupId })),
+                    tierGroups,
+                    q.items,
+                  ).totalCents +
+                  (q.donation?.amountCents ?? 0),
+                0,
+              );
+          const shownQueued = queuedToday.filter((q) => matches(q.method));
+          const shownRecent = recent?.filter((r) => matches(r.method)) ?? null;
+          const totalRow = (label: string, m: "CASH" | "CARD") =>
+            totals && (
+              <div className={`flex items-baseline justify-between gap-2 ${matches(m) ? "" : "opacity-40"}`} key={m}>
+                <span>
+                  {label} <span className="text-sm text-muted-foreground">({totals[m].count})</span>
+                </span>
+                <span className="font-bold tabular-nums">{euro(totals[m].cents)}</span>
+              </div>
+            );
+          const filterButton = (value: MethodFilter, label: string) => (
             <button
+              key={value}
               type="button"
-              onClick={() => void openHistory()}
-              className="rounded-lg border border-border px-3 py-1.5 text-sm font-medium"
+              onClick={() => setMethodFilter(value)}
+              className={`flex-1 rounded-lg px-3 py-2 text-base font-semibold ${methodFilter === value ? "bg-primary text-primary-foreground" : "bg-background"}`}
             >
-              Vernieuwen
+              {label}
             </button>
-          </div>
-          <ul className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto">
-            {queued.map((s) => (
-              <li key={s.clientId} className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-amber-950">
-                <div className="flex justify-between gap-2 text-sm font-semibold">
-                  <span>
-                    {time(s.soldAt)} · {staffName}
-                  </span>
-                  <span>Wacht op internet</span>
+          );
+          return (
+            <>
+              <div className="flex shrink-0 items-center justify-between gap-2">
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    aria-label="Vorige dag"
+                    onClick={() => void openHistory(addDays(historyDay, -1))}
+                    className="rounded-lg border border-border px-3 py-1.5 text-lg font-bold"
+                  >
+                    ‹
+                  </button>
+                  <p className="min-w-28 text-center text-lg font-semibold">
+                    {historyDay === historyToday ? "Vandaag" : dayLabel(historyDay)}
+                  </p>
+                  <button
+                    type="button"
+                    aria-label="Volgende dag"
+                    disabled={historyDay >= historyToday}
+                    onClick={() => void openHistory(addDays(historyDay, 1))}
+                    className="rounded-lg border border-border px-3 py-1.5 text-lg font-bold disabled:opacity-30"
+                  >
+                    ›
+                  </button>
                 </div>
-                <p className="text-sm">
-                  {[
-                    ...s.items.map((i) => `${i.quantity}× ${byId.get(i.productId)?.name ?? "?"}`),
-                    ...(s.donation ? [`Donatie ${euro(s.donation.amountCents)}`] : []),
-                  ].join(" · ")}{" "}
-                  — {s.method === "CASH" ? "contant" : "kaart"}
-                </p>
-              </li>
-            ))}
-            {recent?.map((s) => (
-              <li
-                key={s.clientId}
-                className={`rounded-xl border px-3 py-2 ${s.voided ? "border-border bg-muted text-muted-foreground line-through" : "border-border bg-card"}`}
+                <button
+                  type="button"
+                  onClick={() => void openHistory(historyDay)}
+                  className="rounded-lg border border-border px-3 py-1.5 text-sm font-medium"
+                >
+                  Vernieuwen
+                </button>
+              </div>
+
+              {/* Filter op betaalmethode */}
+              <div className="flex shrink-0 gap-1 rounded-xl border border-border bg-muted p-1">
+                {filterButton("ALL", "Alles")}
+                {filterButton("CASH", "Contant")}
+                {filterButton("CARD", "Kaart")}
+              </div>
+
+              {/* Dagtotalen (zonder ongedaan gemaakte verkopen): om de kas te controleren. */}
+              {totals && (
+                <div className="flex shrink-0 flex-col gap-1 rounded-xl border-2 border-primary/40 bg-card px-3 py-2 text-lg">
+                  {totalRow("Contant", "CASH")}
+                  {totalRow("Kaart", "CARD")}
+                  {methodFilter === "ALL" && (
+                    <div className="flex items-baseline justify-between gap-2 border-t border-border pt-1">
+                      <span>Totaal</span>
+                      <span className="font-bold tabular-nums">{euro(totals.CASH.cents + totals.CARD.cents)}</span>
+                    </div>
+                  )}
+                  {(["CASH", "CARD"] as const).some((m) => matches(m) && queuedCents(m) > 0) && (
+                    <p className="text-sm text-amber-700">
+                      Nog niet verstuurd (wacht op internet):{" "}
+                      {(["CASH", "CARD"] as const)
+                        .filter((m) => matches(m) && queuedCents(m) > 0)
+                        .map((m) => `${euro(queuedCents(m))} ${m === "CASH" ? "contant" : "kaart"}`)
+                        .join(" · ")}
+                      . Telt pas mee als het verstuurd is.
+                    </p>
+                  )}
+                </div>
+              )}
+
+              <ul className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto">
+                {shownQueued.map((s) => (
+                  <li
+                    key={s.clientId}
+                    className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-amber-950"
+                  >
+                    <div className="flex justify-between gap-2 text-sm font-semibold">
+                      <span>
+                        {time(s.soldAt)} · {staffName}
+                      </span>
+                      <span>Wacht op internet</span>
+                    </div>
+                    <p className="text-sm">
+                      {[
+                        ...s.items.map((i) => `${i.quantity}× ${byId.get(i.productId)?.name ?? "?"}`),
+                        ...(s.donation ? [`Donatie ${euro(s.donation.amountCents)}`] : []),
+                      ].join(" · ")}{" "}
+                      — {s.method === "CASH" ? "contant" : "kaart"}
+                    </p>
+                  </li>
+                ))}
+                {shownRecent?.map((s) => (
+                  <li
+                    key={s.clientId}
+                    className={`rounded-xl border px-3 py-2 ${s.voided ? "border-border bg-muted text-muted-foreground line-through" : "border-border bg-card"}`}
+                  >
+                    <div className="flex justify-between gap-2 text-sm font-semibold">
+                      <span>
+                        {time(s.soldAt)} · {s.staffName}
+                      </span>
+                      <span className="shrink-0">
+                        {euro(s.totalCents)} {s.method === "CASH" ? "contant" : "kaart"}
+                      </span>
+                    </div>
+                    <p className="text-sm">
+                      {s.items
+                        .map((i) =>
+                          i.amountCents !== undefined
+                            ? `${i.label} ${euro(i.amountCents)}`
+                            : `${i.quantity}× ${i.label}`,
+                        )
+                        .join(" · ")}
+                      {s.voided ? " — ongedaan gemaakt" : ""}
+                    </p>
+                  </li>
+                ))}
+                {shownRecent && shownRecent.length === 0 && shownQueued.length === 0 && (
+                  <li className="text-center text-sm text-muted-foreground">Geen verkopen op deze dag.</li>
+                )}
+                {truncated && (
+                  <li className="text-center text-sm text-muted-foreground">
+                    Alleen de laatste 500 verkopen staan in de lijst; de totalen hierboven tellen alles mee.
+                  </li>
+                )}
+                {!recent && !recentError && <li className="text-center text-sm text-muted-foreground">Laden…</li>}
+                {recentError && <li className="text-center text-sm text-destructive">{recentError}</li>}
+              </ul>
+              <button
+                type="button"
+                onClick={() => setScreen("products")}
+                className={`${big} min-h-14 shrink-0 border border-border bg-background text-lg`}
               >
-                <div className="flex justify-between gap-2 text-sm font-semibold">
-                  <span>
-                    {time(s.soldAt)} · {s.staffName}
-                  </span>
-                  <span className="shrink-0">
-                    {euro(s.totalCents)} {s.method === "CASH" ? "contant" : "kaart"}
-                  </span>
-                </div>
-                <p className="text-sm">
-                  {s.items
-                    .map((i) =>
-                      i.amountCents !== undefined ? `${i.label} ${euro(i.amountCents)}` : `${i.quantity}× ${i.label}`,
-                    )
-                    .join(" · ")}
-                  {s.voided ? " — ongedaan gemaakt" : ""}
-                </p>
-              </li>
-            ))}
-            {recent && recent.length === 0 && queued.length === 0 && (
-              <li className="text-center text-sm text-muted-foreground">Nog geen verkopen.</li>
-            )}
-            {!recent && !recentError && <li className="text-center text-sm text-muted-foreground">Laden…</li>}
-            {recentError && <li className="text-center text-sm text-destructive">{recentError}</li>}
-          </ul>
-          <button
-            type="button"
-            onClick={() => setScreen("products")}
-            className={`${big} min-h-14 shrink-0 border border-border bg-background text-lg`}
-          >
-            ← Terug naar de kassa
-          </button>
-        </>
-      )}
+                ← Terug naar de kassa
+              </button>
+            </>
+          );
+        })()}
     </main>
   );
 }
