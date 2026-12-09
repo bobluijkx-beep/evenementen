@@ -1,9 +1,9 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { Button, Input, Label } from "@lions/ui";
 import { CAMPAIGN_CHANNEL_LABELS, CAMPAIGN_LINK_CHANNELS, type CampaignChannelKey } from "@lions/core/utils/campaign";
-import { createCampaignLink, updateCampaignLink, type CampaignLinkActionState } from "./actions";
+import { createCampaignLink, resetEventClicks, updateCampaignLink, type CampaignLinkActionState } from "./actions";
 
 const initialState: CampaignLinkActionState = {};
 const selectClass = "h-9 rounded-md border border-input bg-background px-3 text-sm";
@@ -171,5 +171,47 @@ export function ConfirmSubmitButton({
     >
       {label}
     </Button>
+  );
+}
+
+/** "Alle klikken op nul zetten": alleen na invullen van het eigen wachtwoord (tegen per ongeluk wissen). */
+export function ResetEventClicksForm({ eventId, eventName }: { eventId: string; eventName: string }) {
+  const [state, formAction, pending] = useActionState(resetEventClicks, {});
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (state.success) setOpen(false);
+  }, [state]);
+  if (!open) {
+    return (
+      <div className="flex flex-wrap items-center gap-3">
+        <Button type="button" variant="outline" size="sm" className="text-destructive" onClick={() => setOpen(true)}>
+          Alle klikken op nul zetten
+        </Button>
+        <span className="text-xs text-muted-foreground">
+          Voor een schone start na het testen. Per link kan het ook (onder Bewerken).
+        </span>
+        {state.success && <span className="text-sm text-primary">{state.success}</span>}
+      </div>
+    );
+  }
+  return (
+    <form action={formAction} className="flex max-w-md flex-col gap-2 rounded-lg border border-destructive/40 p-3">
+      <input type="hidden" name="eventId" value={eventId} />
+      <p className="text-sm">
+        Alle klikken van alle campagnelinks én mailings van <strong>{eventName}</strong> wissen? Bestellingen en omzet
+        blijven staan. Dit kan niet ongedaan worden gemaakt.
+      </p>
+      <Label htmlFor="reset-password">Jouw wachtwoord (waarmee je inlogt)</Label>
+      <Input id="reset-password" name="password" type="password" autoComplete="current-password" required />
+      {state.error && <p className="text-sm text-destructive">{state.error}</p>}
+      <div className="flex gap-2">
+        <Button type="submit" variant="destructive" size="sm" disabled={pending}>
+          {pending ? "Bezig…" : "Wissen"}
+        </Button>
+        <Button type="button" variant="ghost" size="sm" onClick={() => setOpen(false)}>
+          Annuleren
+        </Button>
+      </div>
+    </form>
   );
 }

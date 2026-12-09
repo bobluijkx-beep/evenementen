@@ -10,6 +10,7 @@ import {
   isValidCampaignCode,
   normalizeCampaignCode,
   resetCampaignClicks,
+  verifyUserPassword,
   type AppUser,
   type CampaignChannelKey,
 } from "@lions/core";
@@ -167,10 +168,17 @@ export async function resetLinkClicks(formData: FormData): Promise<void> {
 }
 
 /** Alle klikken van alle links en mailings van het evenement op nul (vóór de lancering, na het testen). */
-export async function resetEventClicks(formData: FormData): Promise<void> {
+export async function resetEventClicks(
+  _prev: CampaignLinkActionState,
+  formData: FormData,
+): Promise<CampaignLinkActionState> {
   const actor = await requireStaffRole(["ADMIN", "EDITOR"]);
   const event = await editableEvent(actor, String(formData.get("eventId") ?? ""));
-  if (!event) return;
+  if (!event) return { error: "Evenement niet gevonden." };
+  // Beveiliging tegen per ongeluk wissen: eerst het eigen wachtwoord.
+  if (!(await verifyUserPassword(actor.email, String(formData.get("password") ?? "")))) {
+    return { error: "Wachtwoord onjuist. Er is niets gewist." };
+  }
   await resetCampaignClicks({ eventId: event.id });
   await logAudit({
     organizationId: actor.organizationId,
@@ -181,6 +189,7 @@ export async function resetEventClicks(formData: FormData): Promise<void> {
     metadata: {},
   });
   revalidatePath("/campagnes");
+  return { success: "Alle klikken staan op nul." };
 }
 
 /** Uitgesloten apparaat/internetadres weer laten meetellen (eerder verwijderde klikken komen niet terug). */

@@ -13,8 +13,15 @@ import { Badge, Button, Card, CardContent, CardHeader, CardTitle, buttonVariants
 import { requireStaffRole } from "@/lib/require-role";
 import { getSelectedEvent } from "@/lib/selected-event";
 import { EventTabs } from "@/lib/event-tabs";
-import { deleteCampaignLink, removeTrackingExclusion, resetEventClicks, resetLinkClicks } from "./actions";
-import { ConfirmSubmitButton, CopyButton, CreateLinkForm, EditLinkForm, type DestinationOption } from "./link-forms";
+import { deleteCampaignLink, removeTrackingExclusion, resetLinkClicks } from "./actions";
+import {
+  ConfirmSubmitButton,
+  CopyButton,
+  CreateLinkForm,
+  EditLinkForm,
+  ResetEventClicksForm,
+  type DestinationOption,
+} from "./link-forms";
 
 export const metadata = { title: "Campagnelinks — Lionsclub Voorschoten" };
 
@@ -239,18 +246,9 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
                 </div>
               ))}
             </div>
-            <form action={resetEventClicks} className="flex flex-wrap items-center gap-3 border-t border-border pt-3">
-              <input type="hidden" name="eventId" value={event.id} />
-              <ConfirmSubmitButton
-                label="Alle klikken op nul zetten"
-                variant="outline"
-                className="text-destructive"
-                question={`Alle klikken van alle campagnelinks én mailings van ${event.name} wissen? Doe dit alleen vóór de lancering, na het testen. Bestellingen en omzet blijven staan.`}
-              />
-              <span className="text-xs text-muted-foreground">
-                Voor een schone start na het testen. Per link kan het ook (onder Bewerken).
-              </span>
-            </form>
+            <div className="border-t border-border pt-3">
+              <ResetEventClicksForm eventId={event.id} eventName={event.name} />
+            </div>
           </CardContent>
         </Card>
       )}

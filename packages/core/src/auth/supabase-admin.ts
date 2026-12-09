@@ -15,3 +15,14 @@ export function createAdminSupabaseClient() {
     auth: { autoRefreshToken: false, persistSession: false },
   });
 }
+
+/** Controleert het wachtwoord van een gebruiker (extra bevestiging voor onomkeerbare acties), met een losse
+ * client zonder cookies: de eigen sessie in de browser blijft ongemoeid. */
+export async function verifyUserPassword(email: string, password: string): Promise<boolean> {
+  if (!email || !password) return false;
+  const client = createClient(requireEnv("NEXT_PUBLIC_SUPABASE_URL"), requireEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY"), {
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+  const { error } = await client.auth.signInWithPassword({ email, password });
+  return !error;
+}
