@@ -3,7 +3,7 @@
 import { useEventHref } from "../event-path-context";
 import Link from "next/link";
 import { useState } from "react";
-import { Button, Card, CardContent, Input, Label, buttonVariants } from "@lions/ui";
+import { Button, Card, CardContent, Input, Label, buttonVariants, cn } from "@lions/ui";
 import { useCart } from "../cart-context";
 
 // Moet gelijk blijven aan MIN_DONATION_CENTS in packages/core/src/checkout/donation.ts —
@@ -137,8 +137,14 @@ export function DonationModule({
             <>
               <span className="donation-text text-sm font-medium">{showCartLink ? "Toegevoegd!" : "Dank je wel!"}</span>
               {showCartLink && (
-                <Link href={href("/winkelwagen")} className={buttonVariants()}>
-                  Naar de winkelwagen
+                <Link
+                  href={href("/winkelwagen")}
+                  className={cn(
+                    buttonVariants({ size: "lg" }),
+                    "h-14 w-full rounded-xl bg-[#ebb700] text-lg font-bold text-black shadow-md hover:bg-[#ebb700]/85 sm:w-auto sm:px-10",
+                  )}
+                >
+                  Naar de winkelwagen →
                 </Link>
               )}
             </>
