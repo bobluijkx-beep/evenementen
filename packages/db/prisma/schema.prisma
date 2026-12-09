@@ -888,3 +888,35 @@ model CampaignLink {
   @@index([eventId])
   @@map("campaign_links")
 }
+
+// Eén klik op een campagnelink (/k/<code>) of de meetlink van een mailing (/tickets/<code>), voor
+// het aantal unieke klikken (admin → Campagnelinks): zelfde apparaat óf zelfde internetadres = één.
+// Geen IP-adres zelf, alleen een niet terug te rekenen hash; het apparaat is een willekeurige cookie-id.
+model CampaignClick {
+  id              String   @id @default(cuid())
+  eventId         String
+  campaignLinkId  String?
+  emailCampaignId String?
+  visitorId       String
+  ipHash          String
+  createdAt       DateTime @default(now())
+
+  @@index([eventId])
+  @@index([campaignLinkId])
+  @@index([emailCampaignId])
+  @@index([visitorId])
+  @@index([ipHash])
+  @@map("campaign_clicks")
+}
+
+// Eigen apparaten/internetadressen (testen) die niet meetellen in de klikken. kind: DEVICE (value =
+// cookie-id) of IP (value = hash van het internetadres).
+model TrackingExclusion {
+  id        String   @id @default(cuid())
+  kind      String
+  value     String   @unique
+  label     String   @default("")
+  createdAt DateTime @default(now())
+
+  @@map("tracking_exclusions")
+}

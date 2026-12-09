@@ -5,6 +5,7 @@ import {
   getCampaignReport,
   CAMPAIGN_CHANNELS,
   CAMPAIGN_CHANNEL_LABELS,
+  getTrackingExclusionKey,
   type CampaignReport,
   type CampaignReportRow,
 } from "@lions/core";
@@ -12,8 +13,8 @@ import { Badge, Button, Card, CardContent, CardHeader, CardTitle, buttonVariants
 import { requireStaffRole } from "@/lib/require-role";
 import { getSelectedEvent } from "@/lib/selected-event";
 import { EventTabs } from "@/lib/event-tabs";
-import { deleteCampaignLink } from "./actions";
-import { CopyButton, CreateLinkForm, EditLinkForm, type DestinationOption } from "./link-forms";
+import { deleteCampaignLink, removeTrackingExclusion, resetEventClicks, resetLinkClicks } from "./actions";
+import { ConfirmSubmitButton, CopyButton, CreateLinkForm, EditLinkForm, type DestinationOption } from "./link-forms";
 
 export const metadata = { title: "Campagnelinks — Lionsclub Voorschoten" };
 
@@ -30,7 +31,7 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
   const { events, selected: event } = await getSelectedEvent(actor, eventId);
   if (!event) return <p className="text-sm text-muted-foreground">Er is geen actief evenement.</p>;
 
-  const [links, products, report] = await Promise.all([
+  const [links, products, report, exclusions] = await Promise.all([
     prisma.campaignLink.findMany({
       where: { eventId: event.id },
       orderBy: [{ postedOn: "asc" }, { createdAt: "asc" }],
@@ -42,8 +43,14 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
       select: { id: true, name: true },
     }),
     getCampaignReport(event.id),
+    prisma.trackingExclusion.findMany({ orderBy: { createdAt: "asc" } }),
   ]);
+  const uniqueByLink = new Map(
+    report.groups.flatMap((g) => g.rows).flatMap((r) => (r.linkId ? [[r.linkId, r.uniqueClicks ?? 0] as const] : [])),
+  );
   const baseUrl = getEventBaseUrl(event);
+  // Uitsluitpagina op het domein van de website (cookie per domein), zie apps/web/app/meten/route.ts.
+  const excludeUrl = `${baseUrl}/meten?sleutel=${await getTrackingExclusionKey(event.organizationId)}`;
   const destinations: DestinationOption[] = [
     { value: "/producten", label: "Webshop (alle producten)" },
     { value: "/", label: "Homepage" },
@@ -56,11 +63,12 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
       <EventTabs events={events} selectedId={event.id} basePath="/campagnes" />
       <div className="flex flex-wrap items-start justify-between gap-3">
         <p className="max-w-3xl text-sm text-muted-foreground">
-          Geef elk bericht (Instagram, Facebook, nieuwsbrief, flyer …) een eigen link of QR-code. Elke klik wordt geteld
-          en een bestelling daarna wordt aan die link gekoppeld (30 dagen, de laatst aangeklikte link telt). Mailings
-          uit de eigen nieuwsbrieffunctie (admin → Mailings) tellen vanzelf mee: elke link naar de eigen website in de
-          mailing wordt bij het versturen een meetlink (kliks geteld vanaf 3 december). Bestellingen zonder link staan
-          onder &quot;Zonder campagnelink&quot;, zo goed mogelijk naar herkomst.
+          Geef elk bericht (Instagram, Facebook, nieuwsbrief, flyer …) een eigen link of QR-code. Elke klik wordt
+          geteld, en apart het aantal unieke klikken (meerdere klikken van hetzelfde apparaat of internetadres tellen
+          als één; gemeten vanaf 9 december). Een bestelling daarna wordt aan die link gekoppeld (30 dagen, de laatst
+          aangeklikte link telt). Mailings uit de eigen nieuwsbrieffunctie (admin → Mailings) tellen vanzelf mee: elke
+          link naar de eigen website in de mailing wordt bij het versturen een meetlink (kliks geteld vanaf 3 december).
+          Bestellingen zonder link staan onder &quot;Zonder campagnelink&quot;, zo goed mogelijk naar herkomst.
         </p>
         <Link
           href={`/campagnes/export?eventId=${event.id}`}
@@ -117,7 +125,9 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
                           </span>
                         </div>
                         <div className="flex flex-wrap items-center gap-2">
-                          <Badge variant="secondary">{l.clickCount} klikken</Badge>
+                          <Badge variant="secondary">
+                            {l.clickCount} klikken · {uniqueByLink.get(l.id) ?? 0} uniek
+                          </Badge>
                           <Badge variant="secondary">{l._count.orders} bestellingen</Badge>
                           <CopyButton text={url} />
                           <a
@@ -149,6 +159,16 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
                                 destination: l.destination,
                               }}
                             />
+                            {l.clickCount > 0 && (
+                              <form action={resetLinkClicks}>
+                                <input type="hidden" name="linkId" value={l.id} />
+                                <ConfirmSubmitButton
+                                  label="Klikken op nul zetten"
+                                  variant="ghost"
+                                  question={`De ${l.clickCount} klikken van "${l.name}" wissen (bv. na het testen)? Bestellingen blijven staan.`}
+                                />
+                              </form>
+                            )}
                             {l._count.orders === 0 && (
                               <form action={deleteCampaignLink}>
                                 <input type="hidden" name="linkId" value={l.id} />
@@ -167,6 +187,73 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
           ))}
         </CardContent>
       </Card>
+
+      {canEdit && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Testbezoeken</CardTitle>
+            <p className="text-sm text-muted-foreground">
+              Sluit je eigen telefoon, tablet en computer uit, dan tellen jouw (test)klikken niet mee. Open de link
+              hieronder op elk apparaat en in elke browser waarmee je test, en tik daar op &quot;Dit apparaat
+              uitsluiten&quot;. Eerdere klikken van dat apparaat worden dan ook verwijderd. Stuur de link niet rond.
+            </p>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-4">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-mono text-xs break-all text-muted-foreground">{excludeUrl}</span>
+              <CopyButton text={excludeUrl} />
+              <a
+                href={excludeUrl}
+                target="_blank"
+                rel="noreferrer"
+                className={buttonVariants({ variant: "outline", size: "sm" })}
+              >
+                Dit apparaat uitsluiten
+              </a>
+            </div>
+            <div className="flex flex-col gap-1">
+              <p className="text-sm font-medium">Uitgesloten</p>
+              {exclusions.length === 0 && <p className="text-sm text-muted-foreground">Nog niets uitgesloten.</p>}
+              {exclusions.map((x) => (
+                <div
+                  key={x.id}
+                  className="flex flex-wrap items-center justify-between gap-2 border-b border-border py-1.5 last:border-0"
+                >
+                  <span className="text-sm">
+                    {x.kind === "IP" ? "Internetadres" : "Apparaat"}: {x.label || "(zonder naam)"}
+                    <span className="ml-2 text-xs text-muted-foreground">
+                      sinds{" "}
+                      {x.createdAt.toLocaleDateString("nl-NL", {
+                        day: "numeric",
+                        month: "short",
+                        timeZone: "Europe/Amsterdam",
+                      })}
+                    </span>
+                  </span>
+                  <form action={removeTrackingExclusion}>
+                    <input type="hidden" name="exclusionId" value={x.id} />
+                    <Button type="submit" variant="ghost" size="sm">
+                      Weer meetellen
+                    </Button>
+                  </form>
+                </div>
+              ))}
+            </div>
+            <form action={resetEventClicks} className="flex flex-wrap items-center gap-3 border-t border-border pt-3">
+              <input type="hidden" name="eventId" value={event.id} />
+              <ConfirmSubmitButton
+                label="Alle klikken op nul zetten"
+                variant="outline"
+                className="text-destructive"
+                question={`Alle klikken van alle campagnelinks én mailings van ${event.name} wissen? Doe dit alleen vóór de lancering, na het testen. Bestellingen en omzet blijven staan.`}
+              />
+              <span className="text-xs text-muted-foreground">
+                Voor een schone start na het testen. Per link kan het ook (onder Bewerken).
+              </span>
+            </form>
+          </CardContent>
+        </Card>
+      )}
 
       <Card>
         <CardHeader>
@@ -189,11 +276,15 @@ function ReportTable({ report }: { report: CampaignReport }) {
   const cells = (row: CampaignReportRow, strong = false) => (
     <>
       <td className="py-1.5 pr-3 text-right tabular-nums">{row.clicks ?? "–"}</td>
+      <td className="py-1.5 pr-3 text-right tabular-nums">{row.uniqueClicks ?? "–"}</td>
       <td className="py-1.5 pr-3 text-right tabular-nums">{row.orders}</td>
       <td className={cn("py-1.5 pr-3 text-right tabular-nums whitespace-nowrap", strong && "font-semibold")}>
         {euro(row.totalCents)}
       </td>
       <td className="py-1.5 pr-3 text-right tabular-nums whitespace-nowrap">{euro(row.donationCents)}</td>
+      <td className="py-1.5 pr-3 text-right tabular-nums whitespace-nowrap">
+        {row.uniqueClicks ? euro(Math.round(row.totalCents / row.uniqueClicks)) : "–"}
+      </td>
       {report.products.map((p) => (
         <td key={p.id} className="py-1.5 pr-3 text-right tabular-nums">
           {row.quantities[p.id] ?? 0}
@@ -218,9 +309,13 @@ function ReportTable({ report }: { report: CampaignReport }) {
             <th className="py-2 pr-3 font-medium">Bericht / herkomst</th>
             <th className="py-2 pr-3 font-medium">Datum</th>
             <th className="py-2 pr-3 text-right font-medium">Klikken</th>
+            <th className="py-2 pr-3 text-right font-medium">Uniek</th>
             <th className="py-2 pr-3 text-right font-medium">Bestellingen</th>
             <th className="py-2 pr-3 text-right font-medium">Omzet</th>
             <th className="py-2 pr-3 text-right font-medium">Waarvan donaties</th>
+            <th className="py-2 pr-3 text-right font-medium" title="Omzet gedeeld door het aantal unieke klikken">
+              Omzet per unieke klik
+            </th>
             {report.products.map((p) => (
               <th key={p.id} className="py-2 pr-3 text-right font-medium">
                 {p.name}
@@ -243,7 +338,7 @@ function ReportTable({ report }: { report: CampaignReport }) {
           ))}
           {report.groups.length === 0 && (
             <tr>
-              <td colSpan={6} className="py-3 text-muted-foreground">
+              <td colSpan={9} className="py-3 text-muted-foreground">
                 Nog geen betaalde bestellingen.
               </td>
             </tr>

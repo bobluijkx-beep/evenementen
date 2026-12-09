@@ -10,7 +10,7 @@ export function isSafeTrackedPath(path: string): boolean {
 }
 
 /** Paden die niet via de meetlink mogen (afmelden, de meetlinks zelf, songverzoeken, API). */
-const SKIP_PATH = /^\/(afmelden|tickets|k|verzoeken|dj|api)(\/|$|\?)/;
+const SKIP_PATH = /^\/(afmelden|tickets|k|verzoeken|dj|meten|api)(\/|$|\?)/;
 
 export function trackOwnSiteLinks(
   html: string,

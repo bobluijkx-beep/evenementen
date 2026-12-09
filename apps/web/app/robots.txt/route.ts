@@ -21,6 +21,7 @@ export async function GET() {
           "/afmelden",
           "/verzoeken",
           "/dj",
+          "/meten",
         ].map((p) => `Disallow: ${p}`),
         "",
         `Sitemap: ${site.origin}/sitemap.xml`,

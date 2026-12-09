@@ -1,6 +1,7 @@
 import "server-only";
 import { prisma } from "../db";
 import { CAMPAIGN_CHANNELS, CAMPAIGN_CHANNEL_LABELS, referrerLabel } from "../utils/campaign";
+import { getUniqueClickCounts } from "./click-tracking";
 
 /* Overzicht "waar komen de bestellingen vandaan" (admin → Campagnelinks). Alleen betaalde, actieve
  * bestellingen tellen. Per bestelling één herkomst, in deze volgorde: campagnelink (laatste klik) →
@@ -15,6 +16,8 @@ export interface CampaignReportRow {
   linkId?: string;
   /** Klikken op de link of mailing; null = niet gemeten (herkomst, kraam). */
   clicks: number | null;
+  /** Unieke klikken (zelfde apparaat of internetadres telt één keer); null = niet gemeten. */
+  uniqueClicks: number | null;
   orders: number;
   totalCents: number;
   donationCents: number;
@@ -38,12 +41,18 @@ export interface CampaignReport {
   grandTotal: CampaignReportRow;
 }
 
-function emptyRow(key: string, label: string, clicks: number | null = null): CampaignReportRow {
-  return { key, label, clicks, orders: 0, totalCents: 0, donationCents: 0, quantities: {} };
+function emptyRow(
+  key: string,
+  label: string,
+  clicks: number | null = null,
+  uniqueClicks: number | null = null,
+): CampaignReportRow {
+  return { key, label, clicks, uniqueClicks, orders: 0, totalCents: 0, donationCents: 0, quantities: {} };
 }
 
 function addInto(target: CampaignReportRow, source: CampaignReportRow) {
   if (source.clicks !== null) target.clicks = (target.clicks ?? 0) + source.clicks;
+  if (source.uniqueClicks !== null) target.uniqueClicks = (target.uniqueClicks ?? 0) + source.uniqueClicks;
   target.orders += source.orders;
   target.totalCents += source.totalCents;
   target.donationCents += source.donationCents;
@@ -51,7 +60,12 @@ function addInto(target: CampaignReportRow, source: CampaignReportRow) {
 }
 
 function sumRows(key: string, label: string, rows: CampaignReportRow[]): CampaignReportRow {
-  const total = emptyRow(key, label, rows.some((r) => r.clicks !== null) ? 0 : null);
+  const total = emptyRow(
+    key,
+    label,
+    rows.some((r) => r.clicks !== null) ? 0 : null,
+    rows.some((r) => r.uniqueClicks !== null) ? 0 : null,
+  );
   for (const row of rows) addInto(total, row);
   return total;
 }
@@ -60,7 +74,7 @@ const dateLabel = (d: Date) =>
   d.toLocaleDateString("nl-NL", { day: "numeric", month: "short", year: "numeric", timeZone: "Europe/Amsterdam" });
 
 export async function getCampaignReport(eventId: string): Promise<CampaignReport> {
-  const [links, mailings, orders, stallSales, products] = await Promise.all([
+  const [links, mailings, orders, stallSales, products, unique] = await Promise.all([
     prisma.campaignLink.findMany({
       where: { eventId },
       orderBy: [{ postedOn: "asc" }, { createdAt: "asc" }],
@@ -94,13 +108,14 @@ export async function getCampaignReport(eventId: string): Promise<CampaignReport
       orderBy: [{ kind: "asc" }, { priceCents: "asc" }],
       select: { id: true, name: true },
     }),
+    getUniqueClickCounts(eventId),
   ]);
 
   const linkRows = new Map(
     links.map((l) => [
       l.id,
       {
-        ...emptyRow(`link-${l.id}`, l.name, l.clickCount),
+        ...emptyRow(`link-${l.id}`, l.name, l.clickCount, unique.get(`link:${l.id}`) ?? 0),
         detail: l.postedOn ? dateLabel(l.postedOn) : undefined,
         linkId: l.id,
       } as CampaignReportRow,
@@ -110,7 +125,7 @@ export async function getCampaignReport(eventId: string): Promise<CampaignReport
     mailings.map((m) => [
       m.id,
       {
-        ...emptyRow(`mailing-${m.id}`, `Mailing: ${m.subject}`, m.clickCount),
+        ...emptyRow(`mailing-${m.id}`, `Mailing: ${m.subject}`, m.clickCount, unique.get(`mailing:${m.id}`) ?? 0),
         detail: dateLabel(m.createdAt),
       } as CampaignReportRow,
     ]),
@@ -194,9 +209,11 @@ export function campaignReportCsv(report: CampaignReport): string {
     "Bericht / herkomst",
     "Datum",
     "Klikken",
+    "Unieke klikken",
     "Bestellingen",
     "Omzet (€)",
     "Waarvan donaties (€)",
+    "Omzet per unieke klik (€)",
     ...report.products.map((p) => p.name),
   ];
   const line = (group: string, row: CampaignReportRow) =>
@@ -205,9 +222,11 @@ export function campaignReportCsv(report: CampaignReport): string {
       row.label,
       row.detail ?? "",
       row.clicks === null ? "" : String(row.clicks),
+      row.uniqueClicks === null ? "" : String(row.uniqueClicks),
       String(row.orders),
       euro(row.totalCents),
       euro(row.donationCents),
+      row.uniqueClicks ? euro(Math.round(row.totalCents / row.uniqueClicks)) : "",
       ...report.products.map((p) => String(row.quantities[p.id] ?? 0)),
     ]
       .map(cell)

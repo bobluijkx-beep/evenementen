@@ -1,6 +1,14 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { prisma, getEventPublicUrl, getWebBaseUrl, readEventThemeAssets, isSafeTrackedPath } from "@lions/core";
+import {
+  prisma,
+  getEventPublicUrl,
+  getWebBaseUrl,
+  readEventThemeAssets,
+  isSafeTrackedPath,
+  recordCampaignClick,
+} from "@lions/core";
 import { stripHtml } from "@/lib/strip-html";
+import { getClickVisitor, setVisitorCookie } from "@/lib/click-visitor";
 
 const REF_COOKIE_NAME = "feest_ref";
 const REF_COOKIE_MAX_AGE_SECONDS = 30 * 24 * 60 * 60;
@@ -38,6 +46,7 @@ export async function GET(
     where: { shortCode: code },
     select: {
       id: true,
+      eventId: true,
       event: { select: { slug: true, name: true, description: true, theme: true, domain: true } },
     },
   });
@@ -78,11 +87,16 @@ export async function GET(
 
   // Klik tellen voor admin → Campagnelinks (crawlers hierboven tellen niet mee); een telfout mag de
   // bezoeker nooit tegenhouden.
-  await prisma.emailCampaign
-    .update({ where: { id: campaign.id }, data: { clickCount: { increment: 1 } } })
-    .catch(() => undefined);
+  const visitor = getClickVisitor(request);
+  await recordCampaignClick({
+    eventId: campaign.eventId,
+    emailCampaignId: campaign.id,
+    visitorId: visitor.visitorId,
+    ipHash: visitor.ipHash,
+  }).catch(() => undefined);
 
   const response = NextResponse.redirect(destination);
+  if (visitor.isNew) setVisitorCookie(response, visitor.visitorId);
   response.cookies.set(REF_COOKIE_NAME, campaign.id, {
     maxAge: REF_COOKIE_MAX_AGE_SECONDS,
     path: "/",

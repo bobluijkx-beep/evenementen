@@ -22,6 +22,7 @@ const SHARED_PREFIXES = [
   "/k",
   "/verzoeken",
   "/dj",
+  "/meten",
   "/api",
   "/brand",
   "/icons",

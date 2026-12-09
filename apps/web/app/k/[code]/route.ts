@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { prisma, getEventPublicUrl, readEventThemeAssets } from "@lions/core";
+import { prisma, getEventPublicUrl, readEventThemeAssets, recordCampaignClick } from "@lions/core";
 import {
   ATTRIBUTION_COOKIE_MAX_AGE_SECONDS,
   CAMPAIGN_LINK_COOKIE,
@@ -7,6 +7,7 @@ import {
   isValidCampaignCode,
 } from "@lions/core/utils/campaign";
 import { stripHtml } from "@/lib/strip-html";
+import { getClickVisitor, setVisitorCookie } from "@/lib/click-visitor";
 
 // Linkvoorvertoningen (WhatsApp, Facebook, ...) en zoekmachines: geen klik tellen en geen redirect, maar
 // een minimale pagina met de Open Graph-tags (zie de uitleg in app/tickets/[code]/route.ts).
@@ -26,6 +27,7 @@ export async function GET(
         where: { code: normalized },
         select: {
           id: true,
+          eventId: true,
           destination: true,
           event: { select: { slug: true, name: true, description: true, theme: true, domain: true } },
         },
@@ -62,9 +64,17 @@ export async function GET(
     return new NextResponse(html, { headers: { "content-type": "text/html; charset=utf-8" } });
   }
 
-  await prisma.campaignLink.update({ where: { id: link.id }, data: { clickCount: { increment: 1 } } });
+  // Klik registreren (eigen, uitgesloten apparaten niet); een telfout mag de bezoeker nooit tegenhouden.
+  const visitor = getClickVisitor(request);
+  await recordCampaignClick({
+    eventId: link.eventId,
+    campaignLinkId: link.id,
+    visitorId: visitor.visitorId,
+    ipHash: visitor.ipHash,
+  }).catch(() => undefined);
 
   const response = NextResponse.redirect(destination);
+  if (visitor.isNew) setVisitorCookie(response, visitor.visitorId);
   response.headers.set("cache-control", "no-store");
   response.cookies.set(CAMPAIGN_LINK_COOKIE, link.id, {
     maxAge: ATTRIBUTION_COOKIE_MAX_AGE_SECONDS,

@@ -146,3 +146,30 @@ export function CopyButton({ text }: { text: string }) {
     </Button>
   );
 }
+
+/** Verzendknop die eerst om bevestiging vraagt (klikken wissen). */
+export function ConfirmSubmitButton({
+  label,
+  question,
+  variant = "outline",
+  className,
+}: {
+  label: string;
+  question: string;
+  variant?: "outline" | "ghost" | "destructive";
+  className?: string;
+}) {
+  return (
+    <Button
+      type="submit"
+      variant={variant}
+      size="sm"
+      className={className}
+      onClick={(e) => {
+        if (!window.confirm(question)) e.preventDefault();
+      }}
+    >
+      {label}
+    </Button>
+  );
+}

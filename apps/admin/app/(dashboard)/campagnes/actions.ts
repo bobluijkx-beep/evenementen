@@ -9,6 +9,7 @@ import {
   CAMPAIGN_CHANNELS,
   isValidCampaignCode,
   normalizeCampaignCode,
+  resetCampaignClicks,
   type AppUser,
   type CampaignChannelKey,
 } from "@lions/core";
@@ -135,6 +136,7 @@ export async function deleteCampaignLink(formData: FormData): Promise<void> {
   const link = await linkOfActor(actor, String(formData.get("linkId") ?? ""));
   if (!link) return;
   if ((await prisma.order.count({ where: { campaignLinkId: link.id } })) > 0) return;
+  await prisma.campaignClick.deleteMany({ where: { campaignLinkId: link.id } });
   await prisma.campaignLink.delete({ where: { id: link.id } });
   await logAudit({
     organizationId: actor.organizationId,
@@ -143,6 +145,58 @@ export async function deleteCampaignLink(formData: FormData): Promise<void> {
     entityType: "campaign_link",
     entityId: link.id,
     metadata: { code: link.code, name: link.name },
+  });
+  revalidatePath("/campagnes");
+}
+
+/** Klikken van één link op nul (bv. na het testen): teller en losse registraties. */
+export async function resetLinkClicks(formData: FormData): Promise<void> {
+  const actor = await requireStaffRole(["ADMIN", "EDITOR"]);
+  const link = await linkOfActor(actor, String(formData.get("linkId") ?? ""));
+  if (!link) return;
+  await resetCampaignClicks({ eventId: link.eventId, campaignLinkId: link.id });
+  await logAudit({
+    organizationId: actor.organizationId,
+    actorUserId: actor.id,
+    action: "campaign_link_clicks_reset",
+    entityType: "campaign_link",
+    entityId: link.id,
+    metadata: { code: link.code, name: link.name, clicks: link.clickCount },
+  });
+  revalidatePath("/campagnes");
+}
+
+/** Alle klikken van alle links en mailings van het evenement op nul (vóór de lancering, na het testen). */
+export async function resetEventClicks(formData: FormData): Promise<void> {
+  const actor = await requireStaffRole(["ADMIN", "EDITOR"]);
+  const event = await editableEvent(actor, String(formData.get("eventId") ?? ""));
+  if (!event) return;
+  await resetCampaignClicks({ eventId: event.id });
+  await logAudit({
+    organizationId: actor.organizationId,
+    actorUserId: actor.id,
+    action: "campaign_clicks_reset",
+    entityType: "event",
+    entityId: event.id,
+    metadata: {},
+  });
+  revalidatePath("/campagnes");
+}
+
+/** Uitgesloten apparaat/internetadres weer laten meetellen (eerder verwijderde klikken komen niet terug). */
+export async function removeTrackingExclusion(formData: FormData): Promise<void> {
+  const actor = await requireStaffRole(["ADMIN", "EDITOR"]);
+  const id = String(formData.get("exclusionId") ?? "");
+  const exclusion = await prisma.trackingExclusion.findUnique({ where: { id } });
+  if (!exclusion) return;
+  await prisma.trackingExclusion.delete({ where: { id } });
+  await logAudit({
+    organizationId: actor.organizationId,
+    actorUserId: actor.id,
+    action: "tracking_exclusion_removed",
+    entityType: "tracking_exclusion",
+    entityId: id,
+    metadata: { kind: exclusion.kind, label: exclusion.label },
   });
   revalidatePath("/campagnes");
 }
