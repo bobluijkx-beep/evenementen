@@ -97,7 +97,7 @@ export function AddToCartButton({
             href={href("/winkelwagen")}
             className={cn(
               buttonVariants({ size: "lg" }),
-              "h-14 w-full rounded-xl bg-[#ebb700] text-lg font-bold text-black shadow-md hover:bg-[#ebb700]/85 sm:w-auto sm:px-10",
+              "h-14 w-full rounded-xl bg-primary text-lg font-bold text-black shadow-md hover:bg-primary/85 sm:w-auto sm:px-10",
             )}
           >
             Naar de winkelwagen →
