@@ -416,7 +416,11 @@ export function FeatureSplitSection(props: FeatureSplitProps & { basePath?: stri
                   <Icon name={item.icon} className={cn("mt-0.5", accentClass(background))} />
                   <div>
                     {item.title && <p className="font-semibold">{item.title}</p>}
-                    {item.text && <p className="opacity-85">{item.text}</p>}
+                    {item.text && (
+                      <div className="opacity-85">
+                        <Paragraphs text={item.text} basePath={props.basePath} />
+                      </div>
+                    )}
                   </div>
                 </li>
               ))}
@@ -684,6 +688,9 @@ export interface ColumnsProps {
   title?: string;
   columns?: 2 | 3 | 4;
   items?: { icon?: IconName; title?: string; text?: string }[];
+  /** Knop gecentreerd onder de kolommen; leeg = geen knop. */
+  buttonLabel?: string;
+  buttonLink?: string;
   background?: SectionBackground;
 }
 
@@ -693,6 +700,8 @@ export function ColumnsSection({
   columns = 3,
   items = [],
   background = "default",
+  buttonLabel,
+  buttonLink,
   basePath,
 }: ColumnsProps & { basePath?: string }) {
   const grid =
@@ -722,6 +731,17 @@ export function ColumnsSection({
           </div>
         ))}
       </div>
+      {buttonLabel && (
+        <div className="mt-8 flex justify-center">
+          <ButtonLink
+            label={buttonLabel}
+            link={buttonLink}
+            basePath={basePath}
+            variant="solid"
+            background={background}
+          />
+        </div>
+      )}
     </Section>
   );
 }

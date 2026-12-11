@@ -107,7 +107,11 @@ export function createPageConfig(options: { imageField?: ImageFieldFactory } = {
         items: {
           type: "array",
           label: "Opsomming",
-          arrayFields: { icon, title: { type: "text", label: "Titel" }, text: { type: "textarea", label: "Tekst" } },
+          arrayFields: {
+            icon,
+            title: { type: "text", label: "Titel" },
+            text: { type: "textarea", label: richText("Tekst") },
+          },
           defaultItemProps: { icon: "check", title: "Nieuw punt", text: "" },
           getItemSummary: (item: { title?: string }) => item.title || "Punt",
         },
@@ -234,6 +238,8 @@ export function createPageConfig(options: { imageField?: ImageFieldFactory } = {
           defaultItemProps: { icon: "check", title: "Titel", text: "Tekst" },
           getItemSummary: (item: { title?: string }) => item.title || "Kolom",
         },
+        buttonLabel: { type: "text", label: "Knop onder de kolommen — tekst (leeg = geen knop)" },
+        buttonLink: { type: "text", label: `Knop onder de kolommen — ${linkHelp}` },
         background: background(),
       },
       defaultProps: {
