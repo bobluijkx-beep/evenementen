@@ -41,7 +41,7 @@ export const DEFAULT_LAYOUT_HTML = `<!doctype html>
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f2f2f3;">
       <tr>
         <td align="center" style="padding:32px 16px;">
-          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;border-radius:12px;overflow:hidden;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:680px;border-radius:12px;overflow:hidden;">
             <tr>
               <td style="background-color:#0a0a0a;padding:0;text-align:center;">
                 {{event_hero_html}}
@@ -55,7 +55,7 @@ export const DEFAULT_LAYOUT_HTML = `<!doctype html>
               </td>
             </tr>
             <tr>
-              <td style="background-color:#ffffff;padding:36px 32px;font-family:${WEB_SAFE_BODY_FONT};font-size:15px;line-height:1.6;color:#1a1a1a;">
+              <td style="background-color:#ffffff;padding:36px 24px;font-family:${WEB_SAFE_BODY_FONT};font-size:15px;line-height:1.6;color:#1a1a1a;">
                 {{content}}
               </td>
             </tr>

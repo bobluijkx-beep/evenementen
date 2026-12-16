@@ -4,7 +4,7 @@ import { getImageDimensions } from "../utils/image-dimensions";
 import { clubLogoEmailHtml } from "../brand/club-logo";
 
 const LOGO_TARGET_HEIGHT = 56;
-const HERO_TARGET_WIDTH = 560;
+const HERO_TARGET_WIDTH = 680;
 
 /** Bouwt de {{event_logo_html}}/{{event_hero_html}}-placeholders uit een Event.theme —
  * kant-en-klare <img>-markup (of lege string als er niets is ingesteld), zodat de lay-out
