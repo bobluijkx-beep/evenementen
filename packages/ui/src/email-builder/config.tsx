@@ -151,6 +151,11 @@ export function createEmailConfig(options: { imageField?: ImageFieldFactory; def
           label:
             "WhatsApp-bericht (wat de ontvanger kan doorsturen). {{ticketlink}} = de link van deze mailing; of zet er een eigen campagnelink in. Leeg = het algemene bericht uit Instellingen.",
         },
+        facebookLink: {
+          type: "text",
+          label:
+            "Facebook — link die gedeeld wordt. Zet hier een eigen campagnelink (bv. https://www.oliebollenlions.nl/k/abc12) om bezoekers via Facebook apart te meten. Leeg = de link van deze mailing.",
+        },
         align,
       },
       defaultProps: {

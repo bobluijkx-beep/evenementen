@@ -103,6 +103,14 @@ export function whatsappShareHref(text: string | undefined): string {
     .join("{{ticketlink}}")}`;
 }
 
+/** Facebook-deellink voor een eigen link (bv. een campagnelink /k/... om bezoekers via Facebook apart te
+ * meten). Leeg of {{ticketlink}} = de link van deze mailing. Alleen http(s)-links. */
+export function facebookShareHref(link: string | undefined): string {
+  const url = (link ?? "").trim();
+  if (!url || url.includes("{{ticketlink}}") || !/^https?:\/\/[^\s"<>]+$/i.test(url)) return "{{facebook_share_link}}";
+  return `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`;
+}
+
 const row = (inner: string, padding = "0 32px") => `<tr><td style="padding:${padding};">${inner}</td></tr>`;
 
 /** Knop in de accentkleur, met automatisch leesbare tekstkleur. */
@@ -153,7 +161,10 @@ export type EmailBlock =
   | { type: "Divider"; props: Record<string, never> }
   | { type: "Spacer"; props: { size?: "small" | "medium" | "large" } }
   | { type: "SmallPrint"; props: { text?: string } }
-  | { type: "Share"; props: { text?: string; whatsappText?: string; align?: "left" | "center" } }
+  | {
+      type: "Share";
+      props: { text?: string; whatsappText?: string; facebookLink?: string; align?: "left" | "center" };
+    }
   | {
       type: "Banner";
       props: {
@@ -236,7 +247,7 @@ export function blockHtml(block: { type: string; props: Record<string, unknown> 
       const center = p.align !== "left";
       const gap = center ? "0 4px 8px" : "0 8px 8px 0";
       return row(
-        `<div style="text-align:${center ? "center" : "left"};">${p.text ? richText(String(p.text), theme) : ""}<p style="margin:0 0 10px;"><a href="${whatsappShareHref(p.whatsappText ? String(p.whatsappText) : "")}" style="display:inline-block;margin:${gap};padding:10px 16px;border-radius:8px;background:#25d366;color:#ffffff;font-weight:bold;text-decoration:none;">Deel via WhatsApp</a><a href="{{facebook_share_link}}" style="display:inline-block;padding:10px 16px;border-radius:8px;background:#1877f2;color:#ffffff;font-weight:bold;text-decoration:none;margin:${gap};">Deel op Facebook</a></p></div>`,
+        `<div style="text-align:${center ? "center" : "left"};">${p.text ? richText(String(p.text), theme) : ""}<p style="margin:0 0 10px;"><a href="${whatsappShareHref(p.whatsappText ? String(p.whatsappText) : "")}" style="display:inline-block;margin:${gap};padding:10px 16px;border-radius:8px;background:#25d366;color:#ffffff;font-weight:bold;text-decoration:none;">Deel via WhatsApp</a><a href="${esc(facebookShareHref(p.facebookLink ? String(p.facebookLink) : ""))}" style="display:inline-block;padding:10px 16px;border-radius:8px;background:#1877f2;color:#ffffff;font-weight:bold;text-decoration:none;margin:${gap};">Deel op Facebook</a></p></div>`,
       );
     }
     case "Banner": {
