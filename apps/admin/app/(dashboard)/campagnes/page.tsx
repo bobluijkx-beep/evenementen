@@ -6,6 +6,7 @@ import {
   CAMPAIGN_CHANNELS,
   CAMPAIGN_CHANNEL_LABELS,
   getTrackingExclusionKey,
+  getWhatsappShareMessageTemplate,
   type CampaignReport,
   type CampaignReportRow,
 } from "@lions/core";
@@ -20,6 +21,7 @@ import {
   CreateLinkForm,
   EditLinkForm,
   ResetEventClicksForm,
+  WhatsappMessage,
   type DestinationOption,
 } from "./link-forms";
 
@@ -38,7 +40,7 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
   const { events, selected: event } = await getSelectedEvent(actor, eventId);
   if (!event) return <p className="text-sm text-muted-foreground">Er is geen actief evenement.</p>;
 
-  const [links, products, report, exclusions] = await Promise.all([
+  const [links, products, report, exclusions, whatsappTemplate] = await Promise.all([
     prisma.campaignLink.findMany({
       where: { eventId: event.id },
       orderBy: [{ postedOn: "asc" }, { createdAt: "asc" }],
@@ -51,7 +53,11 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
     }),
     getCampaignReport(event.id),
     prisma.trackingExclusion.findMany({ orderBy: { createdAt: "asc" } }),
+    getWhatsappShareMessageTemplate(event.organizationId),
   ]);
+  // Standaardbericht voor de WhatsApp-knop: het algemene bericht uit Instellingen, met deze link erin.
+  const defaultWhatsapp = (url: string) =>
+    whatsappTemplate.replaceAll("{{event_naam}}", event.name).replaceAll("{{ticketlink}}", url);
   const uniqueByLink = new Map(
     report.groups.flatMap((g) => g.rows).flatMap((r) => (r.linkId ? [[r.linkId, r.uniqueClicks ?? 0] as const] : [])),
   );
@@ -152,6 +158,20 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
                           </a>
                         </div>
                       </div>
+                      <details>
+                        <summary className="cursor-pointer text-sm text-muted-foreground">
+                          WhatsApp-bericht{l.whatsappMessage ? " (eigen tekst)" : ""}
+                        </summary>
+                        <div className="mt-2">
+                          <WhatsappMessage
+                            linkId={l.id}
+                            url={url}
+                            savedMessage={l.whatsappMessage}
+                            defaultMessage={defaultWhatsapp(url)}
+                            canEdit={canEdit}
+                          />
+                        </div>
+                      </details>
                       {canEdit && (
                         <details>
                           <summary className="cursor-pointer text-sm text-muted-foreground">Bewerken</summary>

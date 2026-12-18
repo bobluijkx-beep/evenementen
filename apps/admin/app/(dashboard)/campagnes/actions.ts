@@ -131,6 +131,21 @@ export async function updateCampaignLink(
   return { success: "Opgeslagen." };
 }
 
+/** Het WhatsApp-bericht van een campagnelink bewaren (voor de knop "Open in WhatsApp"). */
+export async function saveLinkWhatsappMessage(
+  _prev: CampaignLinkActionState,
+  formData: FormData,
+): Promise<CampaignLinkActionState> {
+  const actor = await requireStaffRole(["ADMIN", "EDITOR"]);
+  const link = await linkOfActor(actor, String(formData.get("linkId") ?? ""));
+  if (!link) return { error: "Link niet gevonden." };
+  const message = String(formData.get("message") ?? "").trim();
+  if (message.length > 1500) return { error: "Het bericht is te lang (max. 1500 tekens)." };
+  await prisma.campaignLink.update({ where: { id: link.id }, data: { whatsappMessage: message } });
+  revalidatePath("/campagnes");
+  return { success: "Bericht bewaard." };
+}
+
 /** Alleen een link zonder bestellingen kan weg (anders zou de herkomst van die bestellingen verdwijnen). */
 export async function deleteCampaignLink(formData: FormData): Promise<void> {
   const actor = await requireStaffRole(["ADMIN", "EDITOR"]);

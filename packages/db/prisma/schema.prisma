@@ -881,6 +881,8 @@ model CampaignLink {
   // Pad binnen het evenement: "/", "/producten" of "/producten/<id>".
   destination String          @default("/producten")
   clickCount  Int             @default(0)
+  // Eigen bericht voor de WhatsApp-knop; leeg = het algemene bericht uit Instellingen.
+  whatsappMessage String      @default("")
   createdAt   DateTime        @default(now())
   updatedAt   DateTime        @updatedAt
   orders      Order[]

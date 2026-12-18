@@ -3,7 +3,13 @@
 import { useActionState, useEffect, useState } from "react";
 import { Button, Input, Label } from "@lions/ui";
 import { CAMPAIGN_CHANNEL_LABELS, CAMPAIGN_LINK_CHANNELS, type CampaignChannelKey } from "@lions/core/utils/campaign";
-import { createCampaignLink, resetEventClicks, updateCampaignLink, type CampaignLinkActionState } from "./actions";
+import {
+  createCampaignLink,
+  resetEventClicks,
+  saveLinkWhatsappMessage,
+  updateCampaignLink,
+  type CampaignLinkActionState,
+} from "./actions";
 
 const initialState: CampaignLinkActionState = {};
 const selectClass = "h-9 rounded-md border border-input bg-background px-3 text-sm";
@@ -211,6 +217,86 @@ export function ResetEventClicksForm({ eventId, eventName }: { eventId: string; 
         <Button type="button" variant="ghost" size="sm" onClick={() => setOpen(false)}>
           Annuleren
         </Button>
+      </div>
+    </form>
+  );
+}
+
+/** Volledig WhatsApp-bericht: de tekst met de campagnelink (achteraan als die er nog niet in staat). */
+function withLink(text: string, url: string): string {
+  const message = text.trim();
+  if (!message) return url;
+  return message.includes(url) ? message : `${message}\n${url}`;
+}
+
+/** WhatsApp-bericht per campagnelink: tekst aanpassen en bewaren, en in één klik WhatsApp openen met het
+ * complete bericht (net als de WhatsApp-knop in de e-mailbouwer). De foto komt uit de voorvertoning van de
+ * link (deelafbeelding van de website). */
+export function WhatsappMessage({
+  linkId,
+  url,
+  savedMessage,
+  defaultMessage,
+  canEdit,
+}: {
+  linkId: string;
+  url: string;
+  savedMessage: string;
+  defaultMessage: string;
+  canEdit: boolean;
+}) {
+  const [text, setText] = useState(savedMessage || defaultMessage);
+  const [state, formAction, pending] = useActionState(saveLinkWhatsappMessage, {});
+  const [copied, setCopied] = useState(false);
+  const full = withLink(text, url);
+  return (
+    <form action={formAction} className="flex flex-col gap-2">
+      <input type="hidden" name="linkId" value={linkId} />
+      <Label htmlFor={`wa-${linkId}`}>
+        Bericht (de link staat erin of komt er automatisch onder; de foto en titel verschijnen in WhatsApp als
+        voorvertoning van de link)
+      </Label>
+      <textarea
+        id={`wa-${linkId}`}
+        name="message"
+        rows={4}
+        maxLength={1500}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+      />
+      <div className="flex flex-wrap items-center gap-2">
+        <a
+          href={`https://wa.me/?text=${encodeURIComponent(full)}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex h-8 items-center rounded-md bg-[#25d366] px-3 text-sm font-semibold text-white hover:bg-[#1ebe5a]"
+        >
+          Open in WhatsApp
+        </a>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(full);
+              setCopied(true);
+              setTimeout(() => setCopied(false), 2000);
+            } catch {
+              window.prompt("Kopieer het bericht:", full);
+            }
+          }}
+        >
+          {copied ? "Gekopieerd!" : "Kopieer bericht"}
+        </Button>
+        {canEdit && (
+          <Button type="submit" variant="ghost" size="sm" disabled={pending}>
+            {pending ? "Bezig…" : "Bericht bewaren"}
+          </Button>
+        )}
+        {state.error && <span className="text-sm text-destructive">{state.error}</span>}
+        {state.success && <span className="text-sm text-primary">{state.success}</span>}
       </div>
     </form>
   );
