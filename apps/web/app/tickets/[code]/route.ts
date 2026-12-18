@@ -55,7 +55,11 @@ export async function GET(
 
   const userAgent = request.headers.get("user-agent") ?? "";
   if (CRAWLER_UA_PATTERN.test(userAgent)) {
-    const html = linkPreviewHtml(campaign.event, destination.toString());
+    const html = linkPreviewHtml(
+      campaign.event,
+      destination.toString(),
+      `/tickets/${encodeURIComponent(code)}${request.nextUrl.search}`,
+    );
     return new NextResponse(html, { headers: { "content-type": "text/html; charset=utf-8" } });
   }
 

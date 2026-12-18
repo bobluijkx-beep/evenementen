@@ -40,8 +40,11 @@ export function eventSeo(event: SeoEvent) {
 
 /** Minimale pagina voor linkvoorvertoningen (WhatsApp, Facebook, ...) van een meetlink (/k/..., /tickets/...):
  * dezelfde titel, omschrijving en deelafbeelding als de website zelf, en daarna door naar de bestemming. */
-export function linkPreviewHtml(event: SeoEvent, destination: string): string {
+export function linkPreviewHtml(event: SeoEvent, destination: string, linkPath: string): string {
   const seo = eventSeo(event);
+  // og:url = de meetlink zelf, niet de bestemming: WhatsApp/Facebook onthouden de voorvertoning per og:url. Met de
+  // bestemming (bv. de startpagina) kreeg elke nieuwe link de oude, onthouden kaart van die pagina.
+  const shareUrl = `${seo.url}${linkPath}`;
   const escape = (v: string) =>
     v.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   return `<!doctype html>
@@ -56,7 +59,7 @@ export function linkPreviewHtml(event: SeoEvent, destination: string): string {
     <meta property="og:title" content="${escape(seo.title)}" />
     <meta property="og:description" content="${escape(seo.shareDescription)}" />
     <meta property="og:image" content="${escape(seo.image)}" />
-    <meta property="og:url" content="${escape(destination)}" />
+    <meta property="og:url" content="${escape(shareUrl)}" />
     <meta name="twitter:card" content="summary_large_image" />
   </head>
   <body>
