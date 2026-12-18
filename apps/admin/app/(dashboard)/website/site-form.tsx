@@ -287,6 +287,20 @@ export function SiteForm({ eventId, site }: { eventId: string; site: EventSite }
               placeholder="Bestel verse oliebollen en appelbeignets van Bakkerij Verhoog en haal ze op 31 december op in Voorschoten. De opbrengst gaat naar goede doelen."
             />
           </div>
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="shareDescription">Korte tekst bij delen (WhatsApp, Facebook)</Label>
+            <p className="text-xs text-muted-foreground">
+              De lichte tekst onder de foto als iemand een link deelt. WhatsApp toont daarvan maar ± 1–2 regels (± 60–80
+              tekens) en kapt de rest af; houd hem dus kort. Leeg = de omschrijving hierboven.
+            </p>
+            <Input
+              id="shareDescription"
+              name="shareDescription"
+              defaultValue={site.shareDescription}
+              maxLength={200}
+              placeholder="Bestel nu online en haal op 31 december op in Voorschoten."
+            />
+          </div>
           <div className="flex flex-col gap-2">
             <Label htmlFor="seoImage">Deelafbeelding</Label>
             <p className="text-xs text-muted-foreground">

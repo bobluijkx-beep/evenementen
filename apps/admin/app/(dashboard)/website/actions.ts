@@ -93,6 +93,7 @@ export async function saveSite(_prev: SiteActionState, formData: FormData): Prom
     pickupInfo: formData.get("pickupInfo"),
     seoTitle: formData.get("seoTitle"),
     seoDescription: formData.get("seoDescription"),
+    shareDescription: formData.get("shareDescription"),
     seoImageUrl,
     partner: {
       name: formData.get("partnerName"),

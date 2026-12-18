@@ -28,6 +28,8 @@ export function eventSeo(event: SeoEvent) {
   return {
     title: site.seoTitle || `${event.name} | ${ORGANIZATION_NAME}`,
     description,
+    /** Tekst onder de foto bij een gedeelde link (Open Graph); leeg = de omschrijving voor Google. */
+    shareDescription: site.shareDescription || description,
     /** Zonder slash aan het eind, bv. https://www.oliebollenlions.nl */
     url: getEventPublicUrl(event).replace(/\/$/, ""),
     /** Deelafbeelding (admin → Website), anders de sfeerfoto, het logo of het clublogo (voorbeeldkaart bij delen via WhatsApp/Facebook). */
@@ -52,7 +54,7 @@ export function linkPreviewHtml(event: SeoEvent, destination: string): string {
     <meta property="og:locale" content="nl_NL" />
     <meta property="og:site_name" content="${escape(ORGANIZATION_NAME)}" />
     <meta property="og:title" content="${escape(seo.title)}" />
-    <meta property="og:description" content="${escape(seo.description)}" />
+    <meta property="og:description" content="${escape(seo.shareDescription)}" />
     <meta property="og:image" content="${escape(seo.image)}" />
     <meta property="og:url" content="${escape(destination)}" />
     <meta name="twitter:card" content="summary_large_image" />
@@ -83,11 +85,15 @@ export function eventLayoutMetadata(event: SeoEvent): Metadata {
       locale: "nl_NL",
       siteName: ORGANIZATION_NAME,
       title: seo.title,
-      description: seo.description,
+      description: seo.shareDescription,
       url: `${seo.url}/`,
       images: seo.image ? [seo.image] : undefined,
     },
-    twitter: { card: seo.image ? "summary_large_image" : "summary", title: seo.title, description: seo.description },
+    twitter: {
+      card: seo.image ? "summary_large_image" : "summary",
+      title: seo.title,
+      description: seo.shareDescription,
+    },
   };
 }
 
@@ -103,7 +109,7 @@ export function eventPageMetadata(event: SeoEvent, path: string, title?: string)
       siteName: ORGANIZATION_NAME,
       url,
       ...(title ? { title: `${title} | ${event.name}` } : { title: eventSeo(event).title }),
-      description: eventSeo(event).description,
+      description: eventSeo(event).shareDescription,
       images: eventSeo(event).image ? [eventSeo(event).image as string] : undefined,
     },
   };

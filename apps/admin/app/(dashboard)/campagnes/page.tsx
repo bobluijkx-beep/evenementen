@@ -158,20 +158,22 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
                           </a>
                         </div>
                       </div>
-                      <details>
-                        <summary className="cursor-pointer text-sm text-muted-foreground">
-                          WhatsApp-bericht{l.whatsappMessage ? " (eigen tekst)" : ""}
-                        </summary>
-                        <div className="mt-2">
-                          <WhatsappMessage
-                            linkId={l.id}
-                            url={url}
-                            savedMessage={l.whatsappMessage}
-                            defaultMessage={defaultWhatsapp(url)}
-                            canEdit={canEdit}
-                          />
-                        </div>
-                      </details>
+                      {l.channel === "WHATSAPP" && (
+                        <details>
+                          <summary className="cursor-pointer text-sm text-muted-foreground">
+                            WhatsApp-bericht{l.whatsappMessage ? " (eigen tekst)" : ""}
+                          </summary>
+                          <div className="mt-2">
+                            <WhatsappMessage
+                              linkId={l.id}
+                              url={url}
+                              savedMessage={l.whatsappMessage}
+                              defaultMessage={defaultWhatsapp(url)}
+                              canEdit={canEdit}
+                            />
+                          </div>
+                        </details>
+                      )}
                       {canEdit && (
                         <details>
                           <summary className="cursor-pointer text-sm text-muted-foreground">Bewerken</summary>
