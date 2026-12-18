@@ -1,13 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
-import {
-  prisma,
-  getEventPublicUrl,
-  getWebBaseUrl,
-  readEventThemeAssets,
-  isSafeTrackedPath,
-  recordCampaignClick,
-} from "@lions/core";
-import { stripHtml } from "@/lib/strip-html";
+import { prisma, getEventPublicUrl, getWebBaseUrl, isSafeTrackedPath, recordCampaignClick } from "@lions/core";
+import { linkPreviewHtml } from "@/lib/seo";
 import { getClickVisitor, setVisitorCookie } from "@/lib/click-visitor";
 
 const REF_COOKIE_NAME = "feest_ref";
@@ -47,7 +40,9 @@ export async function GET(
     select: {
       id: true,
       eventId: true,
-      event: { select: { slug: true, name: true, description: true, theme: true, domain: true } },
+      event: {
+        select: { slug: true, name: true, description: true, theme: true, domain: true, site: true, isVisible: true },
+      },
     },
   });
 
@@ -60,28 +55,7 @@ export async function GET(
 
   const userAgent = request.headers.get("user-agent") ?? "";
   if (CRAWLER_UA_PATTERN.test(userAgent)) {
-    const { heroImageUrl } = readEventThemeAssets(campaign.event.theme);
-    const description = campaign.event.description
-      ? stripHtml(campaign.event.description).slice(0, 160)
-      : `Doe mee met ${campaign.event.name}!`;
-    const escape = (s: string) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
-
-    const html = `<!doctype html>
-<html lang="nl">
-  <head>
-    <meta charset="utf-8" />
-    <title>${escape(campaign.event.name)}</title>
-    <meta property="og:type" content="website" />
-    <meta property="og:title" content="${escape(campaign.event.name)}" />
-    <meta property="og:description" content="${escape(description)}" />
-    ${heroImageUrl ? `<meta property="og:image" content="${escape(heroImageUrl)}" />` : ""}
-    <meta property="og:url" content="${destination.toString()}" />
-  </head>
-  <body>
-    <a href="${destination.toString()}">${escape(campaign.event.name)}</a>
-    <script>location.replace(${JSON.stringify(destination.toString())});</script>
-  </body>
-</html>`;
+    const html = linkPreviewHtml(campaign.event, destination.toString());
     return new NextResponse(html, { headers: { "content-type": "text/html; charset=utf-8" } });
   }
 

@@ -36,6 +36,34 @@ export function eventSeo(event: SeoEvent) {
   };
 }
 
+/** Minimale pagina voor linkvoorvertoningen (WhatsApp, Facebook, ...) van een meetlink (/k/..., /tickets/...):
+ * dezelfde titel, omschrijving en deelafbeelding als de website zelf, en daarna door naar de bestemming. */
+export function linkPreviewHtml(event: SeoEvent, destination: string): string {
+  const seo = eventSeo(event);
+  const escape = (v: string) =>
+    v.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  return `<!doctype html>
+<html lang="nl">
+  <head>
+    <meta charset="utf-8" />
+    <title>${escape(seo.title)}</title>
+    <meta name="description" content="${escape(seo.description)}" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="nl_NL" />
+    <meta property="og:site_name" content="${escape(ORGANIZATION_NAME)}" />
+    <meta property="og:title" content="${escape(seo.title)}" />
+    <meta property="og:description" content="${escape(seo.description)}" />
+    <meta property="og:image" content="${escape(seo.image)}" />
+    <meta property="og:url" content="${escape(destination)}" />
+    <meta name="twitter:card" content="summary_large_image" />
+  </head>
+  <body>
+    <a href="${escape(destination)}">${escape(event.name)}</a>
+    <script>location.replace(${JSON.stringify(destination).replace(/</g, "\\u003c")});</script>
+  </body>
+</html>`;
+}
+
 /** Volledig adres van een pagina van het evenement ("/" = startpagina). */
 export function eventPageUrl(event: SeoEvent, path: string): string {
   const base = eventSeo(event).url;

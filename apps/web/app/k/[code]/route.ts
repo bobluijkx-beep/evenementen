@@ -1,12 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { prisma, getEventPublicUrl, readEventThemeAssets, recordCampaignClick } from "@lions/core";
+import { prisma, getEventPublicUrl, recordCampaignClick } from "@lions/core";
 import {
   ATTRIBUTION_COOKIE_MAX_AGE_SECONDS,
   CAMPAIGN_LINK_COOKIE,
   MAILING_REF_COOKIE,
   isValidCampaignCode,
 } from "@lions/core/utils/campaign";
-import { stripHtml } from "@/lib/strip-html";
+import { linkPreviewHtml } from "@/lib/seo";
 import { getClickVisitor, setVisitorCookie } from "@/lib/click-visitor";
 
 // Linkvoorvertoningen (WhatsApp, Facebook, ...) en zoekmachines: geen klik tellen en geen redirect, maar
@@ -29,7 +29,17 @@ export async function GET(
           id: true,
           eventId: true,
           destination: true,
-          event: { select: { slug: true, name: true, description: true, theme: true, domain: true } },
+          event: {
+            select: {
+              slug: true,
+              name: true,
+              description: true,
+              theme: true,
+              domain: true,
+              site: true,
+              isVisible: true,
+            },
+          },
         },
       })
     : null;
@@ -40,27 +50,7 @@ export async function GET(
 
   const userAgent = request.headers.get("user-agent") ?? "";
   if (CRAWLER_UA_PATTERN.test(userAgent)) {
-    const { heroImageUrl } = readEventThemeAssets(link.event.theme);
-    const description = link.event.description
-      ? stripHtml(link.event.description).slice(0, 160)
-      : `Bestel bij ${link.event.name}!`;
-    const escape = (s: string) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
-    const html = `<!doctype html>
-<html lang="nl">
-  <head>
-    <meta charset="utf-8" />
-    <title>${escape(link.event.name)}</title>
-    <meta property="og:type" content="website" />
-    <meta property="og:title" content="${escape(link.event.name)}" />
-    <meta property="og:description" content="${escape(description)}" />
-    ${heroImageUrl ? `<meta property="og:image" content="${escape(heroImageUrl)}" />` : ""}
-    <meta property="og:url" content="${escape(destination.toString())}" />
-  </head>
-  <body>
-    <a href="${escape(destination.toString())}">${escape(link.event.name)}</a>
-    <script>location.replace(${JSON.stringify(destination.toString())});</script>
-  </body>
-</html>`;
+    const html = linkPreviewHtml(link.event, destination.toString());
     return new NextResponse(html, { headers: { "content-type": "text/html; charset=utf-8" } });
   }
 
