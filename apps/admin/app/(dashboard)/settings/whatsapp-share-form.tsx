@@ -17,12 +17,14 @@ export function WhatsappShareForm({ text }: { text: string }) {
       <CardContent>
         <form action={formAction} className="flex flex-col gap-4">
           <div className="flex flex-col gap-1">
-            <Label htmlFor="text">Bericht dat WhatsApp vooraf invult bij de &ldquo;WhatsApp-knop&rdquo; in een mailing</Label>
+            <Label htmlFor="text">
+              Bericht dat WhatsApp vooraf invult bij de &ldquo;WhatsApp-knop&rdquo; in een mailing
+            </Label>
             <p className="text-xs text-muted-foreground">
               Gebruik <code>{"{{event_naam}}"}</code> en <code>{"{{ticketlink}}"}</code> om die op de gewenste plek in
-              de tekst te zetten. Geldt voor alle toekomstige mailings. Facebook heeft geen vergelijkbare instelling
-              — dat platform laat geen eigen tekst toe en pakt zijn voorbeeldkaart altijd van de naam/omschrijving
-              van het evenement zelf.
+              de tekst te zetten. Geldt voor alle toekomstige mailings. Facebook heeft geen vergelijkbare instelling —
+              dat platform laat geen eigen tekst toe en pakt zijn voorbeeldkaart altijd van de naam/omschrijving van het
+              evenement zelf.
             </p>
             <Textarea id="text" name="text" rows={3} defaultValue={text} />
           </div>

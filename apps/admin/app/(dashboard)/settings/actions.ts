@@ -7,6 +7,9 @@ import {
   setContactFormRecipients,
   setCartReminderText,
   setWhatsappShareMessageTemplate,
+  setDashboardCostSettings,
+  setEventFixedCosts,
+  prisma,
   logAudit,
   type MollieMode,
 } from "@lions/core";
@@ -138,5 +141,70 @@ export async function updateContactFormRecipients(
   });
 
   revalidatePath("/settings");
+  return { success: true };
+}
+
+/** "1,25" / "1.25" / "€ 1,25" → 125 (centen); leeg = 0; ongeldig = null. */
+function parseEuroCents(raw: FormDataEntryValue | null): number | null {
+  const text = String(raw ?? "")
+    .replace(/[€\s]/g, "")
+    .replace(/\.(?=\d{3}(\D|$))/g, "")
+    .replace(",", ".");
+  if (!text) return 0;
+  if (!/^\d+(\.\d{1,2})?$/.test(text)) return null;
+  return Math.round(Number(text) * 100);
+}
+
+/** "1,8" → 180 (honderdsten van een procent); leeg = 0; ongeldig of boven 20% = null. */
+function parsePercentBasisPoints(raw: FormDataEntryValue | null): number | null {
+  const text = String(raw ?? "")
+    .replace(/[%\s]/g, "")
+    .replace(",", ".");
+  if (!text) return 0;
+  if (!/^\d+(\.\d{1,2})?$/.test(text)) return null;
+  const bp = Math.round(Number(text) * 100);
+  return bp > 2000 ? null : bp;
+}
+
+export async function updateDashboardCosts(
+  _prevState: SettingsFormState,
+  formData: FormData,
+): Promise<SettingsFormState> {
+  const actor = await requireStaffRole(["ADMIN", "FINANCE"]);
+  const onlineFixed = parseEuroCents(formData.get("onlineFixed"));
+  const onlinePercent = parsePercentBasisPoints(formData.get("onlinePercent"));
+  const stallFixed = parseEuroCents(formData.get("stallFixed"));
+  const stallPercent = parsePercentBasisPoints(formData.get("stallPercent"));
+  if (onlineFixed === null || stallFixed === null) return { error: "Vul een bedrag in als 0,29." };
+  if (onlinePercent === null || stallPercent === null) return { error: "Vul een percentage in als 1,8 (max. 20)." };
+
+  const events = await prisma.event.findMany({
+    where: { organizationId: actor.organizationId },
+    select: { id: true },
+  });
+  const fixedCosts: { eventId: string; cents: number }[] = [];
+  for (const event of events) {
+    if (!formData.has(`fixed_${event.id}`)) continue;
+    const cents = parseEuroCents(formData.get(`fixed_${event.id}`));
+    if (cents === null) return { error: "Vaste kosten: vul een bedrag in als 250 of 250,00." };
+    fixedCosts.push({ eventId: event.id, cents });
+  }
+
+  await setDashboardCostSettings(actor.organizationId, {
+    online: { fixedCents: onlineFixed, percentBasisPoints: onlinePercent },
+    stallCard: { fixedCents: stallFixed, percentBasisPoints: stallPercent },
+  });
+  for (const f of fixedCosts) await setEventFixedCosts(actor.organizationId, f.eventId, f.cents);
+
+  await logAudit({
+    organizationId: actor.organizationId,
+    actorUserId: actor.id,
+    action: "dashboard_costs_updated",
+    entityType: "settings",
+    entityId: actor.organizationId,
+    metadata: { onlineFixed, onlinePercent, stallFixed, stallPercent, fixedCosts },
+  });
+  revalidatePath("/settings");
+  revalidatePath("/");
   return { success: true };
 }

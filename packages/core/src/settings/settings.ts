@@ -124,3 +124,60 @@ export async function getWhatsappShareMessageTemplate(organizationId: string): P
 export async function setWhatsappShareMessageTemplate(organizationId: string, text: string): Promise<void> {
   await setSetting(organizationId, WHATSAPP_SHARE_MESSAGE_SETTING, text);
 }
+
+/** Transactiekosten van Mollie per betaling: een vast bedrag plus een percentage van het bedrag. */
+export interface TransactionFee {
+  fixedCents: number;
+  /** Percentage in honderdsten van een procent (1,8% = 180). */
+  percentBasisPoints: number;
+}
+
+export interface DashboardCostSettings {
+  /** Webshop (online betalingen via Mollie, bv. iDEAL). */
+  online: TransactionFee;
+  /** Kraam: kaartbetalingen met Tap to Pay. Contant kost niets. */
+  stallCard: TransactionFee;
+}
+
+const DASHBOARD_COSTS_SETTING = "dashboard_costs";
+const FIXED_COSTS_SETTING_PREFIX = "fixed_costs:";
+const EMPTY_FEE: TransactionFee = { fixedCents: 0, percentBasisPoints: 0 };
+
+function readFee(raw: unknown): TransactionFee {
+  const r = (raw ?? {}) as Record<string, unknown>;
+  const int = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.round(v) : 0);
+  return { fixedCents: int(r.fixedCents), percentBasisPoints: int(r.percentBasisPoints) };
+}
+
+/** Kosten voor het resultaat op het dashboard (admin → Instellingen → Kosten voor het dashboard). */
+export async function getDashboardCostSettings(organizationId: string): Promise<DashboardCostSettings> {
+  const stored = await getSetting(organizationId, DASHBOARD_COSTS_SETTING);
+  if (!stored) return { online: EMPTY_FEE, stallCard: EMPTY_FEE };
+  try {
+    const raw = JSON.parse(stored) as Record<string, unknown>;
+    return { online: readFee(raw.online), stallCard: readFee(raw.stallCard) };
+  } catch {
+    return { online: EMPTY_FEE, stallCard: EMPTY_FEE };
+  }
+}
+
+export async function setDashboardCostSettings(organizationId: string, value: DashboardCostSettings): Promise<void> {
+  await setSetting(organizationId, DASHBOARD_COSTS_SETTING, JSON.stringify(value));
+}
+
+/** Kosten van één betaling: vast bedrag + percentage (afgerond op centen). Gratis bestellingen kosten niets. */
+export function transactionFeeCents(fee: TransactionFee, amountCents: number): number {
+  if (amountCents <= 0) return 0;
+  return fee.fixedCents + Math.round((amountCents * fee.percentBasisPoints) / 10000);
+}
+
+/** Totale vaste kosten van een evenement (kraamhuur, vergunning, drukwerk, ...), in centen. */
+export async function getEventFixedCosts(organizationId: string, eventId: string): Promise<number> {
+  const stored = await getSetting(organizationId, `${FIXED_COSTS_SETTING_PREFIX}${eventId}`);
+  const n = Number(stored);
+  return Number.isFinite(n) && n > 0 ? Math.round(n) : 0;
+}
+
+export async function setEventFixedCosts(organizationId: string, eventId: string, cents: number): Promise<void> {
+  await setSetting(organizationId, `${FIXED_COSTS_SETTING_PREFIX}${eventId}`, String(Math.max(0, Math.round(cents))));
+}

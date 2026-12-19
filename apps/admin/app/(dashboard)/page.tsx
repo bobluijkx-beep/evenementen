@@ -1,4 +1,4 @@
-import { prisma, type AppUser } from "@lions/core";
+import { prisma, getDashboardCostSettings, getEventFixedCosts, transactionFeeCents, type AppUser } from "@lions/core";
 import {
   Card,
   CardContent,
@@ -25,7 +25,35 @@ function StatTile({ label, value }: { label: string; value: string }) {
   );
 }
 
-const euro = (cents: number) => `€${(cents / 100).toFixed(2).replace(".", ",")}`;
+const euro = (cents: number) => `${cents < 0 ? "−" : ""}€${(Math.abs(cents) / 100).toFixed(2).replace(".", ",")}`;
+
+/** Eén regel van de resultaatopbouw. */
+function ResultLine({
+  label,
+  detail,
+  cents,
+  sign,
+  strong,
+}: {
+  label: string;
+  detail?: string;
+  cents: number;
+  sign?: "+" | "−";
+  strong?: boolean;
+}) {
+  return (
+    <TableRow className={strong ? "bg-muted/50" : undefined}>
+      <TableCell className={strong ? "font-semibold" : undefined}>
+        {label}
+        {detail && <span className="ml-2 text-xs text-muted-foreground">{detail}</span>}
+      </TableCell>
+      <TableCell className={`text-right tabular-nums ${strong ? "font-semibold" : ""}`}>
+        {sign ? `${sign} ` : ""}
+        {euro(cents)}
+      </TableCell>
+    </TableRow>
+  );
+}
 
 /** Het dashboard past zich aan het soort evenement aan: een evenement met tickets (het feest) toont
  * tickets, capaciteit, check-ins en "feestartikelen"; een productverkoop zonder tickets (de
@@ -43,7 +71,17 @@ async function SalesDashboard({ actor, eventIdParam }: { actor: AppUser; eventId
   // ongemoeid — dat is een apart, expliciet besloten gedrag (zie setOrderVisibility,
   // packages/core/checkout/set-order-visibility.ts): inactief is puur zichtbaarheid, geen
   // annulering.
-  const [paidAgg, failedCount, products, soldTicketCount, checkedInCount, paidItems] = await Promise.all([
+  const [
+    paidAgg,
+    failedCount,
+    products,
+    soldTicketCount,
+    checkedInCount,
+    paidItems,
+    paidOrderTotals,
+    costSettings,
+    fixedCostsCents,
+  ] = await Promise.all([
     prisma.order.aggregate({
       where: { eventId: event.id, status: "PAID", isVisible: true },
       _count: true,
@@ -63,6 +101,13 @@ async function SalesDashboard({ actor, eventIdParam }: { actor: AppUser; eventId
       where: { order: { eventId: event.id, status: "PAID", isVisible: true } },
       select: { productId: true, quantity: true, unitPriceCents: true, order: { select: { createdAt: true } } },
     }),
+    // Per betaalde bestelling het bedrag, voor de Mollie-transactiekosten.
+    prisma.order.findMany({
+      where: { eventId: event.id, status: "PAID", isVisible: true, totalCents: { gt: 0 } },
+      select: { totalCents: true },
+    }),
+    getDashboardCostSettings(actor.organizationId),
+    getEventFixedCosts(actor.organizationId, event.id),
   ]);
 
   // Kraamverkoop (scanner-app → Kraamverkoop): apart van de online bestellingen; ongedaan gemaakte
@@ -220,8 +265,26 @@ async function SalesDashboard({ actor, eventIdParam }: { actor: AppUser; eventId
     p.costPriceCents === null ? null : soldQty(p.id) * p.costPriceCents;
   const showCost = products.some((p) => p.kind !== "DONATION" && p.costPriceCents !== null);
   const costCents = products.reduce((sum, p) => sum + (p.kind === "DONATION" ? 0 : (costFor(p) ?? 0)), 0);
-  // Omzet en resultaat bovenaan: online en kraam samen.
-  const resultCents = totalRevenueCents - costCents;
+  // Marge: alleen over de verkoop (online + kraam, incl. bezorgkosten), zonder donaties.
+  const productRevenueCents = totalRevenueCents - donations.cents;
+  const marginCents = productRevenueCents - costCents;
+  const marginPercent = productRevenueCents > 0 ? Math.round((marginCents / productRevenueCents) * 1000) / 10 : null;
+  // Mollie-transactiekosten: per betaalde online bestelling en per kaartbetaling in de kraam (contant kost niets).
+  const onlineFeeCents = paidOrderTotals.reduce(
+    (sum, o) => sum + transactionFeeCents(costSettings.online, o.totalCents),
+    0,
+  );
+  const cardSales = stallSales.filter((s) => s.paymentMethod === "CARD");
+  const stallFeeCents = cardSales.reduce(
+    (sum, s) => sum + transactionFeeCents(costSettings.stallCard, s.totalCents),
+    0,
+  );
+  const feesConfigured =
+    costSettings.online.fixedCents + costSettings.online.percentBasisPoints > 0 ||
+    costSettings.stallCard.fixedCents + costSettings.stallCard.percentBasisPoints > 0;
+  // Resultaat: marge − transactiekosten − vaste kosten + donaties.
+  const resultCents = marginCents - onlineFeeCents - stallFeeCents - fixedCostsCents + donations.cents;
+  const showResult = showCost || feesConfigured || fixedCostsCents > 0;
   const soldWithoutCost = products.filter(
     (p) => p.kind !== "DONATION" && p.costPriceCents === null && (perProduct.has(p.id) || perStall.has(p.id)),
   );
@@ -241,9 +304,13 @@ async function SalesDashboard({ actor, eventIdParam }: { actor: AppUser; eventId
         {showCost && (
           <>
             <StatTile label="Inkoopwaarde" value={euro(costCents)} />
-            <StatTile label="Resultaat" value={euro(resultCents)} />
+            <StatTile
+              label="Marge (zonder donaties)"
+              value={`${euro(marginCents)}${marginPercent === null ? "" : ` · ${String(marginPercent).replace(".", ",")}%`}`}
+            />
           </>
         )}
+        {showResult && <StatTile label="Resultaat" value={euro(resultCents)} />}
         {hasTickets ? (
           <>
             <StatTile label="Verkochte tickets" value={String(soldTicketCount)} />
@@ -282,6 +349,64 @@ async function SalesDashboard({ actor, eventIdParam }: { actor: AppUser; eventId
         </p>
       )}
 
+      {showResult ? (
+        <Card className="max-w-2xl">
+          <CardHeader>
+            <CardTitle>Resultaat</CardTitle>
+            <p className="text-sm text-muted-foreground">
+              Online en kraam samen. De marge is zonder donaties; die tellen pas bij het resultaat mee. Tarieven en
+              vaste kosten pas je aan bij Instellingen → Kosten voor het dashboard.
+            </p>
+          </CardHeader>
+          <CardContent className="p-0">
+            <Table>
+              <TableBody>
+                <ResultLine
+                  label="Omzet verkoop"
+                  detail="zonder donaties, incl. bezorgkosten"
+                  cents={productRevenueCents}
+                />
+                <ResultLine label="Inkoopwaarde" detail="verkochte stuks × kostprijs" cents={costCents} sign="−" />
+                <ResultLine
+                  label="Marge"
+                  detail={
+                    marginPercent === null ? undefined : `${String(marginPercent).replace(".", ",")}% van de omzet`
+                  }
+                  cents={marginCents}
+                  strong
+                />
+                <ResultLine
+                  label="Transactiekosten webshop"
+                  detail={`${paidOrderTotals.length} betalingen${feesConfigured ? "" : " · tarief nog niet ingevuld"}`}
+                  cents={onlineFeeCents}
+                  sign="−"
+                />
+                {hasStall && (
+                  <ResultLine
+                    label="Transactiekosten kraam (Tap to Pay)"
+                    detail={`${cardSales.length} kaartbetalingen`}
+                    cents={stallFeeCents}
+                    sign="−"
+                  />
+                )}
+                <ResultLine
+                  label="Vaste kosten"
+                  detail={fixedCostsCents > 0 ? undefined : "nog niet ingevuld"}
+                  cents={fixedCostsCents}
+                  sign="−"
+                />
+                {hasDonations && <ResultLine label="Donaties" cents={donations.cents} sign="+" />}
+                <ResultLine label="Resultaat" cents={resultCents} strong />
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+      ) : (
+        <p className="text-xs text-muted-foreground">
+          Resultaat berekenen? Vul bij Producten de kostprijs in en bij Instellingen de Mollie-tarieven en vaste kosten.
+        </p>
+      )}
+
       {(!hasTickets || hasMerch) && tableProducts.length > 0 && (
         <Card>
           <CardHeader>
@@ -302,7 +427,7 @@ async function SalesDashboard({ actor, eventIdParam }: { actor: AppUser; eventId
                   )}
                   <TableHead className="text-right">Omzet</TableHead>
                   {showCost && <TableHead className="text-right">Inkoop</TableHead>}
-                  {showCost && <TableHead className="text-right">Resultaat</TableHead>}
+                  {showCost && <TableHead className="text-right">Marge</TableHead>}
                   <TableHead className="text-right">Voorraad webshop</TableHead>
                 </TableRow>
               </TableHeader>

@@ -42,20 +42,34 @@ export function MollieSettingsForm({
             <Label htmlFor="testKey">
               Test-API-key
               {hasTestKey && (
-                <span className="text-xs font-normal text-muted-foreground">(ingesteld — laat leeg om te behouden)</span>
+                <span className="text-xs font-normal text-muted-foreground">
+                  (ingesteld — laat leeg om te behouden)
+                </span>
               )}
             </Label>
-            <Input id="testKey" type="password" name="testKey" placeholder={hasTestKey ? "•••• (ingesteld)" : "test_..."} />
+            <Input
+              id="testKey"
+              type="password"
+              name="testKey"
+              placeholder={hasTestKey ? "•••• (ingesteld)" : "test_..."}
+            />
           </div>
 
           <div className="flex flex-col gap-1">
             <Label htmlFor="liveKey">
               Live-API-key
               {hasLiveKey && (
-                <span className="text-xs font-normal text-muted-foreground">(ingesteld — laat leeg om te behouden)</span>
+                <span className="text-xs font-normal text-muted-foreground">
+                  (ingesteld — laat leeg om te behouden)
+                </span>
               )}
             </Label>
-            <Input id="liveKey" type="password" name="liveKey" placeholder={hasLiveKey ? "•••• (ingesteld)" : "live_..."} />
+            <Input
+              id="liveKey"
+              type="password"
+              name="liveKey"
+              placeholder={hasLiveKey ? "•••• (ingesteld)" : "live_..."}
+            />
           </div>
 
           <div className="flex items-center gap-3">
