@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { getEventBaseUrl, getEventPublicUrl, readEventSite, readEventThemeAssets } from "@lions/core";
+import { getImageDimensions } from "@lions/core/utils/image-dimensions";
 import { CLUB_LOGO_SRC } from "./site-config";
 import { stripHtml } from "./strip-html";
 
@@ -40,8 +41,19 @@ export function eventSeo(event: SeoEvent) {
 
 /** Minimale pagina voor linkvoorvertoningen (WhatsApp, Facebook, ...) van een meetlink (/k/..., /tickets/...):
  * dezelfde titel, omschrijving en deelafbeelding als de website zelf, en daarna door naar de bestemming. */
-export function linkPreviewHtml(event: SeoEvent, destination: string, linkPath: string): string {
+export async function linkPreviewHtml(event: SeoEvent, destination: string, linkPath: string): Promise<string> {
   const seo = eventSeo(event);
+  // Afmetingen en type van de deelafbeelding erbij, zodat WhatsApp/Facebook de foto niet eerst zelf hoeven op te
+  // meten (zonder die gegevens laat WhatsApp de foto soms weg). Hooguit 3 seconden wachten.
+  const dims = await Promise.race([
+    getImageDimensions(seo.image),
+    new Promise<null>((resolve) => setTimeout(() => resolve(null), 3000)),
+  ]);
+  const imageType = /\.png(\?|$)/i.test(seo.image)
+    ? "image/png"
+    : /\.webp(\?|$)/i.test(seo.image)
+      ? "image/webp"
+      : "image/jpeg";
   // og:url = de meetlink zelf, niet de bestemming: WhatsApp/Facebook onthouden de voorvertoning per og:url. Met de
   // bestemming (bv. de startpagina) kreeg elke nieuwe link de oude, onthouden kaart van die pagina.
   const shareUrl = `${seo.url}${linkPath}`;
@@ -59,6 +71,9 @@ export function linkPreviewHtml(event: SeoEvent, destination: string, linkPath: 
     <meta property="og:title" content="${escape(seo.title)}" />
     <meta property="og:description" content="${escape(seo.shareDescription)}" />
     <meta property="og:image" content="${escape(seo.image)}" />
+    <meta property="og:image:secure_url" content="${escape(seo.image)}" />
+    <meta property="og:image:type" content="${imageType}" />
+    ${dims ? `<meta property="og:image:width" content="${dims.width}" />\n    <meta property="og:image:height" content="${dims.height}" />` : ""}
     <meta property="og:url" content="${escape(shareUrl)}" />
     <meta name="twitter:card" content="summary_large_image" />
   </head>

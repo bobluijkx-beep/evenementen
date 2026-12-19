@@ -55,7 +55,7 @@ export async function GET(
 
   const userAgent = request.headers.get("user-agent") ?? "";
   if (CRAWLER_UA_PATTERN.test(userAgent)) {
-    const html = linkPreviewHtml(
+    const html = await linkPreviewHtml(
       campaign.event,
       destination.toString(),
       `/tickets/${encodeURIComponent(code)}${request.nextUrl.search}`,
