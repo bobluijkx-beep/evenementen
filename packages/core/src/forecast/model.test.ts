@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { Q, ceilToPack } from "./rational";
 import { computeForecast, momentWarnings, placedFromMoments, shareFromCurve, type ProductActuals } from "./model";
 import { collectActuals, countWebUnits, hourlySales, webCurveFromOrders, type OrderLike } from "./data";
-import { defaultForecastSettings, type ForecastSettings } from "./settings";
+import { defaultForecastSettings, normalizeForecastSettings, type ForecastSettings } from "./settings";
 import { orderListRows, orderListText, serializeForecast } from "./snapshot";
 
 const MET = "p-met";
@@ -337,5 +337,23 @@ describe("bestellijst uit een momentopname", () => {
     });
     expect(text).toContain("Extra bovenop de eerdere bestelling");
     expect(text).toContain("- Met: 50");
+  });
+});
+
+describe("opgeslagen instellingen", () => {
+  it("een gedeeltelijk opgeslagen instelling vult de rest aan met de standaardwaarden", () => {
+    const defaults = settings();
+    const s = normalizeForecastSettings({ alreadyInPercent: "60" }, defaults);
+    expect(s.alreadyInPercent).toBe("60");
+    expect(s.webCloseAt).toBe(defaults.webCloseAt);
+    expect(s.stallDays).toEqual(defaults.stallDays);
+    expect(s.products).toEqual(defaults.products);
+    const result = computeForecast({
+      now: new Date("2026-12-28T15:00:00Z"),
+      settings: s,
+      actuals: { [MET]: { web: 300, stall1: 0, stall2: 0 } },
+      placed: {},
+    });
+    expect(byId(result, MET).web.value.cmp(Q.int(500))).toBe(0);
   });
 });
