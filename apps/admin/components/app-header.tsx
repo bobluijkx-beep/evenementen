@@ -17,18 +17,23 @@ export function AppHeader({
   email,
   role,
   onLogout,
+  menu,
 }: {
   email: string;
   role: string;
   onLogout: () => Promise<void>;
+  menu?: React.ReactNode;
 }) {
   const title = useSectionTitle();
 
   return (
-    <header className="flex h-16 flex-none items-center justify-between border-b bg-card px-8">
-      <h1 className="text-xl font-semibold">{title}</h1>
+    <header className="flex h-16 flex-none items-center justify-between gap-2 border-b bg-card px-3 md:px-8 print:hidden">
+      <div className="flex min-w-0 items-center gap-1">
+        {menu}
+        <h1 className="truncate text-lg font-semibold md:text-xl">{title}</h1>
+      </div>
       <div className="flex items-center gap-3">
-        <span className="text-sm text-muted-foreground">
+        <span className="hidden text-sm text-muted-foreground sm:inline">
           {email} ({role})
         </span>
         <form action={onLogout}>

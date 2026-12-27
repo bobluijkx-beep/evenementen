@@ -16,3 +16,20 @@
   --pie-2: #e76624;
   --pie-3: #00a888;
 }
+
+/* Printen van één bestellijst (voorspelling/client.tsx → printElement). */
+@media print {
+  body.print-one * {
+    visibility: hidden;
+  }
+  body.print-one [data-print-active],
+  body.print-one [data-print-active] * {
+    visibility: visible;
+  }
+  body.print-one [data-print-active] {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+  }
+}

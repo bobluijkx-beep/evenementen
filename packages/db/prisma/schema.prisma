@@ -102,6 +102,7 @@ model Organization {
   customPlaceholders         CustomPlaceholder[]
   systemPlaceholderOverrides SystemPlaceholderOverride[]
   contacts                   Contact[]
+  forecastReferences         ForecastReference[]
   createdAt                  DateTime                    @default(now())
 
   @@map("organizations")
@@ -142,15 +143,15 @@ model Contact {
 }
 
 model Event {
-  id                        String               @id @default(cuid())
+  id                        String                @id @default(cuid())
   organizationId            String
-  organization              Organization         @relation(fields: [organizationId], references: [id])
-  slug                      String               @unique
+  organization              Organization          @relation(fields: [organizationId], references: [id])
+  slug                      String                @unique
   // Eigen domein van dit evenement (bv. "www.oliebollenlions.nl"), zonder https:// of pad. Bezoekers
   // op dat domein zien alleen dit evenement (apps/web/middleware.ts), en links in e-mails en de
   // terugkeer na betalen gebruiken het (getEventBaseUrl). Leeg = het hoofddomein
   // (NEXT_PUBLIC_WEB_URL) met /<slug>. Pas invullen als het domein in Vercel op "Valid" staat.
-  domain                    String?              @unique
+  domain                    String?               @unique
   // Eigen afzender voor alle e-mail van dit evenement (orders, mailings, annulering), bv.
   // "Oliebollen Lions Voorschoten" <bestellingen@oliebollenlions.nl>. Het domein van het adres moet
   // in Resend geverifieerd zijn; zolang dat niet zo is valt sendEmail terug op RESEND_FROM_EMAIL.
@@ -165,7 +166,7 @@ model Event {
   venue                     String?
   startsAt                  DateTime
   endsAt                    DateTime?
-  status                    EventStatus          @default(DRAFT)
+  status                    EventStatus           @default(DRAFT)
   // Vrije-vorm huisstijl per event (bv. { primaryColor, backgroundColor, accentColor,
   // logoUrl }) — zelfde Json-patroon als PageBlock.content, zodat een nieuwe thema-optie
   // geen migratie kost. Zie docs/architectuurvoorstel.md ("Per-event huisstijl").
@@ -177,18 +178,18 @@ model Event {
   // Of dit event in de dagelijkse admin-pickers verschijnt (dashboard, e-mailtemplates,
   // paginabeheer) — los van `status`, dat de publieke zichtbaarheid regelt. `/events`
   // zelf en de bestellingen-filter tonen altijd alles, ook onzichtbare events.
-  isVisible                 Boolean              @default(true)
+  isVisible                 Boolean               @default(true)
   // Geannuleerd evenement: geen nieuwe bestellingen meer (createOrder), banner op de site, en
   // kopers kiezen via een persoonlijke link tussen terugbetaling of doneren (zie
   // CancellationNotice en packages/core/src/cancellation/cancellation.ts). Los van `status`:
   // het event blijft PUBLISHED zodat de keuzepagina onder /<slug>/annulering bereikbaar blijft.
-  isCancelled               Boolean              @default(false)
+  isCancelled               Boolean               @default(false)
   // Thuisbezorgen: bij afrekenen kan de koper kiezen tussen afhalen en bezorgen aan huis (dan wordt
   // het adres gevraagd, ingevuld via postcode + huisnummer). Uit = alleen afhalen.
-  deliveryEnabled           Boolean              @default(false)
+  deliveryEnabled           Boolean               @default(false)
   // Bezorgkosten per bestelling (in centen, 0 = gratis) en de postcodes waar bezorgd wordt: een lijst
   // als "2251-2253, 2235, 2252AB" (zie isPostcodeInDeliveryArea). Leeg = overal.
-  deliveryFeeCents          Int                  @default(0)
+  deliveryFeeCents          Int                   @default(0)
   deliveryPostcodes         String?
   // Gratis bezorgen vanaf dit bestelbedrag (producten, zonder donaties); leeg = nooit gratis.
   deliveryFreeFromCents     Int?
@@ -200,7 +201,7 @@ model Event {
   // Bericht op de site zodra online bestellen gesloten is; leeg = standaardtekst.
   onlineOrdersClosedMessage String?
   // Aftelklok "Online bestellen is nog x dagen en y uur mogelijk" tonen zolang het nog open is.
-  showOrderCountdown        Boolean              @default(true)
+  showOrderCountdown        Boolean               @default(true)
   // Aftelklok pas tonen vanaf dit moment (null = meteen zodra er een sluitingstijd is).
   orderCountdownStartsAt    DateTime?
   // Uiterste reactiedatum voor kopers van een geannuleerd event: alleen informatief (keuzepagina,
@@ -220,10 +221,15 @@ model Event {
   stallStaff                StallStaff[]
   stallSales                StallSale[]
   campaignLinks             CampaignLink[]
+  forecastConfig            ForecastConfig?
+  forecastOrderMoments      ForecastOrderMoment[]
+  forecastSnapshots         ForecastSnapshot[]
+  weatherObservations       WeatherObservation[]
+  forecastReferences        ForecastReference[]
   userAccess                EventAccess[]
   songRequests              SongRequest[]
-  createdAt                 DateTime             @default(now())
-  updatedAt                 DateTime             @updatedAt
+  createdAt                 DateTime              @default(now())
+  updatedAt                 DateTime              @updatedAt
 
   @@index([organizationId])
   @@map("events")
@@ -868,24 +874,24 @@ enum CampaignChannel {
 // /k/<code> telt de klik, zet het lions_link-cookie en stuurt door naar `destination`; een bestelling
 // daarna krijgt Order.campaignLinkId. Zo is per kanaal en bericht te zien wat er verkocht is.
 model CampaignLink {
-  id          String          @id @default(cuid())
-  eventId     String
-  event       Event           @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  id              String          @id @default(cuid())
+  eventId         String
+  event           Event           @relation(fields: [eventId], references: [id], onDelete: Cascade)
   // Korte code in de link (/k/<code>), uniek over alle evenementen; na aanmaken niet meer te wijzigen
   // (staat mogelijk al op geprinte QR-codes).
-  code        String          @unique
-  channel     CampaignChannel
-  name        String
+  code            String          @unique
+  channel         CampaignChannel
+  name            String
   // Datum van het bericht (alleen ter informatie/sortering).
-  postedOn    DateTime?       @db.Date
+  postedOn        DateTime?       @db.Date
   // Pad binnen het evenement: "/", "/producten" of "/producten/<id>".
-  destination String          @default("/producten")
-  clickCount  Int             @default(0)
+  destination     String          @default("/producten")
+  clickCount      Int             @default(0)
   // Eigen bericht voor de WhatsApp-knop; leeg = het algemene bericht uit Instellingen.
-  whatsappMessage String      @default("")
-  createdAt   DateTime        @default(now())
-  updatedAt   DateTime        @updatedAt
-  orders      Order[]
+  whatsappMessage String          @default("")
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  orders          Order[]
 
   @@index([eventId])
   @@map("campaign_links")
@@ -921,4 +927,102 @@ model TrackingExclusion {
   createdAt DateTime @default(now())
 
   @@map("tracking_exclusions")
+}
+
+// ── Voorspelling & bakkersbestelling (admin → Voorspelling) ─────────────────────────────────────
+// Alles hieronder is los van de bestel- en betaalflow: het leest alleen orders en kraamverkopen.
+
+// Instellingen per event als JSON (ForecastSettings in packages/core/src/forecast/settings.ts):
+// cijfers vorig jaar, ophoogfactoren, sluittijden, "% al binnen", scenario, verpakkingseenheid en
+// de kraamstatus per dag (uitverkocht + geschatte vraag).
+model ForecastConfig {
+  id        String   @id @default(cuid())
+  eventId   String   @unique
+  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  settings  Json
+  updatedBy String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("forecast_configs")
+}
+
+// Bestelmoment bij de bakker. delivery = "DAY1" (levering eerste kraamdag) of "DAY2" (levering
+// tweede kraamdag, incl. alle webbestellingen). Telt pas als besteld zodra orderedAt gezet is
+// (knop "Besteld"); voorlopige momenten (isFinal = false) tellen nooit als besteld.
+model ForecastOrderMoment {
+  id                String             @id @default(cuid())
+  eventId           String
+  event             Event              @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  scheduledAt       DateTime
+  delivery          String
+  isFinal           Boolean            @default(false)
+  note              String             @default("")
+  // Gezet zodra de automatische momentopname is vastgelegd (claim: voorkomt een dubbele opname).
+  snapshotTakenAt   DateTime?
+  orderedAt         DateTime?
+  orderedBy         String?
+  // { [productId]: aantal } zoals bij de bakker besteld (na eventuele aanpassing).
+  orderedQuantities Json?
+  snapshots         ForecastSnapshot[]
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+
+  @@index([eventId, scheduledAt])
+  @@map("forecast_order_moments")
+}
+
+// Vastgelegde cijfers en advies op een tijdstip (asOf): automatisch bij een bestelmoment of
+// handmatig. seenAt = melding in de admin weggeklikt.
+model ForecastSnapshot {
+  id        String               @id @default(cuid())
+  eventId   String
+  event     Event                @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  momentId  String?
+  moment    ForecastOrderMoment? @relation(fields: [momentId], references: [id], onDelete: SetNull)
+  asOf      DateTime
+  data      Json
+  // Null = automatisch vastgelegd.
+  createdBy String?
+  seenAt    DateTime?
+  createdAt DateTime             @default(now())
+
+  @@index([eventId, createdAt])
+  @@index([momentId])
+  @@map("forecast_snapshots")
+}
+
+// Weer per uur (hourStart = begin van het uur, UTC), om later het verband tussen weer en
+// kraambezoek te kunnen leggen. precipitation: DROOG | MOTREGEN | BUIEN | REGEN | SNEEUW.
+model WeatherObservation {
+  id            String   @id @default(cuid())
+  eventId       String
+  event         Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  hourStart     DateTime
+  temperatureC  Float?
+  precipitation String?
+  windBft       Int?
+  note          String   @default("")
+  updatedAt     DateTime @updatedAt
+
+  @@unique([eventId, hourStart])
+  @@map("weather_observations")
+}
+
+// Referentiejaar voor volgend jaar: totalen per product en kanaal, verkoop per uur, verloop van
+// de webverkoop tot de sluiting, uitverkochttijden en het weer (JSON, ReferenceData in
+// packages/core/src/forecast/reference.ts).
+model ForecastReference {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  eventId        String?
+  event          Event?       @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  label          String
+  data           Json
+  createdBy      String?
+  createdAt      DateTime     @default(now())
+
+  @@index([organizationId])
+  @@map("forecast_references")
 }

@@ -17,6 +17,7 @@ import {
   QrCode,
   Store,
   Megaphone,
+  ChefHat,
   type LucideIcon,
 } from "lucide-react";
 import type { UserRole } from "@lions/db";
@@ -29,6 +30,8 @@ export interface NavItem {
   /** Alleen relevant voor ticketverkoop: verborgen zolang er geen zichtbaar evenement
    * (Event.isVisible) met ticketproducten is. */
   ticketsOnly?: boolean;
+  /** Toegang instelbaar (admin → Voorspelling → Instellingen); `roles` is dan de bovengrens. */
+  forecast?: boolean;
 }
 
 export const NAV_ITEMS: NavItem[] = [
@@ -38,6 +41,13 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/annulering", label: "Annulering", icon: CalendarX, roles: ["ADMIN", "FINANCE"], ticketsOnly: true },
   { href: "/products", label: "Producten", icon: Package, roles: ["ADMIN", "FINANCE"] },
   { href: "/kraamverkopen", label: "Kraamverkopen", icon: Store, roles: ["ADMIN", "FINANCE"] },
+  {
+    href: "/voorspelling",
+    label: "Voorspelling & bakker",
+    icon: ChefHat,
+    roles: ["ADMIN", "FINANCE", "EDITOR", "DOOR_STAFF"],
+    forecast: true,
+  },
   { href: "/verkopers", label: "Verkopers (kraam)", icon: QrCode, roles: ["ADMIN"] },
   { href: "/song-requests", label: "Muziekverzoeken", icon: Music, roles: ["ADMIN", "EDITOR"], ticketsOnly: true },
   { href: "/settings", label: "Instellingen", icon: Settings, roles: ["ADMIN", "FINANCE"] },

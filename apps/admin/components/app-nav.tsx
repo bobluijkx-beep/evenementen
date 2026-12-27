@@ -6,9 +6,22 @@ import { cn } from "@lions/ui";
 import type { UserRole } from "@lions/db";
 import { NAV_ITEMS } from "@/lib/nav-items";
 
-export function AppNav({ role, showTicketItems }: { role: UserRole; showTicketItems: boolean }) {
+export function AppNav({
+  role,
+  showTicketItems,
+  forecastAllowed,
+  onNavigate,
+}: {
+  role: UserRole;
+  showTicketItems: boolean;
+  forecastAllowed: boolean;
+  onNavigate?: () => void;
+}) {
   const pathname = usePathname();
-  const items = NAV_ITEMS.filter((item) => item.roles.includes(role) && (showTicketItems || !item.ticketsOnly));
+  const items = NAV_ITEMS.filter(
+    (item) =>
+      item.roles.includes(role) && (showTicketItems || !item.ticketsOnly) && (!item.forecast || forecastAllowed),
+  );
 
   return (
     <nav className="flex flex-col gap-1">
@@ -19,6 +32,7 @@ export function AppNav({ role, showTicketItems }: { role: UserRole; showTicketIt
           <Link
             key={item.href}
             href={item.href}
+            onClick={onNavigate}
             className={cn(
               "flex items-center gap-3 rounded-full px-4 py-2.5 text-sm font-medium transition-colors",
               isActive

@@ -24,15 +24,19 @@
   "dependencies": {
     "@lions/db": "workspace:*",
     "@mollie/api-client": "^3.7.0",
-    "@upstash/qstash": "^2.7.20",
     "@supabase/ssr": "^0.5.2",
     "@supabase/supabase-js": "^2.47.0",
+    "@upstash/qstash": "^2.7.20",
     "ics": "^3.8.1",
     "pdf-lib": "^1.17.1",
     "qrcode": "^1.5.4"
   },
   "devDependencies": {
     "@types/qrcode": "^1.5.5",
-    "typescript": "^5.7.0"
+    "typescript": "^5.7.0",
+    "vitest": "^3"
+  },
+  "scripts": {
+    "test": "vitest run"
   }
 }
