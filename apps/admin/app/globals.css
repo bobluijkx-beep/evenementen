@@ -4,3 +4,15 @@
 @source "../../../packages/ui/src";
 
 @custom-variant dark (&:is(.dark *));
+
+/* Cirkeldiagrammen op het dashboard (pie-charts.tsx): eerste drie plekken van het gevalideerde palet. */
+.pie-root {
+  --pie-1: #257de0;
+  --pie-2: #f47230;
+  --pie-3: #00b894;
+}
+.dark .pie-root {
+  --pie-1: #338ced;
+  --pie-2: #e76624;
+  --pie-3: #00a888;
+}

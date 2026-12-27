@@ -15,6 +15,8 @@ import { requireStaffRole } from "@/lib/require-role";
 import { getSelectedEvent } from "@/lib/selected-event";
 import { EventTabs } from "@/lib/event-tabs";
 import { SalesAnalysis, type AnalysisRow } from "./sales-analysis";
+import { PieChart } from "./pie-charts";
+import { foldSlices } from "./pie-data";
 
 function StatTile({ label, value }: { label: string; value: string }) {
   return (
@@ -81,6 +83,8 @@ async function SalesDashboard({ actor, eventIdParam }: { actor: AppUser; eventId
     paidOrderTotals,
     costSettings,
     fixedCostsCents,
+    deliveryCount,
+    deliveredCount,
   ] = await Promise.all([
     prisma.order.aggregate({
       where: { eventId: event.id, status: "PAID", isVisible: true },
@@ -108,6 +112,11 @@ async function SalesDashboard({ actor, eventIdParam }: { actor: AppUser; eventId
     }),
     getDashboardCostSettings(actor.organizationId),
     getEventFixedCosts(actor.organizationId, event.id),
+    // Aangevraagde bezorgingen: betaalde bestellingen met "bezorgen"; pickedUpAt = bezorgd.
+    prisma.order.count({ where: { eventId: event.id, status: "PAID", isVisible: true, isDelivery: true } }),
+    prisma.order.count({
+      where: { eventId: event.id, status: "PAID", isVisible: true, isDelivery: true, pickedUpAt: { not: null } },
+    }),
   ]);
 
   // Kraamverkoop (scanner-app → Kraamverkoop): apart van de online bestellingen; ongedaan gemaakte
@@ -285,6 +294,14 @@ async function SalesDashboard({ actor, eventIdParam }: { actor: AppUser; eventId
   // Resultaat: marge − transactiekosten − vaste kosten + donaties.
   const resultCents = marginCents - onlineFeeCents - stallFeeCents - fixedCostsCents + donations.cents;
   const showResult = showCost || feesConfigured || fixedCostsCents > 0;
+  // Cirkel "verkochte producten": stuks per product (online + kraam), zonder donaties en bezorgkosten.
+  const pieProducts = foldSlices(
+    products
+      .filter((p) => p.kind !== "DONATION")
+      .map((p) => ({ label: p.name, value: soldQty(p.id), display: `${soldQty(p.id)} st.` })),
+    (v) => `${v} st.`,
+  );
+  const pieProductsTotal = pieProducts.reduce((sum, s) => sum + s.value, 0);
   const soldWithoutCost = products.filter(
     (p) => p.kind !== "DONATION" && p.costPriceCents === null && (perProduct.has(p.id) || perStall.has(p.id)),
   );
@@ -329,6 +346,12 @@ async function SalesDashboard({ actor, eventIdParam }: { actor: AppUser; eventId
         )}
         <StatTile label="Conversie" value={conversionRate === null ? "—" : `${conversionRate}%`} />
         <StatTile label="Mislukte betalingen" value={String(failedCount)} />
+        {event.deliveryEnabled && (
+          <StatTile
+            label="Bezorgingen aangevraagd"
+            value={`${deliveryCount}${deliveryCount > 0 ? ` · ${deliveredCount} bezorgd` : ""}`}
+          />
+        )}
         {hasTickets && hasMerch && (
           <>
             <StatTile label={`Verkochte ${merchLabel}`} value={String(merch.quantity)} />
@@ -342,6 +365,35 @@ async function SalesDashboard({ actor, eventIdParam }: { actor: AppUser; eventId
           </>
         )}
       </div>
+      {(pieProducts.length > 0 || !hasTickets) && (
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {pieProducts.length > 0 && (
+            <PieChart title="Verkochte producten (stuks)" slices={pieProducts} centerLabel={String(pieProductsTotal)} />
+          )}
+          {!hasTickets && (
+            <PieChart
+              title="Online en kraam (omzet)"
+              centerLabel={euro(totalRevenueCents)}
+              slices={[
+                { label: "Online", value: revenueCents, display: euro(revenueCents) },
+                { label: "Kraam", value: stallRevenueCents, display: euro(stallRevenueCents) },
+              ]}
+            />
+          )}
+          {!hasTickets && (
+            <PieChart
+              title="Betaalmethoden (omzet)"
+              centerLabel={euro(totalRevenueCents)}
+              slices={[
+                { label: "Online", value: revenueCents, display: euro(revenueCents) },
+                { label: "Kraam contant", value: cash.cents, display: euro(cash.cents) },
+                { label: "Kraam kaart", value: card.cents, display: euro(card.cents) },
+              ]}
+            />
+          )}
+        </div>
+      )}
+
       {showCost && soldWithoutCost.length > 0 && (
         <p className="text-xs text-muted-foreground">
           Zonder kostprijs (telt niet mee in inkoopwaarde en resultaat): {soldWithoutCost.map((p) => p.name).join(", ")}
