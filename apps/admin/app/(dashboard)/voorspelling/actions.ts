@@ -15,6 +15,8 @@ import {
   setForecastRoles,
   takeForecastSnapshot,
   amsterdamDate,
+  fillEventWeather,
+  setWeatherAddress,
   type AppUser,
   type DeliveryKey,
   type ForecastSettings,
@@ -402,15 +404,62 @@ export async function saveWeatherAction(_prev: ForecastActionState, formData: Fo
     const precipitation = PRECIPITATION.includes(precipRaw) ? precipRaw : null;
     const note = text(formData, `note_${hour}`).slice(0, 200);
     const where = { eventId_hourStart: { eventId: event.id, hourStart } };
+    const existing = await prisma.weatherObservation.findUnique({ where });
     if (temp === null && wind === null && !precipitation && !note) {
       await prisma.weatherObservation.deleteMany({ where: { eventId: event.id, hourStart } });
       continue;
     }
-    const data = { temperatureC: temp, windBft: wind, precipitation, note };
+    // Gemeten (KNMI) blijft gemeten zolang de waarden niet zijn aangepast; anders telt het als handmatig.
+    const unchanged =
+      existing !== null &&
+      existing.temperatureC === temp &&
+      existing.windBft === wind &&
+      (existing.precipitation ?? null) === precipitation;
+    const data = {
+      temperatureC: temp,
+      windBft: wind,
+      precipitation,
+      note,
+      source: unchanged ? existing.source : null,
+    };
     await prisma.weatherObservation.upsert({ where, create: { eventId: event.id, hourStart, ...data }, update: data });
   }
   revalidatePath(PATH);
   return { ok: "Weer opgeslagen." };
+}
+
+export async function fetchWeatherAction(_prev: ForecastActionState, formData: FormData): Promise<ForecastActionState> {
+  const actor = await requireForecastAccess();
+  const event = await loadEvent(actor, formData);
+  const result = await fillEventWeather(event, { force: true });
+  revalidatePath(PATH);
+  if (!result) return { ok: "Alles is al ingevuld." };
+  return result.message.startsWith("Weer ophalen mislukt") ? { error: result.message } : { ok: result.message };
+}
+
+export async function saveWeatherAddressAction(
+  _prev: ForecastActionState,
+  formData: FormData,
+): Promise<ForecastActionState> {
+  const actor = await requireForecastAccess();
+  const event = await loadEvent(actor, formData);
+  const address = text(formData, "weatherAddress").slice(0, 200);
+  await setWeatherAddress(event, address || null);
+  await logAudit({
+    organizationId: actor.organizationId,
+    actorUserId: actor.id,
+    action: "forecast_weather_address_saved",
+    entityType: "Event",
+    entityId: event.id,
+    metadata: { address: address || "(adres van de website)" },
+  });
+  const result = await fillEventWeather(event, { force: true });
+  revalidatePath(PATH);
+  return {
+    ok: address
+      ? `Adres opgeslagen. ${result?.message ?? ""}`
+      : `Adres van de website wordt gebruikt. ${result?.message ?? ""}`,
+  };
 }
 
 // ── Referentiejaar ─────────────────────────────────────────────────────────────────────────────
@@ -423,6 +472,7 @@ export async function saveReferenceAction(
   const event = await loadEvent(actor, formData);
   const label = text(formData, "label").slice(0, 100);
   if (!label) return { error: 'Geef de referentie een naam, bv. "Oliebollen 2026".' };
+  await fillEventWeather(event, { force: true }).catch(() => null);
   const id = await saveForecastReference(event, label, actor.email);
   await logAudit({
     organizationId: actor.organizationId,

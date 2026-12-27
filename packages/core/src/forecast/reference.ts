@@ -23,6 +23,9 @@ export interface ReferenceData {
     temperatureC: number | null;
     precipitation: string | null;
     windBft: number | null;
+    precipitationMm?: number | null;
+    sunshineMin?: number | null;
+    source?: string | null;
     note: string;
   }[];
 }

@@ -221,6 +221,9 @@ export async function saveForecastReference(event: Event, label: string, userId:
       temperatureC: w.temperatureC,
       precipitation: w.precipitation,
       windBft: w.windBft,
+      precipitationMm: w.precipitationMm,
+      sunshineMin: w.sunshineMin,
+      source: w.source,
       note: w.note,
     })),
   };

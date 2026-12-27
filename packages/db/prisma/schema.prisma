@@ -995,15 +995,21 @@ model ForecastSnapshot {
 // Weer per uur (hourStart = begin van het uur, UTC), om later het verband tussen weer en
 // kraambezoek te kunnen leggen. precipitation: DROOG | MOTREGEN | BUIEN | REGEN | SNEEUW.
 model WeatherObservation {
-  id            String   @id @default(cuid())
-  eventId       String
-  event         Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  hourStart     DateTime
-  temperatureC  Float?
-  precipitation String?
-  windBft       Int?
-  note          String   @default("")
-  updatedAt     DateTime @updatedAt
+  id              String   @id @default(cuid())
+  eventId         String
+  event           Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  hourStart       DateTime
+  temperatureC    Float?
+  precipitation   String?
+  windBft         Int?
+  // Gemeten (KNMI): neerslag in mm, zon in minuten, bewolking in achtsten.
+  precipitationMm Float?
+  sunshineMin     Int?
+  cloudOctas      Int?
+  // Herkomst, bv. "KNMI 215 Voorschoten"; leeg = handmatig ingevuld.
+  source          String?
+  note            String   @default("")
+  updatedAt       DateTime @updatedAt
 
   @@unique([eventId, hourStart])
   @@map("weather_observations")

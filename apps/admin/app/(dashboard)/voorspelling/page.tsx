@@ -3,7 +3,13 @@ import {
   FIGURE_KIND_LABEL,
   SCENARIOS,
   deliveryLabel,
+  fillEventWeather,
   getForecastRoles,
+  getWeatherConfig,
+  pastYearsWeather,
+  weatherAddress,
+  type PastWeatherDay,
+  type WeatherConfig,
   hourlySales,
   loadForecastState,
   momentWarnings,
@@ -35,6 +41,8 @@ import {
   saveWeatherAction,
   setScenarioAction,
   setStallStatusAction,
+  fetchWeatherAction,
+  saveWeatherAddressAction,
   takeSnapshotNowAction,
   undoOrderedAction,
   updateMomentAction,
@@ -96,7 +104,9 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
   if (!event) return <p className="text-sm text-muted-foreground">Er is geen actief evenement.</p>;
 
   await takeDueMomentSnapshots(actor.organizationId);
-  const [state, snapshots, weather, roles, references] = await Promise.all([
+  // Gemeten weer van de kraamdagen automatisch aanvullen (hooguit eens per drie uur; fouten breken de pagina niet).
+  await fillEventWeather(event).catch(() => null);
+  const [state, snapshots, weather, roles, references, weatherCfg, pastWeather] = await Promise.all([
     loadForecastState(event),
     prisma.forecastSnapshot.findMany({ where: { eventId: event.id }, orderBy: { createdAt: "desc" }, take: 40 }),
     prisma.weatherObservation.findMany({ where: { eventId: event.id } }),
@@ -106,7 +116,10 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
       orderBy: { createdAt: "desc" },
       select: { id: true, label: true, createdAt: true },
     }),
+    getWeatherConfig(event),
+    pastYearsWeather(event).catch(() => []),
   ]);
+  const weatherAddressText = await weatherAddress(event, weatherCfg).catch(() => null);
   const { settings, result, moments } = state;
   const scenario = settings.scenario;
   const scenarioLabel = SCENARIOS.find((s) => s.key === scenario)!.label;
@@ -582,7 +595,15 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
         </div>
       </Section>
 
-      <HourlySection settings={settings} state={state} weather={weather} eventId={event.id} />
+      <HourlySection
+        settings={settings}
+        state={state}
+        weather={weather}
+        eventId={event.id}
+        weatherCfg={weatherCfg}
+        weatherAddress={weatherAddressText}
+        pastWeather={pastWeather}
+      />
 
       <Section title="Geschiedenis van momentopnames">
         {snapshots.length === 0 && <p className="text-sm text-muted-foreground">Nog geen momentopnames.</p>}
@@ -955,6 +976,9 @@ function HourlySection({
   state,
   weather,
   eventId,
+  weatherCfg,
+  weatherAddress,
+  pastWeather,
 }: {
   settings: ForecastSettings;
   state: Awaited<ReturnType<typeof loadForecastState>>;
@@ -963,9 +987,15 @@ function HourlySection({
     temperatureC: number | null;
     precipitation: string | null;
     windBft: number | null;
+    precipitationMm: number | null;
+    sunshineMin: number | null;
+    source: string | null;
     note: string;
   }[];
   eventId: string;
+  weatherCfg: WeatherConfig;
+  weatherAddress: string | null;
+  pastWeather: { year: number; days: PastWeatherDay[] }[];
 }) {
   const buckets = hourlySales(state.orders, state.sales);
   const labels = new Map(settings.products.map((p) => [p.productId, p.label]));
@@ -990,9 +1020,11 @@ function HourlySection({
   return (
     <Section title="Verkoop per uur (en weer)">
       <p className="text-sm text-muted-foreground">
-        Per uur hoeveel stuks er online en in de kraam verkocht zijn, om volgend jaar de pieken te zien aankomen. Vul op
-        de kraamdagen per uur het weer in; dat wordt bewaard bij het referentiejaar.
+        Per uur hoeveel stuks er online en in de kraam verkocht zijn, om volgend jaar de pieken te zien aankomen. Het
+        weer op de kraamdagen wordt automatisch ingevuld met de gemeten waarden van het KNMI (geen voorspelling); je
+        kunt het per uur aanpassen of een notitie toevoegen. Alles wordt bewaard bij het referentiejaar.
       </p>
+      <WeatherSourceBlock eventId={eventId} cfg={weatherCfg} address={weatherAddress} />
       {dates.map((date) => {
         const isStall = stallDates.includes(date);
         const dayBuckets = buckets.filter((b) => b.date === date);
@@ -1010,7 +1042,7 @@ function HourlySection({
         const dayStall = rows.reduce((a, r) => a + r.stall, 0);
         const table = (
           <div className="overflow-x-auto">
-            <table className={`w-full text-xs ${isStall ? "min-w-[760px]" : "min-w-[420px]"}`}>
+            <table className={`w-full text-xs ${isStall ? "min-w-[860px]" : "min-w-[420px]"}`}>
               <thead>
                 <tr className="border-b text-muted-foreground">
                   <th className="py-1 pr-2 text-left font-medium">Uur</th>
@@ -1022,6 +1054,8 @@ function HourlySection({
                       <th className="px-1 text-left font-medium">°C</th>
                       <th className="px-1 text-left font-medium">Neerslag</th>
                       <th className="px-1 text-left font-medium">Wind (Bft)</th>
+                      <th className="px-1 text-right font-medium">mm</th>
+                      <th className="px-1 text-right font-medium">Zon</th>
                       <th className="px-1 text-left font-medium">Notitie</th>
                     </>
                   )}
@@ -1080,6 +1114,17 @@ function HourlySection({
                               className="h-8 w-14"
                             />
                           </td>
+                          <td
+                            className="px-1 text-right tabular-nums text-muted-foreground"
+                            title={w?.source ?? "handmatig"}
+                          >
+                            {w?.precipitationMm === null || w?.precipitationMm === undefined
+                              ? ""
+                              : w.precipitationMm.toLocaleString("nl-NL")}
+                          </td>
+                          <td className="px-1 text-right tabular-nums text-muted-foreground">
+                            {w?.sunshineMin === null || w?.sunshineMin === undefined ? "" : `${w.sunshineMin}′`}
+                          </td>
                           <td className="px-1">
                             <Input name={`note_${r.hour}`} defaultValue={w?.note ?? ""} className="h-8 w-40" />
                           </td>
@@ -1119,6 +1164,170 @@ function HourlySection({
           </details>
         );
       })}
+      <PastWeatherBlock past={pastWeather} />
     </Section>
+  );
+}
+
+function WeatherSourceBlock({
+  eventId,
+  cfg,
+  address,
+}: {
+  eventId: string;
+  cfg: WeatherConfig;
+  address: string | null;
+}) {
+  const station = cfg.stations?.[0];
+  return (
+    <div className="flex flex-col gap-2 rounded-lg border bg-muted/30 p-3 text-sm">
+      <div>
+        <span className="font-medium">Weer: </span>
+        {cfg.location ? (
+          <>
+            {cfg.location.label}
+            {station && (
+              <>
+                {" "}
+                → KNMI-station {station.name} ({station.distanceKm.toLocaleString("nl-NL")} km)
+              </>
+            )}
+          </>
+        ) : (
+          <>{address ?? "geen adres gevonden"}</>
+        )}
+        <span className="block text-xs text-muted-foreground">
+          {cfg.address ? "Zelf ingevuld adres." : 'Adres van de website (blok "Waar en wanneer").'} Metingen komen
+          ongeveer twee dagen na een kraamdag beschikbaar en worden dan vanzelf ingevuld.
+          {cfg.message && (
+            <>
+              {" "}
+              Laatste controle{cfg.checkedAt ? ` ${when(cfg.checkedAt)}` : ""}: {cfg.message}
+            </>
+          )}
+        </span>
+      </div>
+      <div className="flex flex-wrap items-end gap-3">
+        <StatefulForm action={fetchWeatherAction} submitLabel="Weer nu ophalen" submitClassName="h-9 px-4">
+          <input type="hidden" name="eventId" value={eventId} />
+        </StatefulForm>
+        <details className="text-xs">
+          <summary className="cursor-pointer text-muted-foreground">Ander adres gebruiken</summary>
+          <StatefulForm action={saveWeatherAddressAction} submitLabel="Adres opslaan" submitClassName="h-9 px-4">
+            <input type="hidden" name="eventId" value={eventId} />
+            <div className="mt-2 flex flex-col gap-1">
+              <Label htmlFor="weatherAddress">Adres van de verkooplocatie (leeg = adres van de website)</Label>
+              <Input
+                id="weatherAddress"
+                name="weatherAddress"
+                defaultValue={cfg.address ?? ""}
+                placeholder={address ?? "Straat huisnummer, postcode plaats"}
+                className="w-80"
+              />
+            </div>
+          </StatefulForm>
+        </details>
+      </div>
+    </div>
+  );
+}
+
+const PRECIP_LABEL: Record<string, string> = {
+  DROOG: "droog",
+  MOTREGEN: "motregen",
+  BUIEN: "buien",
+  REGEN: "regen",
+  SNEEUW: "sneeuw",
+};
+
+function PastWeatherBlock({ past }: { past: { year: number; days: PastWeatherDay[] }[] }) {
+  if (past.length === 0) return null;
+  return (
+    <details className="rounded-lg border px-3 py-2 text-sm">
+      <summary className="cursor-pointer">
+        <span className="font-medium">Weer op dezelfde dagen in eerdere jaren</span>{" "}
+        <span className="text-xs text-muted-foreground">(KNMI, gemeten)</span>
+      </summary>
+      <div className="mt-2 flex flex-col gap-3">
+        {past.map(({ year, days }) => (
+          <div key={year} className="flex flex-col gap-2">
+            {days.map((d) => {
+              const [, m, dd] = d.date.split("-");
+              const sum = (k: "precipitationMm" | "sunshineMin") => d.hours.reduce((a, h) => a + (h[k] ?? 0), 0);
+              const temps = d.hours.map((h) => h.temperatureC).filter((t): t is number => t !== null);
+              return (
+                <div key={d.date} className="overflow-x-auto">
+                  <div className="text-xs font-medium">
+                    {dd}-{m}-{year}
+                    {d.hours.length > 0 && (
+                      <span className="ml-2 font-normal text-muted-foreground">
+                        {Math.min(...temps).toLocaleString("nl-NL")}–{Math.max(...temps).toLocaleString("nl-NL")} °C ·{" "}
+                        {Math.round(sum("precipitationMm") * 10) / 10 === 0
+                          ? "droog"
+                          : `${(Math.round(sum("precipitationMm") * 10) / 10).toLocaleString("nl-NL")} mm`}{" "}
+                        · {(Math.round(sum("sunshineMin") / 6) / 10).toLocaleString("nl-NL")} uur zon ·{" "}
+                        {d.hours[0]?.source}
+                      </span>
+                    )}
+                  </div>
+                  {d.hours.length === 0 ? (
+                    <p className="text-xs text-muted-foreground">Geen metingen gevonden.</p>
+                  ) : (
+                    <table className="mt-1 min-w-[640px] text-xs tabular-nums">
+                      <tbody>
+                        <tr className="text-muted-foreground">
+                          <td className="pr-2">Uur</td>
+                          {d.hours.map((h) => (
+                            <td key={h.hour} className="px-1 text-right">
+                              {String(h.hour).padStart(2, "0")}
+                            </td>
+                          ))}
+                        </tr>
+                        <tr>
+                          <td className="pr-2 text-muted-foreground">°C</td>
+                          {d.hours.map((h) => (
+                            <td key={h.hour} className="px-1 text-right">
+                              {h.temperatureC?.toLocaleString("nl-NL") ?? ""}
+                            </td>
+                          ))}
+                        </tr>
+                        <tr>
+                          <td className="pr-2 text-muted-foreground">Neerslag</td>
+                          {d.hours.map((h) => (
+                            <td
+                              key={h.hour}
+                              className="px-1 text-right"
+                              title={h.precipitation ? PRECIP_LABEL[h.precipitation] : ""}
+                            >
+                              {h.precipitationMm ? h.precipitationMm.toLocaleString("nl-NL") : "–"}
+                            </td>
+                          ))}
+                        </tr>
+                        <tr>
+                          <td className="pr-2 text-muted-foreground">Wind (Bft)</td>
+                          {d.hours.map((h) => (
+                            <td key={h.hour} className="px-1 text-right">
+                              {h.windBft ?? ""}
+                            </td>
+                          ))}
+                        </tr>
+                        <tr>
+                          <td className="pr-2 text-muted-foreground">Zon (min)</td>
+                          {d.hours.map((h) => (
+                            <td key={h.hour} className="px-1 text-right">
+                              {h.sunshineMin ?? ""}
+                            </td>
+                          ))}
+                        </tr>
+                      </tbody>
+                    </table>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        ))}
+      </div>
+    </details>
   );
 }
