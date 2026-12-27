@@ -1,4 +1,14 @@
-import { prisma, getDashboardCostSettings, getEventFixedCosts, transactionFeeCents, type AppUser } from "@lions/core";
+import {
+  compareWebUnits,
+  ensureSeasonReference,
+  getDashboardCostSettings,
+  getEventFixedCosts,
+  loadForecastSettings,
+  loadYearTimelines,
+  prisma,
+  transactionFeeCents,
+  type AppUser,
+} from "@lions/core";
 import {
   Card,
   CardContent,
@@ -17,15 +27,19 @@ import { EventTabs } from "@/lib/event-tabs";
 import { SalesAnalysis, type AnalysisRow } from "./sales-analysis";
 import { PieChart } from "./pie-charts";
 import { foldSlices } from "./pie-data";
+import { YearChart } from "./year-chart";
 
-function StatTile({ label, value }: { label: string; value: string }) {
+function StatTile({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
     <div className="rounded-2xl bg-primary px-4 py-3.5 text-primary-foreground">
       <p className="text-xs text-primary-foreground/80">{label}</p>
       <p className="mt-1 text-xl font-semibold tabular-nums">{value}</p>
+      {sub && <p className="mt-0.5 text-xs text-primary-foreground/80">{sub}</p>}
     </div>
   );
 }
+
+const nl = (n: number) => Math.round(n).toLocaleString("nl-NL");
 
 const euro = (cents: number) => `${cents < 0 ? "−" : ""}€${(Math.abs(cents) / 100).toFixed(2).replace(".", ",")}`;
 
@@ -131,6 +145,24 @@ async function SalesDashboard({ actor, eventIdParam }: { actor: AppUser; eventId
       items: { select: { productId: true, quantity: true, lineCents: true } },
     },
   });
+  // Jaarvergelijking (alleen productverkoop): dit jaar live, eerdere jaren uit de referenties. Na afloop van de
+  // kraamdagen wordt dit jaar automatisch als referentie bewaard (voor de vergelijking van volgend jaar).
+  const hasTicketProducts = products.some((p) => p.kind === "TICKET");
+  let years: Awaited<ReturnType<typeof loadYearTimelines>> | null = null;
+  let chartEndAt: string | null = null;
+  if (!hasTicketProducts) {
+    await ensureSeasonReference(event).catch(() => null);
+    [years, chartEndAt] = await Promise.all([
+      loadYearTimelines(event).catch(() => null),
+      loadForecastSettings(event)
+        .then((s) => s.stallDays[1].closeAt)
+        .catch(() => null),
+    ]);
+  }
+  const now = new Date();
+  const lastYear = years?.previous.find((t) => t.year === years!.current.year - 1) ?? null;
+  const comparison = years && lastYear ? compareWebUnits(years.current, lastYear, now) : null;
+
   const perStall = new Map<string, { quantity: number; cents: number }>();
   for (const sale of stallSales) {
     for (const item of sale.items) {
@@ -344,6 +376,19 @@ async function SalesDashboard({ actor, eventIdParam }: { actor: AppUser; eventId
             />
           </>
         )}
+        {comparison && (
+          <StatTile
+            label={`Online (stuks) t.o.v. ${comparison.lastYear}`}
+            value={
+              comparison.ratio === null
+                ? `${nl(comparison.nowUnits)} st.`
+                : `${comparison.ratio >= 1 ? "+" : "−"}${nl(Math.abs(comparison.ratio - 1) * 100)}%`
+            }
+            sub={`Nu ${nl(comparison.nowUnits)} · ${comparison.lastYear} op dit moment ${comparison.estimated ? "±" : ""}${nl(
+              comparison.lastYearUnitsThen,
+            )} van ${nl(comparison.lastYearTotal)} (${nl(comparison.lastYearShareThen * 100)}% al binnen)`}
+          />
+        )}
         <StatTile label="Conversie" value={conversionRate === null ? "—" : `${conversionRate}%`} />
         <StatTile label="Mislukte betalingen" value={String(failedCount)} />
         {event.deliveryEnabled && (
@@ -392,6 +437,10 @@ async function SalesDashboard({ actor, eventIdParam }: { actor: AppUser; eventId
             />
           )}
         </div>
+      )}
+
+      {years && chartEndAt && (
+        <YearChart current={years.current} previous={years.previous} endAt={chartEndAt} now={now.toISOString()} />
       )}
 
       {showCost && soldWithoutCost.length > 0 && (

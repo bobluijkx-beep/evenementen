@@ -3,6 +3,8 @@
 import type { HourBucket } from "./data";
 import type { DeliveryKey, ForecastSettings, StallDay, StallDayStatus } from "./settings";
 
+import type { YearTimeline } from "./timeline";
+
 export interface ReferenceData {
   version: 1;
   eventName: string;
@@ -18,6 +20,8 @@ export interface ReferenceData {
   }[];
   webCurve: { hoursBeforeClose: number; share: string }[];
   hourly: HourBucket[];
+  /** Verloop per uur (omzet, stuks, inkoop) voor de jaarvergelijking op het dashboard. */
+  timeline?: YearTimeline;
   weather: {
     hourStart: string;
     temperatureC: number | null;

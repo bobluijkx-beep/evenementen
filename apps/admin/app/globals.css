@@ -5,7 +5,8 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* Cirkeldiagrammen op het dashboard (pie-charts.tsx): eerste drie plekken van het gevalideerde palet. */
+/* Cirkeldiagrammen en jaarlijnen op het dashboard (pie-charts.tsx, year-chart.tsx): eerste drie plekken van
+ * het gevalideerde palet. */
 .pie-root {
   --pie-1: #257de0;
   --pie-2: #f47230;

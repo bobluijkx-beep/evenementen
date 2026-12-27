@@ -20,7 +20,8 @@
     "./utils/address": "./src/utils/address.ts",
     "./pages/event-pages": "./src/pages/event-pages.ts",
     "./pricing/cart": "./src/pricing/cart.ts",
-    "./forecast/simulation": "./src/forecast/simulation.ts"
+    "./forecast/simulation": "./src/forecast/simulation.ts",
+    "./forecast/timeline": "./src/forecast/timeline.ts"
   },
   "dependencies": {
     "@lions/db": "workspace:*",

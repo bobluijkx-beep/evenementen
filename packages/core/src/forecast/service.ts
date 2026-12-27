@@ -8,6 +8,7 @@ import { computeForecast, placedFromMoments } from "./model";
 import { serializeForecast, type SnapshotJson } from "./snapshot";
 import { defaultForecastSettings, normalizeForecastSettings, type ForecastSettings } from "./settings";
 import type { ReferenceData } from "./reference";
+import { buildLiveTimeline, type YearTimeline } from "./timeline";
 
 const ROLES_SETTING = "forecast_roles";
 const ALL_ROLES: UserRole[] = ["ADMIN", "FINANCE", "EDITOR", "DOOR_STAFF"];
@@ -215,6 +216,7 @@ export async function saveForecastReference(event: Event, label: string, userId:
       soldOut: state.settings.stallStatus[p.productId] ?? {},
     })),
     webCurve: webCurveFromOrders(state.orders, new Date(state.settings.webCloseAt), productIds),
+    timeline: await loadLiveTimeline(event),
     hourly: hourlySales(state.orders, state.sales),
     weather: weather.map((w) => ({
       hourStart: w.hourStart.toISOString(),
@@ -237,4 +239,80 @@ export async function saveForecastReference(event: Event, label: string, userId:
     },
   });
   return row.id;
+}
+
+// ── Jaarvergelijking (dashboard) ───────────────────────────────────────────────────────────────
+
+const SEASON_DAYS = 120;
+
+/** Verloop van dit seizoen uit de database (bestellingen en kraamverkopen per uur). */
+export async function loadLiveTimeline(
+  event: Pick<Event, "id" | "startsAt" | "onlineOrdersCloseAt">,
+): Promise<YearTimeline> {
+  const settings = await loadForecastSettings(event);
+  const closeAt = new Date(settings.webCloseAt);
+  const from = new Date(closeAt.getTime() - SEASON_DAYS * 86_400_000);
+  const itemSelect = { quantity: true, product: { select: { costPriceCents: true, kind: true } } } as const;
+  const [orders, sales] = await Promise.all([
+    prisma.order.findMany({
+      where: { eventId: event.id, status: "PAID", isVisible: true, createdAt: { gte: from } },
+      select: { status: true, isVisible: true, createdAt: true, totalCents: true, items: { select: itemSelect } },
+    }),
+    prisma.stallSale.findMany({
+      where: { eventId: event.id, isVisible: true, voidedAt: null, soldAt: { gte: from } },
+      select: { soldAt: true, voidedAt: true, isVisible: true, totalCents: true, items: { select: itemSelect } },
+    }),
+  ]);
+  const mapItems = (items: { quantity: number; product: { costPriceCents: number | null; kind: string } }[]) =>
+    items.map((i) => ({
+      quantity: i.quantity,
+      costCents: i.product.costPriceCents,
+      isDonation: i.product.kind === "DONATION",
+    }));
+  return buildLiveTimeline({
+    year: Number(settings.stallDays[0].date.slice(0, 4)),
+    closeAt,
+    from,
+    orders: orders.map((o) => ({ ...o, items: mapItems(o.items) })),
+    sales: sales.map((x) => ({ ...x, items: mapItems(x.items) })),
+  });
+}
+
+/** Dit jaar (live) en eerdere jaren (uit de referenties), nieuwste eerst. Per jaar de laatst bewaarde
+ * referentie. */
+export async function loadYearTimelines(
+  event: Event,
+  previousYears = 2,
+): Promise<{ current: YearTimeline; previous: YearTimeline[] }> {
+  const [current, refs] = await Promise.all([
+    loadLiveTimeline(event),
+    prisma.forecastReference.findMany({
+      where: { organizationId: event.organizationId },
+      orderBy: { createdAt: "desc" },
+      select: { data: true },
+    }),
+  ]);
+  const byYear = new Map<number, YearTimeline>();
+  for (const r of refs) {
+    const t = (r.data as unknown as ReferenceData | null)?.timeline;
+    if (!t || !Array.isArray(t.points) || t.year >= current.year || byYear.has(t.year)) continue;
+    byYear.set(t.year, t);
+  }
+  const previous = [...byYear.values()].sort((a, b) => b.year - a.year).slice(0, previousYears);
+  return { current, previous };
+}
+
+/** Bewaart na afloop van de kraamdagen dit jaar automatisch als referentie (eenmalig per jaar), zodat volgend
+ * jaar vanzelf met dit jaar vergeleken kan worden. */
+export async function ensureSeasonReference(event: Event, now = new Date()): Promise<string | null> {
+  const settings = await loadForecastSettings(event);
+  const lastClose = Date.parse(settings.stallDays[1].closeAt);
+  if (!(now.getTime() > lastClose + 24 * 3_600_000)) return null;
+  const year = Number(settings.stallDays[0].date.slice(0, 4));
+  const refs = await prisma.forecastReference.findMany({
+    where: { organizationId: event.organizationId, eventId: event.id },
+    select: { data: true },
+  });
+  if (refs.some((r) => (r.data as unknown as ReferenceData | null)?.timeline?.year === year)) return null;
+  return saveForecastReference(event, `${event.name} ${year} (automatisch)`, "automatisch");
 }

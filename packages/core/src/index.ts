@@ -76,3 +76,4 @@ export * from "./forecast/service";
 export * from "./forecast/simulation";
 export * from "./forecast/weather";
 export * from "./forecast/weather-service";
+export * from "./forecast/timeline";
