@@ -357,3 +357,31 @@ describe("opgeslagen instellingen", () => {
     expect(byId(result, MET).web.value.cmp(Q.int(500))).toBe(0);
   });
 });
+
+describe("kraam los van de webverkoop (stallBasis = lastYear)", () => {
+  const s = () => settings({ stallBasis: "lastYear" });
+  const bigWeb = { [MET]: { web: 737, stall1: 0, stall2: 0 } };
+
+  it("kraam dag 1 = kraam vorig jaar × factor, ongeacht de webverkoop", () => {
+    const result = computeForecast({ now: ON_DAY1, settings: s(), actuals: bigWeb, placed: {} });
+    expect(byId(result, MET).delivery1.advice).toBe(440);
+    // 31-12 = alle web (737) + 546 × 1,40 = 764,4 → 1501,4 → 1502
+    expect(byId(result, MET).delivery2.advice.advice).toBe(1502);
+    expect(byId(result, MET).delivery2.careful.advice).toBe(737 + 656); // 546 × 1,20 = 655,2
+  });
+
+  it("na sluiting dag 1 volgt dag 2 de werkelijke kraamverkoop van dag 1", () => {
+    const result = computeForecast({
+      now: ON_DAY2,
+      settings: s(),
+      actuals: { [MET]: { web: 737, stall1: 500, stall2: 0 } },
+      placed: {},
+    });
+    // 500 × 546/440 × 1,40 = 868,636… → 737 + 868,64 = 1605,6 → 1606
+    expect(byId(result, MET).delivery2.advice.advice).toBe(1606);
+  });
+
+  it("de standaard blijft meegroeien met web (test A ongewijzigd)", () => {
+    expect(settings().stallBasis).toBe("web");
+  });
+});

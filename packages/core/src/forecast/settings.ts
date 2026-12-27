@@ -4,6 +4,7 @@ import { parseAmsterdamDatetimeLocal, toAmsterdamDatetimeLocalValue } from "../u
 
 export type DeliveryKey = "DAY1" | "DAY2";
 export type ScenarioKey = "careful" | "advice" | "generous";
+export type StallBasis = "web" | "lastYear";
 
 export const SCENARIOS: { key: ScenarioKey; label: string; defaultFactor: string }[] = [
   { key: "careful", label: "Voorzichtig", defaultFactor: "1.20" },
@@ -55,6 +56,10 @@ export interface ForecastSettings {
   scenario: ScenarioKey;
   /** Restant van dag 1 op dag 2 verkopen (alleen van de kraamvoorraad dag 2 af, nooit van web). */
   carryOverLeftover: boolean;
+  /** Waar de kraamvoorspelling op rust: "web" = meegroeien met de webverkoop (verhoudingen vorig jaar);
+   * "lastYear" = kraamverkoop vorig jaar × factor, los van de webverkoop (dag 2 volgt na sluiting van dag 1 de
+   * werkelijke verkoop van dag 1). */
+  stallBasis: StallBasis;
   products: ProductForecastSettings[];
   stallStatus: Record<string, Partial<Record<DeliveryKey, StallDayStatus>>>;
 }
@@ -110,6 +115,7 @@ export function defaultForecastSettings(
     webCurveSource: "",
     scenario: "advice",
     carryOverLeftover: false,
+    stallBasis: "web",
     products: products.map(defaultProductSettings),
     stallStatus: {},
   };

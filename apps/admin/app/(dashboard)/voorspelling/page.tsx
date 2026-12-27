@@ -180,7 +180,11 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
         </ul>
         <p className="text-xs text-muted-foreground">
           Levering {d1} = kraamvoorraad {d1}. Levering {d2} = alle webbestellingen + kraamvoorraad {d2}. De bakker neemt
-          niets terug.
+          niets terug. Kraamvoorspelling:{" "}
+          {settings.stallBasis === "lastYear"
+            ? "los van de webverkoop (kraam vorig jaar × factor)"
+            : "groeit mee met de webverkoop"}
+          .
         </p>
       </Section>
 
@@ -814,6 +818,23 @@ function SettingsForm({ settings, eventId }: { settings: ForecastSettings; event
             </span>
           </span>
         </label>
+        <div className="flex flex-col gap-1 sm:col-span-2">
+          <Label htmlFor="stallBasis">Kraamvoorspelling</Label>
+          <select
+            id="stallBasis"
+            name="stallBasis"
+            defaultValue={settings.stallBasis}
+            className="h-10 max-w-xl rounded-md border bg-background px-2 text-sm"
+          >
+            <option value="lastYear">Los van de webverkoop: kraam vorig jaar × factor</option>
+            <option value="web">Meegroeien met de webverkoop (verhoudingen vorig jaar)</option>
+          </select>
+          <p className="text-xs text-muted-foreground">
+            &quot;Los van de webverkoop&quot;: kraam {d1} = kraam vorig jaar × factor; kraam {d2} volgt kraam {d1} (na
+            sluiting de werkelijke verkoop). Handig als de webverkoop door een campagne veel harder groeit dan het
+            kraambezoek op straat.
+          </p>
+        </div>
       </div>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[860px] text-sm">

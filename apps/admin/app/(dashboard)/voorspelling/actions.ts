@@ -128,6 +128,7 @@ export async function saveForecastSettingsAction(
     ],
     alreadyInPercent,
     carryOverLeftover: formData.get("carryOverLeftover") === "on",
+    stallBasis: formData.get("stallBasis") === "lastYear" ? "lastYear" : "web",
     webCurve: formData.get("clearCurve") === "on" ? [] : current.webCurve,
     webCurveSource: formData.get("clearCurve") === "on" ? "" : current.webCurveSource,
     products,

@@ -203,6 +203,20 @@ export function computeForecast(input: ForecastInput): ForecastResult {
     let stall1: Figure;
     if (day1Closed) {
       stall1 = { value: Q.int(actual.stall1), kind: "actual", explain: `werkelijk verkocht: ${actual.stall1}` };
+    } else if (settings.stallBasis === "lastYear") {
+      const predicted = Q.int(p.prevStall1).mul(f1);
+      stall1 =
+        Q.int(actual.stall1).cmp(predicted) > 0
+          ? {
+              value: Q.int(actual.stall1),
+              kind: "forecast",
+              explain: `al ${actual.stall1} verkocht, meer dan de voorspelling (${fmt(predicted)})`,
+            }
+          : {
+              value: predicted,
+              kind: "forecast",
+              explain: `voorspeld (los van web): kraam vorig jaar ${p.prevStall1} × ${fmt(f1)} = ${fmt(predicted)}`,
+            };
     } else if (p.prevWeb > 0) {
       const ratio = new Q(BigInt(p.prevStall1), BigInt(p.prevWeb));
       const predicted = web.value.mul(ratio).mul(f1);
@@ -243,8 +257,10 @@ export function computeForecast(input: ForecastInput): ForecastResult {
     }
 
     // 3. Kraam dag 2 per scenario
+    const lastYear = settings.stallBasis === "lastYear";
     const denominator = p.prevWeb + p.prevStall1;
-    if (denominator === 0) warnings.push(`${p.label}: geen cijfers van vorig jaar voor web en kraam dag 1.`);
+    if (!lastYear && denominator === 0)
+      warnings.push(`${p.label}: geen cijfers van vorig jaar voor web en kraam dag 1.`);
     const base = web.value.add(stall1Basis.value);
     const stall2 = {} as Record<ScenarioKey, Figure>;
     for (const s of SCENARIOS) {
@@ -257,8 +273,23 @@ export function computeForecast(input: ForecastInput): ForecastResult {
         };
         continue;
       }
-      const predicted = denominator > 0 ? base.mul(new Q(BigInt(p.prevStall2), BigInt(denominator))).mul(f2) : Q.ZERO;
-      const explain = `voorspeld: (web ${fmt(web.value)} + kraam dag 1 ${fmt(stall1Basis.value)}) × (kraam dag 2 ${p.prevStall2} / ${denominator} vorig jaar) × ${fmt(f2)} = ${fmt(predicted)}`;
+      let predicted: Q;
+      let explain: string;
+      if (lastYear) {
+        // Los van web: kraam dag 2 volgt kraam dag 1 (voorspeld, of na sluiting de werkelijke verkoop).
+        predicted =
+          p.prevStall1 > 0
+            ? stall1Basis.value.mul(new Q(BigInt(p.prevStall2), BigInt(p.prevStall1))).mul(f2)
+            : Q.int(p.prevStall2).mul(f2);
+        explain =
+          p.prevStall1 > 0
+            ? `voorspeld (los van web): kraam dag 1 ${fmt(stall1Basis.value)} × (kraam dag 2 ${p.prevStall2} / kraam dag 1 ${p.prevStall1} vorig jaar) × ${fmt(f2)} = ${fmt(predicted)}`
+            : `voorspeld (los van web): kraam dag 2 vorig jaar ${p.prevStall2} × ${fmt(f2)} = ${fmt(predicted)}`;
+      } else {
+        predicted = denominator > 0 ? base.mul(new Q(BigInt(p.prevStall2), BigInt(denominator))).mul(f2) : Q.ZERO;
+        explain = `voorspeld: (web ${fmt(web.value)} + kraam dag 1 ${fmt(stall1Basis.value)}) × (kraam dag 2 ${p.prevStall2} / ${denominator} vorig jaar) × ${fmt(f2)} = ${fmt(predicted)}`;
+      }
+      const stallKind: FigureKind = !lastYear && web.kind === "lowerBound" ? "lowerBound" : "forecast";
       stall2[s.key] =
         Q.int(actual.stall2).cmp(predicted) > 0
           ? {
@@ -266,7 +297,7 @@ export function computeForecast(input: ForecastInput): ForecastResult {
               kind: "forecast",
               explain: `al ${actual.stall2} verkocht, meer dan de voorspelling (${fmt(predicted)})`,
             }
-          : { value: predicted, kind: web.kind === "lowerBound" ? "lowerBound" : "forecast", explain };
+          : { value: predicted, kind: stallKind, explain };
     }
 
     // Restant dag 1 (alleen van de kraamvoorraad dag 2 af).
