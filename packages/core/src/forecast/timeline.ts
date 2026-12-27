@@ -240,3 +240,71 @@ export function compareWebUnits(current: YearTimeline, previous: YearTimeline, n
     estimated: prev.estimated,
   };
 }
+
+function amsterdamDay(ms: number): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Amsterdam",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date(ms));
+}
+
+export interface StallDayComparison {
+  date: string;
+  /** Kraamstuks die op deze dag nu verkocht zijn. */
+  nowUnits: number;
+  lastYear: number;
+  /** Totaal van vorig jaar op dezelfde kraamdag (stuks, contant + pin). */
+  lastYearTotal: number;
+  /** Deel van het dagtotaal van vorig jaar dat op dit moment binnen was (0–1); null = verloop onbekend. */
+  lastYearShareThen: number | null;
+  /** Het verloop van vorig jaar is geschat (bv. alleen pinbetalingen). */
+  estimated: boolean;
+  started: boolean;
+}
+
+/** Kraamstuks van één kraamdag nu, tegenover het dagtotaal van vorig jaar en hoe ver vorig jaar toen was
+ * (zelfde kloktijd op dezelfde datum). Het verloop van vorig jaar volgt uit de kraamomzet per uur. */
+export function compareStallDay(params: {
+  current: YearTimeline;
+  previous: YearTimeline | null;
+  /** Kraamdag dit jaar, YYYY-MM-DD (Nederlandse tijd). */
+  date: string;
+  lastYear: number;
+  lastYearTotal: number;
+  now: Date;
+}): StallDayComparison {
+  const { current, previous, date, now } = params;
+  let nowUnits = 0;
+  for (const p of current.points) {
+    const start = Date.parse(p.at);
+    if (start < now.getTime() && amsterdamDay(start) === date) nowUnits += p.stallUnits ?? 0;
+  }
+  const prevDate = `${params.lastYear}${date.slice(4)}`;
+  // Zelfde kloktijd vorig jaar: even ver na het begin van de kraamdag.
+  const cut = now.getTime() - (Date.parse(`${date}T00:00:00Z`) - Date.parse(`${prevDate}T00:00:00Z`));
+  let share: number | null = null;
+  if (previous) {
+    let total = 0;
+    let then = 0;
+    for (const p of previous.points) {
+      const start = Date.parse(p.at);
+      if (!p.stallCents || amsterdamDay(start) !== prevDate) continue;
+      total += p.stallCents;
+      if (start + HOUR <= cut) then += p.stallCents;
+      else if (start < cut) then += (p.stallCents * (cut - start)) / HOUR;
+    }
+    if (total > 0) share = then / total;
+  }
+  const started = amsterdamDay(now.getTime()) >= date;
+  return {
+    date,
+    nowUnits,
+    lastYear: params.lastYear,
+    lastYearTotal: params.lastYearTotal,
+    lastYearShareThen: share,
+    estimated: !!previous?.stallCardOnly || previous?.points.some((p) => p.stallUnits === null) || false,
+    started,
+  };
+}

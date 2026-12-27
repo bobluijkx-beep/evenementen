@@ -1,4 +1,5 @@
 import {
+  compareStallDay,
   compareWebUnits,
   ensureSeasonReference,
   getDashboardCostSettings,
@@ -149,19 +150,39 @@ async function SalesDashboard({ actor, eventIdParam }: { actor: AppUser; eventId
   // kraamdagen wordt dit jaar automatisch als referentie bewaard (voor de vergelijking van volgend jaar).
   const hasTicketProducts = products.some((p) => p.kind === "TICKET");
   let years: Awaited<ReturnType<typeof loadYearTimelines>> | null = null;
-  let chartEndAt: string | null = null;
+  let forecastSettings: Awaited<ReturnType<typeof loadForecastSettings>> | null = null;
   if (!hasTicketProducts) {
     await ensureSeasonReference(event).catch(() => null);
-    [years, chartEndAt] = await Promise.all([
+    [years, forecastSettings] = await Promise.all([
       loadYearTimelines(event).catch(() => null),
-      loadForecastSettings(event)
-        .then((s) => s.stallDays[1].closeAt)
-        .catch(() => null),
+      loadForecastSettings(event).catch(() => null),
     ]);
   }
+  const chartEndAt = forecastSettings?.stallDays[1].closeAt ?? null;
   const now = new Date();
   const lastYear = years?.previous.find((t) => t.year === years!.current.year - 1) ?? null;
   const comparison = years && lastYear ? compareWebUnits(years.current, lastYear, now) : null;
+  // Kraam per dag: dagtotaal vorig jaar uit de voorspellingsinstellingen (contant + pin), verloop over de dag
+  // uit de kraamomzet per uur van vorig jaar.
+  const stallDayComparisons =
+    years && forecastSettings
+      ? forecastSettings.stallDays
+          .map((day, i) => ({
+            day: i + 1,
+            ...compareStallDay({
+              current: years!.current,
+              previous: lastYear,
+              date: day.date,
+              lastYear: years!.current.year - 1,
+              lastYearTotal: forecastSettings!.products.reduce(
+                (sum, p) => sum + (i === 0 ? p.prevStall1 : p.prevStall2),
+                0,
+              ),
+              now,
+            }),
+          }))
+          .filter((c) => c.lastYearTotal > 0)
+      : [];
 
   const perStall = new Map<string, { quantity: number; cents: number }>();
   for (const sale of stallSales) {
@@ -405,6 +426,25 @@ async function SalesDashboard({ actor, eventIdParam }: { actor: AppUser; eventId
             )}%`}
           />
         )}
+        {stallDayComparisons.map((c) => {
+          const [, m, d] = c.date.split("-");
+          const label = `${Number(d)}-${Number(m)}`;
+          const share = c.lastYearShareThen;
+          return (
+            <StatTile
+              key={c.date}
+              label={`Kraam ${label} al binnen t.o.v. totaal ${c.lastYear}`}
+              value={`${Math.round((c.nowUnits / c.lastYearTotal) * 100).toLocaleString("nl-NL")}%`}
+              sub={`Nu ${nl(c.nowUnits)} van ${nl(c.lastYearTotal)} stuks op ${label}-${c.lastYear}${
+                !c.started
+                  ? " · kraamdag nog niet begonnen"
+                  : share === null
+                    ? ""
+                    : ` · ${c.lastYear} was op dit moment ${c.estimated ? "±" : ""}${Math.round(share * 100)}%`
+              }`}
+            />
+          );
+        })}
         <StatTile label="Conversie" value={conversionRate === null ? "—" : `${conversionRate}%`} />
         <StatTile label="Mislukte betalingen" value={String(failedCount)} />
         {event.deliveryEnabled && (

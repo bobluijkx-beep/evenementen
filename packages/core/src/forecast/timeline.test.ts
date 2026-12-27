@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { buildLiveTimeline, compareWebUnits, cumulativeSeries, webUnitsAt, type YearTimeline } from "./timeline";
+import {
+  buildLiveTimeline,
+  compareStallDay,
+  compareWebUnits,
+  cumulativeSeries,
+  webUnitsAt,
+  type YearTimeline,
+} from "./timeline";
 
 const item = (quantity: number, costCents = 84, isDonation = false) => ({ quantity, costCents, isDonation });
 const order = (at: string, totalCents: number, items = [item(10)], status = "PAID") => ({
@@ -126,5 +133,78 @@ describe("verloop per jaar", () => {
     expect(c.lastYearShareThen).toBe(0.25);
     expect(c.ratio).toBe(1.6);
     expect(c.estimated).toBe(true);
+  });
+});
+
+describe("kraamdag t.o.v. vorig jaar", () => {
+  const pt = (at: string, stallCents: number, stallUnits: number | null) => ({
+    at,
+    webCents: 0,
+    webUnits: 0,
+    webCostCents: 0,
+    stallCents,
+    stallUnits,
+    stallCostCents: null,
+  });
+  // 2025: kraam 30-12 van 10–12 uur NL (09–11 UTC), alleen pin; 31-12 ook wat omzet (telt niet mee).
+  const previous: YearTimeline = {
+    year: 2025,
+    closeAt: "2025-12-30T14:00:00.000Z",
+    source: "Mollie-export",
+    stallCardOnly: true,
+    points: [
+      pt("2025-12-30T09:00:00.000Z", 10000, null),
+      pt("2025-12-30T10:00:00.000Z", 30000, null),
+      pt("2025-12-31T09:00:00.000Z", 50000, null),
+    ],
+  };
+  const current: YearTimeline = {
+    year: 2026,
+    closeAt: "2026-12-30T14:00:00.000Z",
+    source: "live",
+    points: [pt("2026-12-30T09:00:00.000Z", 5000, 30), pt("2026-12-31T09:00:00.000Z", 5000, 99)],
+  };
+
+  it("telt alleen de stuks van die dag en schat hoe ver vorig jaar toen was", () => {
+    const c = compareStallDay({
+      current,
+      previous,
+      date: "2026-12-30",
+      lastYear: 2025,
+      lastYearTotal: 760,
+      now: new Date("2026-12-30T10:30:00.000Z"),
+    });
+    expect(c.nowUnits).toBe(30);
+    // Eerste uur helemaal (100) + half tweede uur (150) van 400 = 62,5%.
+    expect(c.lastYearShareThen).toBeCloseTo(0.625);
+    expect(c.estimated).toBe(true);
+    expect(c.started).toBe(true);
+  });
+
+  it("vóór de kraamdag: niets binnen, nog niet begonnen", () => {
+    const c = compareStallDay({
+      current,
+      previous,
+      date: "2026-12-31",
+      lastYear: 2025,
+      lastYearTotal: 1004,
+      now: new Date("2026-12-27T12:00:00.000Z"),
+    });
+    expect(c.nowUnits).toBe(0);
+    expect(c.lastYearShareThen).toBe(0);
+    expect(c.started).toBe(false);
+  });
+
+  it("zonder verloop van vorig jaar is het aandeel onbekend", () => {
+    const c = compareStallDay({
+      current,
+      previous: null,
+      date: "2026-12-30",
+      lastYear: 2025,
+      lastYearTotal: 760,
+      now: new Date("2026-12-30T16:00:00.000Z"),
+    });
+    expect(c.lastYearShareThen).toBeNull();
+    expect(c.nowUnits).toBe(30);
   });
 });
