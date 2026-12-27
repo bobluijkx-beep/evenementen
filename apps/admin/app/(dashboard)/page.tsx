@@ -378,15 +378,20 @@ async function SalesDashboard({ actor, eventIdParam }: { actor: AppUser; eventId
         )}
         {comparison && (
           <StatTile
-            label={`Online (stuks) t.o.v. ${comparison.lastYear}`}
-            value={
+            label={`Online verkocht t.o.v. ${comparison.lastYear} (zelfde moment)`}
+            value={(() => {
+              const diff = comparison.nowUnits - comparison.lastYearUnitsThen;
+              return diff === 0
+                ? "evenveel stuks"
+                : `${diff > 0 ? "+" : "−"}${nl(Math.abs(diff))} stuks ${diff > 0 ? "meer" : "minder"}`;
+            })()}
+            sub={`Nu ${nl(comparison.nowUnits)} · ${comparison.lastYear} op dit moment ${
+              comparison.estimated ? "±" : ""
+            }${nl(comparison.lastYearUnitsThen)}${
               comparison.ratio === null
-                ? `${nl(comparison.nowUnits)} st.`
-                : `${comparison.ratio >= 1 ? "+" : "−"}${nl(Math.abs(comparison.ratio - 1) * 100)}%`
-            }
-            sub={`Nu ${nl(comparison.nowUnits)} · ${comparison.lastYear} op dit moment ${comparison.estimated ? "±" : ""}${nl(
-              comparison.lastYearUnitsThen,
-            )} van ${nl(comparison.lastYearTotal)} (${nl(comparison.lastYearShareThen * 100)}% al binnen)`}
+                ? ""
+                : ` · ${comparison.ratio.toLocaleString("nl-NL", { maximumFractionDigits: 1 })}× zo veel`
+            }`}
           />
         )}
         <StatTile label="Conversie" value={conversionRate === null ? "—" : `${conversionRate}%`} />
