@@ -73,3 +73,4 @@ export * from "./forecast/data";
 export * from "./forecast/snapshot";
 export * from "./forecast/reference";
 export * from "./forecast/service";
+export * from "./forecast/simulation";

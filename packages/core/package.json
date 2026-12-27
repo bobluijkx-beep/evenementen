@@ -19,7 +19,8 @@
     "./utils/online-orders": "./src/utils/online-orders.ts",
     "./utils/address": "./src/utils/address.ts",
     "./pages/event-pages": "./src/pages/event-pages.ts",
-    "./pricing/cart": "./src/pricing/cart.ts"
+    "./pricing/cart": "./src/pricing/cart.ts",
+    "./forecast/simulation": "./src/forecast/simulation.ts"
   },
   "dependencies": {
     "@lions/db": "workspace:*",

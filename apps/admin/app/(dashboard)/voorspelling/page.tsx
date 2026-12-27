@@ -1,3 +1,4 @@
+import Link from "next/link";
 import {
   FIGURE_KIND_LABEL,
   SCENARIOS,
@@ -331,6 +332,19 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
           Totaal = web + kraam, pas aan het eind naar boven afgerond op de verpakkingseenheid.
         </p>
       </Section>
+
+      <Link
+        href={`/voorspelling/simulatie?eventId=${event.id}`}
+        className="flex items-center justify-between rounded-lg border border-primary/40 bg-primary/5 p-4 text-sm hover:bg-primary/10 print:hidden"
+      >
+        <span>
+          <b>Rekenen met extra inkoop voor de kraam</b>
+          <span className="block text-muted-foreground">
+            Speel met de verhoging en het verkochte percentage: wat levert het op en welk risico loop je?
+          </span>
+        </span>
+        <span aria-hidden>→</span>
+      </Link>
 
       <Section title="Hoe is het berekend?">
         <p className="text-xs text-muted-foreground">

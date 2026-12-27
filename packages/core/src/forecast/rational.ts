@@ -83,6 +83,16 @@ export class Q {
     return Number(exact || this.n < 0n ? q : q + 1n);
   }
 
+  /** Naar beneden afronden op een geheel getal. */
+  floor(): number {
+    return -this.neg().ceil();
+  }
+
+  /** Afronden op een geheel getal (half naar boven). */
+  round(): number {
+    return this.add(new Q(1n, 2n)).floor();
+  }
+
   /** Alleen voor weergave (nooit verder mee rekenen). */
   toNumber(): number {
     return Number(this.n) / Number(this.d);
