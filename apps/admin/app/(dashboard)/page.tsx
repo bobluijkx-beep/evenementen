@@ -394,6 +394,17 @@ async function SalesDashboard({ actor, eventIdParam }: { actor: AppUser; eventId
             }`}
           />
         )}
+        {comparison && comparison.lastYearTotal > 0 && (
+          <StatTile
+            label={`Online nu al binnen t.o.v. totaal ${comparison.lastYear}`}
+            value={`${Math.round((comparison.nowUnits / comparison.lastYearTotal) * 100).toLocaleString("nl-NL")}%`}
+            sub={`Nu ${nl(comparison.nowUnits)} van ${nl(comparison.lastYearTotal)} stuks online in ${
+              comparison.lastYear
+            } · ${comparison.lastYear} was op dit moment ${comparison.estimated ? "±" : ""}${Math.round(
+              comparison.lastYearShareThen * 100,
+            )}%`}
+          />
+        )}
         <StatTile label="Conversie" value={conversionRate === null ? "—" : `${conversionRate}%`} />
         <StatTile label="Mislukte betalingen" value={String(failedCount)} />
         {event.deliveryEnabled && (
