@@ -5,7 +5,10 @@ import {
   getDashboardCostSettings,
   getEventFixedCosts,
   loadForecastSettings,
+  loadPickupSlotConfig,
   loadPrintOrders,
+  slotLabel,
+  slotStarts,
   loadYearTimelines,
   prisma,
   transactionFeeCents,
@@ -102,6 +105,7 @@ async function SalesDashboard({ actor, eventIdParam }: { actor: AppUser; eventId
     deliveryCount,
     deliveredCount,
     printOrders,
+    slotConfig,
   ] = await Promise.all([
     prisma.order.aggregate({
       where: { eventId: event.id, status: "PAID", isVisible: true },
@@ -136,7 +140,23 @@ async function SalesDashboard({ actor, eventIdParam }: { actor: AppUser; eventId
     }),
     // Dozen: dezelfde indeling als pakbonnen en etiketten (admin → Afdrukken).
     loadPrintOrders(event, { filter: "all", includeDone: true }),
+    loadPickupSlotConfig(event),
   ]);
+  // Tijdslots afhalen (admin → Tijdslots): bezetting en het eerste slot met nog plek.
+  const slotTile = (() => {
+    const slots = slotConfig.enabled ? slotStarts(slotConfig) : [];
+    if (slots.length === 0) return null;
+    const count = new Map<number, number>();
+    for (const o of printOrders) {
+      if (o.slotStart) count.set(o.slotStart.getTime(), (count.get(o.slotStart.getTime()) ?? 0) + 1);
+    }
+    const used = [...count.values()].reduce((a, n) => a + n, 0);
+    const firstFree = slots.find((s) => (count.get(s.getTime()) ?? 0) < slotConfig.capacity);
+    return {
+      value: `${used} / ${slots.length * slotConfig.capacity}`,
+      sub: firstFree ? `eerste slot met plek: ${slotLabel(firstFree, slotConfig.minutes)}` : "alle slots vol",
+    };
+  })();
   const boxes = { total: 0, delivery: 0, pickup: 0, open: 0, bags: 0 };
   for (const o of printOrders) {
     boxes.bags += o.boxes.filter((b) => b.kind === "bag").length;
@@ -408,6 +428,7 @@ async function SalesDashboard({ actor, eventIdParam }: { actor: AppUser; eventId
               label="Gemiddeld per bestelling"
               value={paidOrderCount > 0 ? euro(Math.round(revenueCents / paidOrderCount)) : "—"}
             />
+            {slotTile && <StatTile label="Tijdslots afhalen (bezet)" value={slotTile.value} sub={slotTile.sub} />}
             {boxes.total + boxes.bags > 0 && (
               <StatTile
                 label={`Benodigd aantal dozen${boxes.bags > 0 ? ` (+ ${nl(boxes.bags)} ${boxes.bags === 1 ? "zak" : "zakken"})` : ""}`}

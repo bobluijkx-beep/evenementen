@@ -6,6 +6,8 @@ import {
   isPickupToken,
   hasEventAccess,
   formatAddressLines,
+  loadPickupSlotConfig,
+  slotLabel,
 } from "@lions/core";
 import { getScannerActor, type ScannerActor } from "@/lib/actor";
 
@@ -123,8 +125,15 @@ async function handlePickup(actor: ScannerActor, qrToken: string) {
 
   const order = await prisma.order.findUnique({
     where: { id: verified.orderId },
-    include: { items: { include: { product: true } } },
+    include: { items: { include: { product: true } }, event: true },
   });
+  // Tijdslot alleen tonen (niet toewijzen): het afhaalteam ziet of iemand vroeg of laat is. Alleen als
+  // de tijdslots aanstaan (admin → Tijdslots).
+  const slotConfig = order && !order.isDelivery ? await loadPickupSlotConfig(order.event) : null;
+  const assignment = slotConfig?.enabled
+    ? await prisma.pickupSlotAssignment.findUnique({ where: { orderId: order!.id }, select: { slotStart: true } })
+    : null;
+  const slot = assignment && slotConfig ? slotLabel(assignment.slotStart, slotConfig.minutes) : null;
   const items = new Map<string, number>();
   for (const item of order?.items ?? []) {
     if (item.product.kind === "DONATION") continue;
@@ -147,6 +156,7 @@ async function handlePickup(actor: ScannerActor, qrToken: string) {
             : null,
           items: [...items].map(([productName, quantity]) => ({ productName, quantity })),
           pickedUpAt: "pickedUpAt" in result && result.pickedUpAt ? result.pickedUpAt.toISOString() : null,
+          slot,
         }
       : null,
   });

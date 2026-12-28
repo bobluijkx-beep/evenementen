@@ -81,3 +81,5 @@ export * from "./delivery/print-data";
 export * from "./delivery/zpl";
 export * from "./delivery/boxes";
 export * from "./forecast/timeline";
+export * from "./pickup-slots/slots";
+export * from "./pickup-slots/service";

@@ -391,50 +391,51 @@ model CancellationNotice {
 }
 
 model Order {
-  id                          String         @id @default(cuid())
+  id                          String                @id @default(cuid())
   eventId                     String
-  event                       Event          @relation(fields: [eventId], references: [id])
+  event                       Event                 @relation(fields: [eventId], references: [id])
   buyerName                   String
   buyerEmail                  String
   buyerPhone                  String?
   // Bezorgen aan huis (alleen mogelijk als Event.deliveryEnabled). false = afhalen. Het adres is
   // alleen ingevuld bij bezorgen. pickedUpAt/pickedUpBy betekenen bij bezorgen "bezorgd".
-  isDelivery                  Boolean        @default(false)
+  isDelivery                  Boolean               @default(false)
   deliveryStreet              String?
   deliveryHouseNumber         String?
   deliveryHouseNumberAddition String?
   deliveryPostcode            String?
   deliveryCity                String?
   // Berekende bezorgkosten (Event.deliveryFeeCents op het moment van bestellen); zitten in totalCents.
-  deliveryFeeCents            Int            @default(0)
-  status                      OrderStatus    @default(PENDING)
+  deliveryFeeCents            Int                   @default(0)
+  status                      OrderStatus           @default(PENDING)
   // Afhalen (productverkoop, bv. oliebollen): gezet bij het scannen van de QR-code op het
   // afhaalbewijs (apps/scanner) of handmatig in de admin. Null = nog niet afgehaald.
   pickedUpAt                  DateTime?
   pickedUpBy                  String?
   totalCents                  Int
-  currency                    String         @default("EUR")
-  molliePaymentId             String?        @unique
+  currency                    String                @default("EUR")
+  molliePaymentId             String?               @unique
   stockHoldExpiresAt          DateTime?
-  isVisible                   Boolean        @default(true)
+  isVisible                   Boolean               @default(true)
   // Welke mailing (indien van toepassing) tot deze bestelling heeft geleid — zie
   // {{ticketlink}} in packages/core/src/email/bulk-campaign.ts en het feest_ref-cookie
   // in apps/web/middleware.ts. SetNull i.p.v. blokkeren: een verwijderde mailing mag een
   // oude bestelling niet onverwijderbaar maken.
   mailingCampaignId           String?
-  mailingCampaign             EmailCampaign? @relation(fields: [mailingCampaignId], references: [id], onDelete: SetNull)
+  mailingCampaign             EmailCampaign?        @relation(fields: [mailingCampaignId], references: [id], onDelete: SetNull)
   // Campagnelink (admin → Campagnelinks, /k/<code>) waarmee de koper binnenkwam (lions_link-cookie,
   // laatste klik telt). SetNull: een verwijderde link maakt een bestelling niet onverwijderbaar.
   campaignLinkId              String?
-  campaignLink                CampaignLink?  @relation(fields: [campaignLinkId], references: [id], onDelete: SetNull)
+  campaignLink                CampaignLink?         @relation(fields: [campaignLinkId], references: [id], onDelete: SetNull)
   // Website waar de koper vandaan kwam zonder campagnelink (document.referrer, bv. "www.google.com"),
   // voor "rechtstreeks" vs. zoekmachine/social in het campagne-overzicht. Null = onbekend/rechtstreeks.
   referrerHost                String?
   items                       OrderItem[]
   tickets                     Ticket[]
   songRequests                SongRequest[]
-  createdAt                   DateTime       @default(now())
-  updatedAt                   DateTime       @updatedAt
+  createdAt                   DateTime              @default(now())
+  updatedAt                   DateTime              @updatedAt
+  pickupSlot                  PickupSlotAssignment?
 
   @@index([eventId])
   @@index([status, stockHoldExpiresAt])
@@ -442,6 +443,24 @@ model Order {
   @@index([mailingCampaignId])
   @@index([campaignLinkId])
   @@map("orders")
+}
+
+// Afhaal-tijdslot per (afhaal)bestelling, zodat niet iedereen tegelijk aan de kraam staat. Eigen
+// tabel: de bestel- en betaalflow blijft ongewijzigd. Toegewezen in packages/core/src/pickup-slots
+// (in volgorde van bestellen; instellingen per evenement in de settings-store), of met de hand
+// verplaatst in admin → Tijdslots (source "manual").
+model PickupSlotAssignment {
+  id        String   @id @default(cuid())
+  orderId   String   @unique
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  eventId   String
+  slotStart DateTime
+  source    String   @default("auto")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([eventId, slotStart])
+  @@map("pickup_slot_assignments")
 }
 
 // Muziekverzoeken voor de avond zelf: elke koper met tickets krijgt in de

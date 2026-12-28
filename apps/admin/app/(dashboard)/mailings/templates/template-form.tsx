@@ -16,6 +16,7 @@ const SAMPLE_VARS = {
   voornaam: "Jan",
   event_naam: "Black and White Party Night",
   aantal_tickets: "2",
+  tijdslot: "10:30–11:00",
 };
 
 const PREVIEW_UNSUBSCRIBE_FOOTER =

@@ -5,6 +5,8 @@ import { eventBrandingVars } from "./event-branding";
 import { getCustomPlaceholderVars } from "./custom-placeholders";
 import { buildUnsubscribeLinkHtml } from "./unsubscribe";
 import { SIMULATED_PAYMENT_PREFIX } from "../checkout/refund-order";
+import { ensurePickupSlots } from "../pickup-slots/service";
+import { slotLabel } from "../pickup-slots/slots";
 
 export interface EventSegment {
   type: "EVENT";
@@ -20,6 +22,8 @@ export interface EventSegment {
    * het annuleringsscherm (test-buyers.ts) — om de workflow te proberen zonder dat echte kopers
    * in de ontvangerslijst staan. */
   cancellationFilter?: "ANY" | "NO_CHOICE_YET" | "HAS_NOTICE" | "TEST_ONLY";
+  /** WITH_SLOT = alleen afhalers met een afhaal-tijdslot (admin → Tijdslots), voor de tijdslotmail. */
+  pickupSlotFilter?: "ANY" | "WITH_SLOT";
 }
 
 /** Het org-brede adresboek (packages/core/src/contacts/contacts.ts), minus iedereen die al
@@ -43,7 +47,11 @@ const SERVICE_CANCELLATION_FILTERS = ["HAS_NOTICE", "NO_CHOICE_YET", "TEST_ONLY"
 export function isServiceSegment(segment: unknown): boolean {
   if (typeof segment !== "object" || segment === null) return false;
   const s = segment as { type?: unknown; cancellationFilter?: unknown };
-  return s.type === "EVENT" && typeof s.cancellationFilter === "string" && SERVICE_CANCELLATION_FILTERS.includes(s.cancellationFilter);
+  return (
+    s.type === "EVENT" &&
+    typeof s.cancellationFilter === "string" &&
+    SERVICE_CANCELLATION_FILTERS.includes(s.cancellationFilter)
+  );
 }
 
 export interface SegmentRecipient {
@@ -117,6 +125,20 @@ export async function buildSegmentRecipients(segment: CampaignSegment): Promise<
 
   const optedOut = new Set(optOuts.map((o) => o.email.toLowerCase()));
   const byEmail = new Map<string, SegmentRecipient>();
+  // {{tijdslot}}: het afhaal-tijdslot van de koper (bij meer bestellingen alle slots, oplopend).
+  const slotState = await ensurePickupSlots({ id: segment.eventId, organizationId: event.organizationId });
+  const slotsByEmail = new Map<string, Set<number>>();
+  for (const order of orders) {
+    const start = !order.isDelivery && order.isVisible ? slotState.slotOf.get(order.id) : undefined;
+    if (!start) continue;
+    const key = order.buyerEmail.toLowerCase();
+    slotsByEmail.set(key, (slotsByEmail.get(key) ?? new Set()).add(start.getTime()));
+  }
+  const slotText = (email: string) =>
+    [...(slotsByEmail.get(email.toLowerCase()) ?? [])]
+      .sort((a, b) => a - b)
+      .map((t) => slotLabel(new Date(t), slotState.config.minutes))
+      .join(" en ");
   const service = isServiceSegment(segment);
 
   const testEmails =
@@ -150,6 +172,7 @@ export async function buildSegmentRecipients(segment: CampaignSegment): Promise<
     if (!service && optedOut.has(order.buyerEmail.toLowerCase())) continue;
     if (noticeEmails && !noticeEmails.has(order.buyerEmail.toLowerCase())) continue;
     if (testEmails && !testEmails.has(order.buyerEmail.toLowerCase())) continue;
+    if (segment.pickupSlotFilter === "WITH_SLOT" && !slotsByEmail.has(order.buyerEmail.toLowerCase())) continue;
 
     if (segment.productKinds && segment.productKinds.length > 0) {
       const kinds = segment.productKinds;
@@ -173,6 +196,7 @@ export async function buildSegmentRecipients(segment: CampaignSegment): Promise<
         voornaam: order.buyerName.split(" ")[0] ?? order.buyerName,
         event_naam: event.name,
         aantal_tickets: String(order.tickets.length),
+        tijdslot: slotText(order.buyerEmail),
         afmeldlink: buildUnsubscribeLinkHtml(order.buyerEmail),
       },
       ...(service && optedOut.has(order.buyerEmail.toLowerCase()) ? { optedOut: true } : {}),

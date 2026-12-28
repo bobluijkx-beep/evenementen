@@ -63,7 +63,7 @@ function describeResult(result: CheckinResult): Feedback {
         detail: result.pickup
           ? `${result.pickup.buyerName} — bestelling ${result.pickup.orderNumber}${
               result.pickup.deliveryAddress ? ` — ${result.pickup.deliveryAddress}` : ""
-            }`
+            }${result.pickup.slot ? ` — tijdslot ${result.pickup.slot}` : ""}`
           : undefined,
         items: result.pickup?.items,
       };

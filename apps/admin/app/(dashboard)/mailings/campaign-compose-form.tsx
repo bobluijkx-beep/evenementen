@@ -10,6 +10,7 @@ const SAMPLE_VARS = {
   voornaam: "Jan",
   event_naam: "Black and White Party Night",
   aantal_tickets: "2",
+  tijdslot: "10:30–11:00",
 };
 
 const PREVIEW_UNSUBSCRIBE_FOOTER =
@@ -86,7 +87,10 @@ export function CampaignComposeForm({
   const preview = selectedTemplate
     ? renderWithLayout({
         layoutHtml,
-        content: { subject: selectedTemplate.subject, bodyHtml: selectedTemplate.bodyHtml + PREVIEW_UNSUBSCRIBE_FOOTER },
+        content: {
+          subject: selectedTemplate.subject,
+          bodyHtml: selectedTemplate.bodyHtml + PREVIEW_UNSUBSCRIBE_FOOTER,
+        },
         vars: SAMPLE_VARS,
       })
     : null;
@@ -115,6 +119,7 @@ export function CampaignComposeForm({
             ))}
             <input type="hidden" name="checkedInFilter" value={segment.checkedInFilter ?? "ANY"} />
             <input type="hidden" name="cancellationFilter" value={segment.cancellationFilter ?? "ANY"} />
+            <input type="hidden" name="pickupSlotFilter" value={segment.pickupSlotFilter ?? "ANY"} />
           </>
         )}
 
@@ -196,8 +201,8 @@ export function CampaignComposeForm({
             onChange={(e) => setExtraEmails(e.target.value)}
           />
           <p className="text-xs text-muted-foreground">
-            Eén e-mailadres per regel of met komma&apos;s gescheiden. Handig om bv. alleen naar jezelf te testen —
-            zet dan hierboven &quot;Alles deselecteren&quot; en vul hier je eigen adres in.
+            Eén e-mailadres per regel of met komma&apos;s gescheiden. Handig om bv. alleen naar jezelf te testen — zet
+            dan hierboven &quot;Alles deselecteren&quot; en vul hier je eigen adres in.
           </p>
         </div>
 
@@ -205,7 +210,12 @@ export function CampaignComposeForm({
           <Button type="submit" disabled={pending || totalCount === 0 || !templateId}>
             {pending ? "Bezig…" : `Versturen naar ${totalCount} ontvanger${totalCount === 1 ? "" : "s"}`}
           </Button>
-          <Button type="button" variant="outline" disabled={!selectedTemplate} onClick={() => setShowPreview((v) => !v)}>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={!selectedTemplate}
+            onClick={() => setShowPreview((v) => !v)}
+          >
             {showPreview ? "Voorbeeld verbergen" : "Voorbeeld tonen"}
           </Button>
           {state.error && <p className="text-sm text-destructive">{state.error}</p>}
@@ -218,7 +228,11 @@ export function CampaignComposeForm({
             <p className="px-4 pt-4 text-sm">
               <strong>Onderwerp:</strong> {preview.subject}
             </p>
-            <iframe title="E-mailvoorbeeld" srcDoc={preview.bodyHtml} className="h-[500px] w-full rounded-b-lg border-0" />
+            <iframe
+              title="E-mailvoorbeeld"
+              srcDoc={preview.bodyHtml}
+              className="h-[500px] w-full rounded-b-lg border-0"
+            />
           </CardContent>
         </Card>
       )}

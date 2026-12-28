@@ -15,6 +15,7 @@ export default async function NewCampaignPage({
     productKinds?: string | string[];
     checkedInFilter?: string;
     cancellationFilter?: string;
+    pickupSlotFilter?: string;
   }>;
 }) {
   const actor = await requireStaffRole(["ADMIN", "EDITOR"]);
@@ -37,6 +38,7 @@ export default async function NewCampaignPage({
   for (const kind of productKindsParam) formData.append("productKinds", kind);
   if (params.checkedInFilter) formData.set("checkedInFilter", params.checkedInFilter);
   if (params.cancellationFilter) formData.set("cancellationFilter", params.cancellationFilter);
+  if (params.pickupSlotFilter) formData.set("pickupSlotFilter", params.pickupSlotFilter);
 
   const segment = parseSegmentFromFormData(formData);
   const selectedEvent = events.find((e) => e.id === segment.eventId);
@@ -137,6 +139,22 @@ export default async function NewCampaignPage({
                       <option value="ANY">Iedereen</option>
                       <option value="NOT_CHECKED_IN">Nog niet ingecheckt</option>
                       <option value="CHECKED_IN">Al ingecheckt</option>
+                    </Select>
+                  </div>
+                )}
+                {!(selectedEvent?.hasTickets ?? true) && (
+                  <div className="flex flex-col gap-1">
+                    <label htmlFor="pickupSlotFilter" className="text-sm font-medium">
+                      Tijdslot afhalen
+                    </label>
+                    <Select
+                      id="pickupSlotFilter"
+                      name="pickupSlotFilter"
+                      defaultValue={segment.pickupSlotFilter ?? "ANY"}
+                      className="w-64"
+                    >
+                      <option value="ANY">Iedereen</option>
+                      <option value="WITH_SLOT">Alleen afhalers met een tijdslot</option>
                     </Select>
                   </div>
                 )}

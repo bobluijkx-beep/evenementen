@@ -152,7 +152,7 @@ export default async function LabelsPage({
                     <p className={`shrink-0 font-bold leading-tight ${small ? "text-base" : "text-xl"}`}>{box}</p>
                   </div>
                   <p className={`font-bold ${small ? "text-xs" : "text-sm"}`}>
-                    {o.isDelivery ? `BEZORGEN · stop ${stop ?? "?"}` : "AFHALEN"}
+                    {o.isDelivery ? `BEZORGEN · stop ${stop ?? "?"}` : o.slot ? `AFHALEN ${o.slot}` : "AFHALEN"}
                     <span className="font-normal text-neutral-600"> · {o.number}</span>
                   </p>
                   {o.isDelivery && !small && (

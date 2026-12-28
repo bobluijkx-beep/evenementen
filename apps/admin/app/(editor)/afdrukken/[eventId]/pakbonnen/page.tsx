@@ -42,7 +42,7 @@ export default async function PackingSlipsPage({
       <PrintBar
         title={`Pakbonnen — ${event.name} (${slips.length})`}
         backHref={backHref(event.id)}
-        tip={`Zet in het afdrukvenster de marges op "Geen" en de schaal op 100%. ${perPage === 2 ? "Twee pakbonnen per A4: knip langs de stippellijn." : "Eén pakbon per A4."} Afhalen staat op naam, bezorgen in de volgorde van de route.`}
+        tip={`Zet in het afdrukvenster de marges op "Geen" en de schaal op 100%. ${perPage === 2 ? "Twee pakbonnen per A4: knip langs de stippellijn." : "Eén pakbon per A4."} Afhalen staat op tijdslot en naam, bezorgen in de volgorde van de route.`}
       />
       {slips.length === 0 && <p className="text-neutral-600 print:hidden">Geen bestellingen.</p>}
       {slips.map(({ o, qr }) => {
@@ -63,6 +63,7 @@ export default async function PackingSlipsPage({
               >
                 {o.isDelivery ? "BEZORGEN" : "AFHALEN"}
                 {o.isDelivery && <span className="block text-2xl">{stop ? `stop ${stop}` : "stop ?"}</span>}
+                {!o.isDelivery && o.slot && <span className="block text-2xl tabular-nums">{o.slot}</span>}
               </div>
             </div>
             {o.isDelivery && (

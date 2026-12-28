@@ -44,7 +44,14 @@ export const printedAt = () =>
 
 /** Afhalen op naam; bezorgen in de volgorde van de route (niet gevonden adressen achteraan). */
 export function sortForPacking(orders: PrintOrder[], stopOf: Map<string, number>): PrintOrder[] {
-  const pickup = orders.filter((o) => !o.isDelivery);
+  // Afhalen op tijdslot (vroegste eerst), daarbinnen op naam.
+  const pickup = orders
+    .filter((o) => !o.isDelivery)
+    .sort(
+      (a, b) =>
+        (a.slotStart?.getTime() ?? 9e15) - (b.slotStart?.getTime() ?? 9e15) ||
+        a.buyerName.localeCompare(b.buyerName, "nl"),
+    );
   const delivery = orders
     .filter((o) => o.isDelivery)
     .sort(

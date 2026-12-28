@@ -63,6 +63,7 @@ export const CAMPAIGN_PLACEHOLDERS = [
   "facebook_share_link",
   "keuzelink",
   "deadline",
+  "tijdslot",
   "afmeldlink",
 ] as const;
 

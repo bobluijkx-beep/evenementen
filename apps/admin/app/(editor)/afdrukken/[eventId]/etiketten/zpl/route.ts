@@ -27,7 +27,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const zpl = zplLabels(
     boxLabels(sortForPacking(orders, stopOf)).map(({ o, box, contents }) => ({
       name: o.buyerName,
-      kind: o.isDelivery ? `BEZORGEN · stop ${stopOf.get(o.id) ?? "?"}` : "AFHALEN",
+      kind: o.isDelivery ? `BEZORGEN · stop ${stopOf.get(o.id) ?? "?"}` : o.slot ? `AFHALEN ${o.slot}` : "AFHALEN",
       number: o.number,
       addressLines: o.addressLines,
       contents,

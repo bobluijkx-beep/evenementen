@@ -24,9 +24,13 @@ export function parseSegmentFromFormData(formData: FormData): CampaignSegment {
 
   const cancellationFilterRaw = String(formData.get("cancellationFilter") ?? "ANY");
   const cancellationFilter =
-    cancellationFilterRaw === "NO_CHOICE_YET" || cancellationFilterRaw === "HAS_NOTICE" || cancellationFilterRaw === "TEST_ONLY"
+    cancellationFilterRaw === "NO_CHOICE_YET" ||
+    cancellationFilterRaw === "HAS_NOTICE" ||
+    cancellationFilterRaw === "TEST_ONLY"
       ? cancellationFilterRaw
       : "ANY";
+
+  const pickupSlotFilter = String(formData.get("pickupSlotFilter") ?? "ANY") === "WITH_SLOT" ? "WITH_SLOT" : "ANY";
 
   return {
     type: "EVENT",
@@ -34,5 +38,6 @@ export function parseSegmentFromFormData(formData: FormData): CampaignSegment {
     productKinds: productKinds.length > 0 ? productKinds : undefined,
     checkedInFilter,
     cancellationFilter,
+    pickupSlotFilter,
   };
 }

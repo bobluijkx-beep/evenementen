@@ -25,6 +25,8 @@ export interface PickupInfo {
   deliveryAddress?: string | null;
   items: { productName: string; quantity: number }[];
   pickedUpAt: string | null;
+  /** Afhaal-tijdslot, bv. "10:30–11:00" (admin → Tijdslots); afwezig = geen tijdslots. */
+  slot?: string | null;
 }
 
 export type CheckinResult =

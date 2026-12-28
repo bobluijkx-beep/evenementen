@@ -4,6 +4,8 @@ import { prisma } from "../db";
 import { getWeatherConfig, weatherAddress } from "../forecast/weather-service";
 import { shortOrderNumber } from "../orders/pickup";
 import { getSetting, setSetting } from "../settings/settings";
+import { ensurePickupSlots } from "../pickup-slots/service";
+import { slotLabel } from "../pickup-slots/slots";
 import {
   DEFAULT_PACKING_OPTIONS,
   MIX_MODES,
@@ -38,6 +40,9 @@ export interface PrintOrder {
   units: number;
   /** Indeling in dozen (zie boxes.ts). */
   boxes: Box[];
+  /** Afhaal-tijdslot (admin → Tijdslots), bv. "10:30–11:00"; null = geen tijdslots of bezorging. */
+  slot: string | null;
+  slotStart: Date | null;
   createdAt: Date;
   /** Afgehaald / bezorgd. */
   doneAt: Date | null;
@@ -123,7 +128,11 @@ export async function loadPrintOrders(
   options: { filter: PrintFilter; includeDone: boolean },
 ): Promise<PrintOrder[]> {
   const eventId = event.id;
-  const [ruleList, packingOptions] = await Promise.all([loadPackingRules(event), loadPackingOptions(event)]);
+  const [ruleList, packingOptions, slotState] = await Promise.all([
+    loadPackingRules(event),
+    loadPackingOptions(event),
+    ensurePickupSlots(event),
+  ]);
   const rules = new Map(ruleList.map((r) => [r.productId, r]));
   const orders = await prisma.order.findMany({
     where: {
@@ -186,6 +195,12 @@ export async function loadPrintOrders(
         boxes: packOrder(items, (i) => rules.get(i.productId) ?? defaultPackingRule(i.name), packingOptions),
         createdAt: o.createdAt,
         doneAt: o.pickedUpAt,
+        ...(() => {
+          const start = o.isDelivery ? undefined : slotState.slotOf.get(o.id);
+          return start
+            ? { slot: slotLabel(start, slotState.config.minutes), slotStart: start }
+            : { slot: null, slotStart: null };
+        })(),
       };
     })
     .filter((o) => o.items.length > 0);
