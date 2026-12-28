@@ -1,0 +1,51 @@
+import "server-only";
+import { notFound } from "next/navigation";
+import { prisma, scopeEventsForActor, type PrintFilter, type PrintOrder, type RouteMode } from "@lions/core";
+import { requireStaffRole } from "@/lib/require-role";
+
+/** Afdrukken bevat namen, adressen en telefoonnummers: zelfde rollen als Bestellingen. */
+export const PRINT_ROLES = ["ADMIN", "FINANCE"] as const;
+
+export async function loadPrintEvent(eventId: string) {
+  const actor = await requireStaffRole([...PRINT_ROLES]);
+  const found = await prisma.event.findFirst({ where: { id: eventId, organizationId: actor.organizationId } });
+  const [event] = found ? await scopeEventsForActor(actor, [found]) : [];
+  if (!event) notFound();
+  return event;
+}
+
+export type PrintSearch = Promise<Record<string, string | string[] | undefined>>;
+
+export function readOptions(sp: Record<string, string | string[] | undefined>) {
+  const one = (k: string) => (Array.isArray(sp[k]) ? sp[k]![0] : sp[k]) as string | undefined;
+  const filter: PrintFilter = one("filter") === "pickup" ? "pickup" : one("filter") === "delivery" ? "delivery" : "all";
+  const mode: RouteMode = one("route") === "nearFar" ? "nearFar" : "loop";
+  const includeDone = one("done") === "1";
+  return { filter, mode, includeDone, one };
+}
+
+export const ROUTE_LABEL: Record<RouteMode, string> = {
+  loop: "rondje, zo kort mogelijk (terug naar de start)",
+  nearFar: "van dichtbij naar ver weg",
+};
+
+export const km = (n: number) =>
+  `${n.toLocaleString("nl-NL", { maximumFractionDigits: 1, minimumFractionDigits: 1 })} km`;
+
+export const printedAt = () =>
+  new Date().toLocaleString("nl-NL", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Amsterdam" });
+
+/** Afhalen op naam; bezorgen in de volgorde van de route (niet gevonden adressen achteraan). */
+export function sortForPacking(orders: PrintOrder[], stopOf: Map<string, number>): PrintOrder[] {
+  const pickup = orders.filter((o) => !o.isDelivery);
+  const delivery = orders
+    .filter((o) => o.isDelivery)
+    .sort(
+      (a, b) => (stopOf.get(a.id) ?? 1e9) - (stopOf.get(b.id) ?? 1e9) || a.buyerName.localeCompare(b.buyerName, "nl"),
+    );
+  return [...pickup, ...delivery];
+}
+
+export function backHref(eventId: string) {
+  return `/afdrukken?eventId=${eventId}`;
+}

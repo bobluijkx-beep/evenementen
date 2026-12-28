@@ -1,0 +1,146 @@
+import { Card, CardContent, CardHeader, CardTitle } from "@lions/ui";
+import { prisma } from "@lions/core";
+import { requireStaffRole } from "@/lib/require-role";
+import { getSelectedEvent } from "@/lib/selected-event";
+import { EventTabs } from "@/lib/event-tabs";
+
+export const metadata = { title: "Afdrukken" };
+
+const select = "h-9 rounded-md border bg-background px-2 text-sm";
+const button =
+  "inline-flex h-9 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90";
+
+function RouteChoice() {
+  return (
+    <label className="flex flex-col gap-1 text-sm">
+      Volgorde van de bezorgingen
+      <select name="route" defaultValue="loop" className={select}>
+        <option value="loop">Rondje, zo kort mogelijk (terug naar de start)</option>
+        <option value="nearFar">Van dichtbij naar ver weg</option>
+      </select>
+    </label>
+  );
+}
+
+function DoneChoice({ label }: { label: string }) {
+  return (
+    <label className="flex items-center gap-2 text-sm">
+      <input type="checkbox" name="done" value="1" /> {label}
+    </label>
+  );
+}
+
+function FilterChoice() {
+  return (
+    <label className="flex flex-col gap-1 text-sm">
+      Welke bestellingen
+      <select name="filter" defaultValue="all" className={select}>
+        <option value="all">Alle (afhalen en bezorgen)</option>
+        <option value="pickup">Alleen afhalen</option>
+        <option value="delivery">Alleen bezorgen</option>
+      </select>
+    </label>
+  );
+}
+
+/** Overzicht van de afdruklijsten; elke lijst opent in een nieuw tabblad, klaar om af te drukken. */
+export default async function PrintPage({ searchParams }: { searchParams: Promise<{ eventId?: string }> }) {
+  const actor = await requireStaffRole(["ADMIN", "FINANCE"]);
+  const { eventId } = await searchParams;
+  const { events, selected: event } = await getSelectedEvent(actor, eventId);
+  if (!event) return <p className="text-sm text-muted-foreground">Er is geen actief evenement.</p>;
+  const where = { eventId: event.id, status: "PAID" as const, isVisible: true };
+  const [pickup, delivery, deliveryOpen] = await Promise.all([
+    prisma.order.count({ where: { ...where, isDelivery: false } }),
+    prisma.order.count({ where: { ...where, isDelivery: true } }),
+    prisma.order.count({ where: { ...where, isDelivery: true, pickedUpAt: null } }),
+  ]);
+  const base = `/afdrukken/${event.id}`;
+
+  return (
+    <div className="flex flex-col gap-5">
+      <EventTabs events={events} selectedId={event.id} basePath="/afdrukken" />
+      <p className="text-sm text-muted-foreground">
+        {event.name}: {pickup} afhaalbestellingen, {delivery} bezorgingen ({deliveryOpen} nog niet bezorgd). Alleen
+        betaalde, actieve bestellingen; donaties staan er niet op. Elke lijst opent in een nieuw tabblad.
+      </p>
+      <div className="grid gap-4 lg:grid-cols-3">
+        <Card>
+          <CardHeader>
+            <CardTitle>Bezorgroute</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <form action={`${base}/bezorgroute`} target="_blank" className="flex flex-col gap-3">
+              <p className="text-sm text-muted-foreground">
+                Namen, adressen, telefoon en wat er bezorgd moet worden, in routevolgorde vanaf de verkooplocatie. Met
+                QR-codes om de route in Google Maps te openen.
+              </p>
+              <RouteChoice />
+              <DoneChoice label="Ook al bezorgde bestellingen" />
+              <button type="submit" className={button}>
+                Bezorgroute openen
+              </button>
+            </form>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>Pakbonnen</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <form action={`${base}/pakbonnen`} target="_blank" className="flex flex-col gap-3">
+              <p className="text-sm text-muted-foreground">
+                Per bestelling: naam, afhalen of bezorgen (met stopnummer), de producten om af te vinken en
+                &quot;ingepakt door&quot;.
+              </p>
+              <FilterChoice />
+              <label className="flex flex-col gap-1 text-sm">
+                Per A4
+                <select name="per" defaultValue="2" className={select}>
+                  <option value="2">2 pakbonnen (A5, doorknippen)</option>
+                  <option value="1">1 pakbon</option>
+                </select>
+              </label>
+              <RouteChoice />
+              <DoneChoice label="Ook al afgehaalde/bezorgde bestellingen" />
+              <button type="submit" className={button}>
+                Pakbonnen openen
+              </button>
+            </form>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>Etiketten voor op de doos</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <form action={`${base}/etiketten`} target="_blank" className="flex flex-col gap-3">
+              <p className="text-sm text-muted-foreground">
+                Naam, afhalen of bezorgen (stop + adres), de inhoud en een QR-code: scan die bij afhalen of aan de deur
+                met de scanner-app, dan staat de bestelling op afgehaald/bezorgd.
+              </p>
+              <FilterChoice />
+              <label className="flex flex-col gap-1 text-sm">
+                Etiketvel
+                <select name="format" defaultValue="a4-8" className={select}>
+                  <option value="a4-8">A4, 8 per vel (99,1 × 67,7 mm, bv. Avery L7165)</option>
+                  <option value="a4-14">A4, 14 per vel (99,1 × 38,1 mm, bv. Avery L7163)</option>
+                  <option value="los">Etiketprinter, 1 per etiket (100 × 62 mm)</option>
+                </select>
+              </label>
+              <RouteChoice />
+              <DoneChoice label="Ook al afgehaalde/bezorgde bestellingen" />
+              <button type="submit" className={button}>
+                Etiketten openen
+              </button>
+            </form>
+          </CardContent>
+        </Card>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        Kies bij pakbonnen en etiketten dezelfde volgorde als bij de bezorgroute, dan kloppen de stopnummers. Voor de
+        route worden alleen postcode en huisnummer opgezocht bij PDOK (Kadaster), zonder namen.
+      </p>
+    </div>
+  );
+}
