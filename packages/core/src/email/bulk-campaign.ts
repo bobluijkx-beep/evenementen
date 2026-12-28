@@ -13,7 +13,7 @@ import { buildShareLinks } from "./share-links";
 import { trackOwnSiteLinks } from "./track-links";
 import { getWhatsappShareMessageTemplate } from "../settings/settings";
 import { getEventBaseUrl, getWebBaseUrl } from "../utils/base-url";
-import { isServiceSegment, type CampaignSegment, type SegmentRecipient } from "./segment";
+import { isServiceSegment, serviceSegmentKind, type CampaignSegment, type SegmentRecipient } from "./segment";
 
 const BATCH_SIZE = 20;
 /** Kleine buffer tussen vervolgbatches, als marge voor Resend's ratelimit. De eerste
@@ -193,9 +193,16 @@ function unsubscribeFooter(email: string, baseUrl: string): string {
 /** Voettekst van een servicebericht (annulering): geen "afmelden voor deze mail", want die gaat
  * over de eigen bestelling en wordt altijd verstuurd; wel duidelijk waarom afgemelden hem ook
  * krijgen. Wie niet is afgemeld krijgt nog wel de gewone afmeldlink voor wervende mailings. */
-function serviceFooter(email: string, optedOut: boolean, baseUrl: string): string {
+function serviceFooter(
+  email: string,
+  optedOut: boolean,
+  baseUrl: string,
+  kind: "pickup_slot" | "cancellation" | null,
+): string {
   const note =
-    "Dit is een servicebericht over jouw bestelling voor een evenement dat niet doorgaat. Je ontvangt het ook als je je hebt afgemeld voor wervende e-mails; die sturen we je niet meer.";
+    kind === "pickup_slot"
+      ? "Dit is een servicebericht over het afhalen van jouw bestelling. Je ontvangt het ook als je je hebt afgemeld voor wervende e-mails; die sturen we je niet meer."
+      : "Dit is een servicebericht over jouw bestelling voor een evenement dat niet doorgaat. Je ontvangt het ook als je je hebt afgemeld voor wervende e-mails; die sturen we je niet meer.";
   const unsubscribe = optedOut
     ? ""
     : ` Wil je geen wervende e-mails meer ontvangen? ${buildUnsubscribeLinkHtml(email, baseUrl)}.`;
@@ -236,8 +243,9 @@ export async function processCampaignBatch(campaignId: string, callbackUrl: stri
     layoutId: campaign.layoutId,
   });
 
-  // Servicebericht (annulering): ook afgemelde kopers krijgen het — zie isServiceSegment.
+  // Servicebericht (annulering, afhaal-tijdslot): ook afgemelde kopers krijgen het — zie isServiceSegment.
   const isService = isServiceSegment(campaign.segment);
+  const serviceKind = serviceSegmentKind(campaign.segment);
   const campaignEvent = await prisma.event.findUnique({
     where: { id: campaign.eventId },
     select: { domain: true, senderName: true, senderEmail: true, replyToEmail: true },
@@ -261,7 +269,7 @@ export async function processCampaignBatch(campaignId: string, callbackUrl: stri
         bodyHtml:
           campaign.bodyHtml +
           (isService
-            ? serviceFooter(recipient.email, recipientOptedOut, eventBaseUrl)
+            ? serviceFooter(recipient.email, recipientOptedOut, eventBaseUrl, serviceKind)
             : unsubscribeFooter(recipient.email, eventBaseUrl)),
       },
       vars: personalization,

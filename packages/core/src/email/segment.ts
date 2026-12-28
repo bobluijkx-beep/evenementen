@@ -39,19 +39,24 @@ export type CampaignSegment = EventSegment | AddressBookSegment;
 
 const SERVICE_CANCELLATION_FILTERS = ["HAS_NOTICE", "NO_CHOICE_YET", "TEST_ONLY"];
 
-/** Een servicebericht over de annulering van een event (keuzemail, herinnering, testverzending):
- * gaat alleen naar kopers met een annuleringsnotice en betreft hun eigen bestelling/betaling.
+/** Een servicebericht over de eigen bestelling: de annulering van een event (keuzemail,
+ * herinnering, testverzending; alleen kopers met een annuleringsnotice) of het afhaal-tijdslot
+ * (pickupSlotFilter WITH_SLOT; alleen afhalers met een slot).
  * Zulke berichten horen — anders dan wervende mailings — ook afgemelde kopers te bereiken
  * (EmailOptOut geldt alleen voor wervende mails over dit en toekomstige evenementen). Werkt op
  * `unknown` zodat het ook op de opgeslagen EmailCampaign.segment (Json) toepasbaar is. */
 export function isServiceSegment(segment: unknown): boolean {
   if (typeof segment !== "object" || segment === null) return false;
-  const s = segment as { type?: unknown; cancellationFilter?: unknown };
-  return (
-    s.type === "EVENT" &&
-    typeof s.cancellationFilter === "string" &&
-    SERVICE_CANCELLATION_FILTERS.includes(s.cancellationFilter)
-  );
+  const s = segment as { type?: unknown; cancellationFilter?: unknown; pickupSlotFilter?: unknown };
+  if (s.type !== "EVENT") return false;
+  if (s.pickupSlotFilter === "WITH_SLOT") return true;
+  return typeof s.cancellationFilter === "string" && SERVICE_CANCELLATION_FILTERS.includes(s.cancellationFilter);
+}
+
+/** Waar een servicebericht over gaat (voor de voettekst en de uitleg in de admin). */
+export function serviceSegmentKind(segment: unknown): "pickup_slot" | "cancellation" | null {
+  if (!isServiceSegment(segment)) return null;
+  return (segment as { pickupSlotFilter?: unknown }).pickupSlotFilter === "WITH_SLOT" ? "pickup_slot" : "cancellation";
 }
 
 export interface SegmentRecipient {
