@@ -381,6 +381,28 @@ describe("kraam los van de webverkoop (stallBasis = lastYear)", () => {
     expect(byId(result, MET).delivery2.advice.advice).toBe(1606);
   });
 
+  it("eigen %: 0% = kraam dag 2 gelijk aan vorig jaar, ook negatief of met decimalen", () => {
+    const at = (customPercent: string) =>
+      byId(computeForecast({ now: ON_DAY1, settings: { ...s(), customPercent }, actuals: bigWeb, placed: {} }), MET)
+        .delivery2.custom.advice;
+    expect(at("0")).toBe(737 + 546);
+    expect(at("10")).toBe(737 + 601); // 546 × 1,10 = 600,6
+    expect(at("-10")).toBe(737 + 492); // 546 × 0,90 = 491,4
+    expect(at("12.5")).toBe(737 + 615); // 546 × 1,125 = 614,25
+  });
+
+  it("eigen % als gekozen scenario: standaard 0%", () => {
+    expect(settings().customPercent).toBe("0");
+    const result = computeForecast({
+      now: ON_DAY1,
+      settings: { ...s(), scenario: "custom" },
+      actuals: bigWeb,
+      placed: {},
+    });
+    expect(result.scenario).toBe("custom");
+    expect(byId(result, MET).delivery2.custom.advice).toBe(737 + 546);
+  });
+
   it("de standaard blijft meegroeien met web (test A ongewijzigd)", () => {
     expect(settings().stallBasis).toBe("web");
   });

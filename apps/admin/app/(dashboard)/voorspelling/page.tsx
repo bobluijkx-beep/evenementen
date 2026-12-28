@@ -2,6 +2,9 @@ import Link from "next/link";
 import {
   FIGURE_KIND_LABEL,
   SCENARIOS,
+  FIXED_SCENARIOS,
+  scenarioFactor,
+  scenarioName,
   deliveryLabel,
   fillEventWeather,
   getForecastRoles,
@@ -122,7 +125,7 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
   const weatherAddressText = await weatherAddress(event, weatherCfg).catch(() => null);
   const { settings, result, moments } = state;
   const scenario = settings.scenario;
-  const scenarioLabel = SCENARIOS.find((s) => s.key === scenario)!.label;
+  const scenarioLabel = scenarioName(settings, scenario);
   const d1 = deliveryLabel(settings, "DAY1");
   const d2 = deliveryLabel(settings, "DAY2");
   const label = (k: DeliveryKey) => (k === "DAY1" ? d1 : d2);
@@ -214,7 +217,7 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
                 <th className="py-1.5 pr-2 text-left text-xs font-medium text-muted-foreground">Product</th>
                 {SCENARIOS.map((s) => (
                   <th key={s.key} className={th}>
-                    {s.label}
+                    {scenarioName(settings, s.key)}
                   </th>
                 ))}
               </tr>
@@ -228,7 +231,13 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
                       {n0(p.delivery2[s.key].advice)}
                       <span className="block text-[11px] font-normal text-muted-foreground">
                         factor{" "}
-                        {settings.products.find((x) => x.productId === p.productId)?.factor2[s.key].replace(".", ",")}
+                        {scenarioFactor(
+                          settings,
+                          settings.products.find((x) => x.productId === p.productId)!,
+                          s.key,
+                        )
+                          .toNumber()
+                          .toLocaleString("nl-NL", { minimumFractionDigits: 2, maximumFractionDigits: 3 })}
                       </span>
                     </td>
                   ))}
@@ -239,7 +248,7 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
         </div>
         <form action={setScenarioAction} className="flex flex-wrap gap-2">
           <input type="hidden" name="eventId" value={event.id} />
-          {SCENARIOS.map((s) => (
+          {FIXED_SCENARIOS.map((s) => (
             <Button
               key={s.key}
               type="submit"
@@ -252,7 +261,36 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
               {s.label}
             </Button>
           ))}
+          <span className="flex items-center gap-2 rounded-lg border px-2">
+            <label htmlFor="customPercent" className="text-sm">
+              Eigen
+            </label>
+            <Input
+              id="customPercent"
+              name="customPercent"
+              type="number"
+              step="0.1"
+              min={-100}
+              max={400}
+              defaultValue={Number(settings.customPercent || "0")}
+              className="h-8 w-20 text-right tabular-nums"
+            />
+            <span className="text-sm">%</span>
+            <Button
+              type="submit"
+              name="scenario"
+              value="custom"
+              variant={scenario === "custom" ? "default" : "outline"}
+              className="h-8 px-3"
+            >
+              {scenario === "custom" ? "✓ Gekozen" : "Kiezen"}
+            </Button>
+          </span>
         </form>
+        <p className="text-xs text-muted-foreground">
+          Eigen %: dezelfde ophoging voor alle producten op de kraamverkoop {d2} van vorig jaar. 0% = onveranderde
+          inkoop (zoals vorig jaar), een negatief getal = minder.
+        </p>
       </Section>
 
       <Section title={`Levering ${d1} (kraamvoorraad ${d1})`}>
@@ -646,8 +684,9 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
                   </tbody>
                 </table>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Scenario {SCENARIOS.find((x) => x.key === data.scenario)?.label.toLowerCase()} · webshop{" "}
-                  {data.webClosed ? "gesloten" : "open"}
+                  Scenario{" "}
+                  {scenarioName({ customPercent: data.settings?.customPercent ?? "0" }, data.scenario).toLowerCase()} ·
+                  webshop {data.webClosed ? "gesloten" : "open"}
                 </p>
               </div>
             </details>
@@ -880,7 +919,7 @@ function SettingsForm({ settings, eventId }: { settings: ForecastSettings; event
               <th className="px-1 text-right font-medium">Kraam {d1} v.j.</th>
               <th className="px-1 text-right font-medium">Kraam {d2} v.j.</th>
               <th className="px-1 text-right font-medium">Factor {d1}</th>
-              {SCENARIOS.map((s) => (
+              {FIXED_SCENARIOS.map((s) => (
                 <th key={s.key} className="px-1 text-right font-medium">
                   {d2} {s.label.toLowerCase()}
                 </th>
@@ -922,7 +961,7 @@ function SettingsForm({ settings, eventId }: { settings: ForecastSettings; event
                     className={num}
                   />
                 </td>
-                {SCENARIOS.map((s) => (
+                {FIXED_SCENARIOS.map((s) => (
                   <td key={s.key} className="px-1">
                     <Input
                       name={`factor2${s.key}_${p.productId}`}

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { SCENARIOS, deliveryLabel, loadForecastSettings, prisma } from "@lions/core";
+import { scenarioName, scenarioPercent, deliveryLabel, loadForecastSettings, prisma } from "@lions/core";
 import { requireForecastAccess } from "@/lib/forecast-access";
 import { getSelectedEvent } from "@/lib/selected-event";
 import { EventTabs } from "@/lib/event-tabs";
@@ -41,7 +41,7 @@ export default async function SimulationPage({ searchParams }: { searchParams: P
   ]);
   const byId = new Map(products.map((p) => [p.id, p]));
   const factor = (text: string) => Math.round((Number(text) - 1) * 1000) / 10; // "1.40" → 40
-  const scenarioLabel = SCENARIOS.find((s) => s.key === settings.scenario)!.label.toLowerCase();
+  const scenarioLabel = scenarioName(settings, settings.scenario).toLowerCase();
 
   const simProducts: SimProduct[] = settings.products.map((p) => {
     const row = byId.get(p.productId);
@@ -65,7 +65,7 @@ export default async function SimulationPage({ searchParams }: { searchParams: P
       lines: settings.products.map((p) => ({
         productId: p.productId,
         base: p.prevStall2,
-        up: factor(p.factor2[settings.scenario]),
+        up: scenarioPercent(settings, p, settings.scenario),
       })),
     },
   ];

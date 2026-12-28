@@ -74,6 +74,7 @@ const perScenario = <T, U>(rec: Record<ScenarioKey, T>, f: (v: T) => U): Record<
   careful: f(rec.careful),
   advice: f(rec.advice),
   generous: f(rec.generous),
+  custom: f(rec.custom),
 });
 
 export function serializeForecast(params: {
@@ -138,7 +139,11 @@ export function orderListRows(
   options: { scenario?: ScenarioKey; placed?: Record<string, Partial<Record<DeliveryKey, number>>> } = {},
 ): OrderListRow[] {
   return snapshot.products.map((p) => {
-    const l = delivery === "DAY1" ? p.delivery1 : p.delivery2[options.scenario ?? snapshot.scenario];
+    // Oudere momentopnamen kennen "Eigen %" nog niet: dan geldt het scenario van die momentopname.
+    const l =
+      delivery === "DAY1"
+        ? p.delivery1
+        : (p.delivery2[options.scenario ?? snapshot.scenario] ?? p.delivery2[snapshot.scenario]);
     let { placed, toOrder, over } = l;
     if (options.placed) {
       placed = options.placed[p.productId]?.[delivery] ?? 0;

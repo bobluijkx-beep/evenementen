@@ -1,16 +1,23 @@
 /* Instellingen van de voorspelling (ForecastConfig.settings, JSON). Puur (geen database), zodat de
  * rekenmodule en de tests er zonder server bij kunnen. */
 import { parseAmsterdamDatetimeLocal, toAmsterdamDatetimeLocalValue } from "../utils/datetime";
+import { Q } from "./rational";
 
 export type DeliveryKey = "DAY1" | "DAY2";
-export type ScenarioKey = "careful" | "advice" | "generous";
+export type ScenarioKey = "careful" | "advice" | "generous" | "custom";
+/** Scenario's met een eigen factor per product; "custom" gebruikt één zelf ingevuld percentage. */
+export type FixedScenarioKey = Exclude<ScenarioKey, "custom">;
 export type StallBasis = "web" | "lastYear";
 
 export const SCENARIOS: { key: ScenarioKey; label: string; defaultFactor: string }[] = [
   { key: "careful", label: "Voorzichtig", defaultFactor: "1.20" },
   { key: "advice", label: "Advies", defaultFactor: "1.40" },
   { key: "generous", label: "Ruim", defaultFactor: "1.60" },
+  { key: "custom", label: "Eigen %", defaultFactor: "1.00" },
 ];
+export const FIXED_SCENARIOS = SCENARIOS.filter(
+  (s): s is { key: FixedScenarioKey; label: string; defaultFactor: string } => s.key !== "custom",
+);
 
 export interface ProductForecastSettings {
   productId: string;
@@ -22,7 +29,7 @@ export interface ProductForecastSettings {
   /** Ophoogfactor kraam dag 1 (decimale tekst, bv. "1.00"). */
   factor1: string;
   /** Ophoogfactor kraam dag 2 per scenario. */
-  factor2: Record<ScenarioKey, string>;
+  factor2: Record<FixedScenarioKey, string>;
   /** Verpakkingseenheid bij de bakker (≥ 1): de bestelling wordt hierop naar boven afgerond. */
   packSize: number;
   /** "% al binnen" voor dit product; leeg = het algemene percentage. */
@@ -54,6 +61,8 @@ export interface ForecastSettings {
   webCurve: { hoursBeforeClose: number; share: string }[];
   webCurveSource: string;
   scenario: ScenarioKey;
+  /** Zelf ingevuld ophoogpercentage voor kraam dag 2 (scenario "Eigen %"), bv. "0" = gelijk aan vorig jaar. */
+  customPercent: string;
   /** Restant van dag 1 op dag 2 verkopen (alleen van de kraamvoorraad dag 2 af, nooit van web). */
   carryOverLeftover: boolean;
   /** Waar de kraamvoorspelling op rust: "web" = meegroeien met de webverkoop (verhoudingen vorig jaar);
@@ -114,6 +123,7 @@ export function defaultForecastSettings(
     webCurve: [],
     webCurveSource: "",
     scenario: "advice",
+    customPercent: "0",
     carryOverLeftover: false,
     stallBasis: "web",
     products: products.map(defaultProductSettings),
@@ -145,4 +155,34 @@ export function deliveryLabel(settings: ForecastSettings, delivery: DeliveryKey)
   const day = settings.stallDays[delivery === "DAY1" ? 0 : 1];
   const [, m, d] = day.date.split("-");
   return `${d}-${m}`;
+}
+
+/** Ophoogfactor kraam dag 2 voor een scenario (exact). "Eigen %" = 1 + percentage/100 voor alle producten. */
+export function scenarioFactor(
+  settings: Pick<ForecastSettings, "customPercent">,
+  product: Pick<ProductForecastSettings, "factor2">,
+  key: ScenarioKey,
+): Q {
+  if (key === "custom") {
+    const pct = Q.parse(settings.customPercent) ?? Q.ZERO;
+    return Q.int(100).add(pct).div(Q.int(100));
+  }
+  const fallback = SCENARIOS.find((s) => s.key === key)!.defaultFactor;
+  return Q.parse(product.factor2[key]) ?? Q.parse(fallback)!;
+}
+
+/** Ophoging in procenten (1,40 → 40). */
+export function scenarioPercent(
+  settings: Pick<ForecastSettings, "customPercent">,
+  product: Pick<ProductForecastSettings, "factor2">,
+  key: ScenarioKey,
+): number {
+  return Math.round((scenarioFactor(settings, product, key).toNumber() - 1) * 1000) / 10;
+}
+
+/** Naam van een scenario; bij "Eigen %" met het ingevulde percentage, bv. "Eigen +10%". */
+export function scenarioName(settings: Pick<ForecastSettings, "customPercent">, key: ScenarioKey): string {
+  if (key !== "custom") return SCENARIOS.find((s) => s.key === key)?.label ?? key;
+  const pct = (Q.parse(settings.customPercent) ?? Q.ZERO).toNumber();
+  return `Eigen ${pct > 0 ? "+" : ""}${pct.toLocaleString("nl-NL", { maximumFractionDigits: 1 })}%`;
 }

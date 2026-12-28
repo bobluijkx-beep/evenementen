@@ -21,7 +21,9 @@ import {
   type DeliveryKey,
   type ForecastSettings,
   type ReferenceData,
+  type FixedScenarioKey,
   type ScenarioKey,
+  FIXED_SCENARIOS,
 } from "@lions/core";
 import { Prisma, type UserRole } from "@lions/db";
 import { requireForecastAccess } from "@/lib/forecast-access";
@@ -96,8 +98,8 @@ export async function saveForecastSettingsAction(
       return { error: `${label}: vul de cijfers van vorig jaar in als hele getallen.` };
     }
     const factor1 = parseDecimal(text(formData, `factor1_${id}`), 0.1, 5);
-    const factor2 = {} as Record<ScenarioKey, string>;
-    for (const s of SCENARIOS) {
+    const factor2 = {} as Record<FixedScenarioKey, string>;
+    for (const s of FIXED_SCENARIOS) {
       const f = parseDecimal(text(formData, `factor2${s.key}_${id}`), 0.1, 5);
       if (f === null) return { error: `${label}: ophoogfactor ${s.label.toLowerCase()} moet tussen 0,1 en 5 liggen.` };
       factor2[s.key] = f;
@@ -153,14 +155,18 @@ export async function setScenarioAction(formData: FormData): Promise<void> {
   const scenario = text(formData, "scenario") as ScenarioKey;
   if (!SCENARIOS.some((s) => s.key === scenario)) return;
   const current = await loadForecastSettings(event);
-  await saveForecastSettings(event.id, { ...current, scenario }, actor.id);
+  // "Eigen %": één ophoogpercentage voor kraam dag 2 (0 = gelijk aan vorig jaar, negatief = minder).
+  const pctRaw = text(formData, "customPercent");
+  const customPercent = pctRaw === "" ? "0" : parseDecimal(pctRaw, -100, 400);
+  if (customPercent === null) return;
+  await saveForecastSettings(event.id, { ...current, scenario, customPercent }, actor.id);
   await logAudit({
     organizationId: actor.organizationId,
     actorUserId: actor.id,
     action: "forecast_scenario_changed",
     entityType: "Event",
     entityId: event.id,
-    metadata: { scenario },
+    metadata: { scenario, customPercent },
   });
   revalidatePath(PATH);
 }

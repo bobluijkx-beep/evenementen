@@ -14,6 +14,7 @@
 import { Q, ceilToPack } from "./rational";
 import {
   SCENARIOS,
+  scenarioFactor,
   type DeliveryKey,
   type ForecastSettings,
   type ProductForecastSettings,
@@ -264,7 +265,7 @@ export function computeForecast(input: ForecastInput): ForecastResult {
     const base = web.value.add(stall1Basis.value);
     const stall2 = {} as Record<ScenarioKey, Figure>;
     for (const s of SCENARIOS) {
-      const f2 = Q.parse(p.factor2[s.key]) ?? Q.parse(s.defaultFactor)!;
+      const f2 = scenarioFactor(settings, p, s.key);
       if (day2Closed) {
         stall2[s.key] = {
           value: Q.int(actual.stall2),
