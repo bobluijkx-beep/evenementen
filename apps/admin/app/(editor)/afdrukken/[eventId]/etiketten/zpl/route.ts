@@ -21,6 +21,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const sp = Object.fromEntries(request.nextUrl.searchParams.entries());
   const { filter, mode, includeDone, one } = readOptions(sp);
   const size = readRollSize(one);
+  const withQr = one("qr") === "1";
   const orders = await loadPrintOrders(event.id, { filter, includeDone });
   const { stopOf } = await buildDeliveryRoute(event, orders, mode);
   const zpl = zplLabels(
@@ -31,7 +32,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       addressLines: o.addressLines,
       contents: o.items.map((i) => `${i.quantity}× ${i.name}`).join(" · "),
       eventName: event.name,
-      qr: signPickupToken(o.id),
+      qr: withQr ? signPickupToken(o.id) : null,
     })),
     size,
   );

@@ -55,6 +55,7 @@ export default async function LabelsPage({
   const event = await loadPrintEvent(eventId);
   const { filter, mode, includeDone, one } = readOptions(await searchParams);
   const roll = readRollSize(one);
+  const withQr = one("qr") === "1";
   const isRoll = one("format") === "rol";
   const formatKey = (Object.keys(FORMATS).includes(one("format") ?? "") ? one("format") : "a4-8") as LabelFormat;
   // Rol (labelprinter, bv. Zebra): één etiket per pagina op het opgegeven formaat.
@@ -75,7 +76,9 @@ export default async function LabelsPage({
   const orders = await loadPrintOrders(event.id, { filter, includeDone });
   const { stopOf } = await buildDeliveryRoute(event, orders, mode);
   const sorted = sortForPacking(orders, stopOf);
-  const labels = await Promise.all(sorted.map(async (o) => ({ o, qr: await qrCodeDataUrl(signPickupToken(o.id)) })));
+  const labels = await Promise.all(
+    sorted.map(async (o) => ({ o, qr: withQr ? await qrCodeDataUrl(signPickupToken(o.id)) : null })),
+  );
   const perSheet = f.cols * f.rows;
   const sheets: (typeof labels)[] = [];
   for (let i = 0; i < labels.length; i += perSheet) sheets.push(labels.slice(i, i + perSheet));
@@ -108,6 +111,7 @@ export default async function LabelsPage({
               filter,
               route: mode,
               ...(includeDone ? { done: "1" } : {}),
+              ...(withQr ? { qr: "1" } : {}),
               w: String(roll.widthMm),
               h: String(roll.heightMm),
             })}`}
@@ -150,8 +154,10 @@ export default async function LabelsPage({
                   </p>
                   {!small && <p className="text-[10px] text-neutral-500">{event.name}</p>}
                 </div>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={qr} alt="QR-code" className={small ? "size-[24mm]" : "size-[30mm]"} />
+                {qr && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={qr} alt="QR-code" className={small ? "size-[24mm]" : "size-[30mm]"} />
+                )}
               </div>
             );
           })}

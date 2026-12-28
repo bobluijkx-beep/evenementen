@@ -33,8 +33,18 @@ describe("ZPL-etiketten", () => {
     expect(zplLabel(label, { widthMm: 150, heightMm: 100 })).toContain("^PW832");
   });
 
-  it("klein etiket: adres op één regel, zonder evenementnaam", () => {
-    const zpl = zplLabel(label, { widthMm: 57, heightMm: 32 });
+  it("102 × 38 mm zonder QR: volle breedte, adres op twee regels, zonder evenementnaam", () => {
+    const zpl = zplLabel({ ...label, qr: null }, { widthMm: 102, heightMm: 38 });
+    expect(zpl).toContain("^PW816");
+    expect(zpl).toContain("^LL304");
+    expect(zpl).not.toContain("^BQN");
+    expect(zpl).toContain("^FB768,1,0,L^FDDorpsstraat 1^FS");
+    expect(zpl).toContain("^FDBEZORGEN · stop 3 · AB12CD34^FS");
+    expect(zpl).not.toContain("Oliebollenverkoop");
+  });
+
+  it("heel klein etiket: adres op één regel, zonder evenementnaam", () => {
+    const zpl = zplLabel(label, { widthMm: 57, heightMm: 25 });
     // Adres op één regel, ingekort zodat ZPL het niet over zichzelf heen drukt.
     expect(zpl).toMatch(/\^FDDorpsstraat 1, 2251[^\n]*\.\.\^FS/);
     expect(zpl).not.toContain("Oliebollenverkoop");
@@ -43,7 +53,7 @@ describe("ZPL-etiketten", () => {
   it("te lange naam op één regel wordt ingekort", () => {
     const zpl = zplLabel(
       { ...label, name: "Johanna Wilhelmina van der Voorbeeld-Testmans" },
-      { widthMm: 57, heightMm: 32 },
+      { widthMm: 57, heightMm: 25 },
     );
     expect(zpl).toMatch(/\^FDJohanna[^\n^]*\.\.\^FS/);
   });

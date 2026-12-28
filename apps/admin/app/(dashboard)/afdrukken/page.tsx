@@ -116,8 +116,8 @@ export default async function PrintPage({ searchParams }: { searchParams: Promis
           <CardContent>
             <form action={`${base}/etiketten`} target="_blank" className="flex flex-col gap-3">
               <p className="text-sm text-muted-foreground">
-                Naam, afhalen of bezorgen (stop + adres), de inhoud en een QR-code: scan die bij afhalen of aan de deur
-                met de scanner-app, dan staat de bestelling op afgehaald/bezorgd.
+                Naam, afhalen of bezorgen (stop + adres) en de inhoud. Met het vinkje komt er ook een QR-code op, die je
+                bij afhalen of aan de deur kunt scannen met de scanner-app.
               </p>
               <FilterChoice />
               <label className="flex flex-col gap-1 text-sm">
@@ -151,7 +151,7 @@ export default async function PrintPage({ searchParams }: { searchParams: Promis
                     min={15}
                     max={300}
                     step="0.1"
-                    defaultValue={76}
+                    defaultValue={38}
                     aria-label="Hoogte in mm"
                     className="h-9 w-20 rounded-md border bg-background px-2 text-right"
                   />
@@ -159,6 +159,9 @@ export default async function PrintPage({ searchParams }: { searchParams: Promis
                 </div>
                 <p className="text-xs text-muted-foreground">De GK420d drukt maximaal 104 mm breed af.</p>
               </fieldset>
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" name="qr" value="1" /> QR-code op het etiket (om af te vinken met de scanner-app)
+              </label>
               <RouteChoice />
               <DoneChoice label="Ook al afgehaalde/bezorgde bestellingen" />
               <button type="submit" className={button}>

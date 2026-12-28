@@ -43,20 +43,23 @@ export function zplLabel(label: ZplLabel, size: { widthMm: number; heightMm: num
   const W = Math.round(Math.min(size.widthMm, ZPL_MAX_WIDTH_MM) * DOTS_PER_MM);
   const H = Math.round(size.heightMm * DOTS_PER_MM);
   const m = 3 * DOTS_PER_MM;
-  const small = H < 45 * DOTS_PER_MM;
+  // Klein (< 28 mm hoog): alles kort op één regel. Smal (< 45 mm, bv. 102 × 38 mm): naam op één regel, geen
+  // evenementnaam onderaan.
+  const tiny = H < 28 * DOTS_PER_MM;
+  const compact = !tiny && H < 45 * DOTS_PER_MM;
   // QR rechts: zo groot als past, maar hooguit ±35% van de breedte.
   const qrRoom = Math.min(H - 2 * m, Math.round(W * 0.35));
   const mag = Math.max(2, Math.min(10, Math.floor(qrRoom / QR_MODULES)));
   const qrDots = label.qr ? mag * QR_MODULES : 0;
   const textW = W - 2 * m - (label.qr ? qrDots + 2 * DOTS_PER_MM : 0);
 
-  const nameFont = small ? 30 : H >= 70 * DOTS_PER_MM ? 56 : 44;
-  const kindFont = small ? 22 : 30;
-  const lineFont = small ? 20 : 26;
+  const nameFont = tiny ? 30 : compact ? 40 : H >= 70 * DOTS_PER_MM ? 56 : 44;
+  const kindFont = tiny ? 22 : compact ? 26 : 30;
+  const lineFont = tiny ? 20 : compact ? 24 : 26;
   const out: string[] = ["^XA", "^CI28", `^PW${W}`, `^LL${H}`, "^LH0,0"];
   let y = m;
   const name = field(label.name);
-  const nameLines = Math.min(small ? 1 : 2, linesNeeded(name, nameFont, textW));
+  const nameLines = Math.min(tiny || compact ? 1 : 2, linesNeeded(name, nameFont, textW));
   out.push(
     `^FO${m},${y}^A0N,${nameFont},${nameFont}^FB${textW},${nameLines},0,L^FD${fit(name, nameFont, textW, nameLines)}^FS`,
   );
@@ -65,20 +68,20 @@ export function zplLabel(label: ZplLabel, size: { widthMm: number; heightMm: num
     `^FO${m},${y}^A0N,${kindFont},${kindFont}^FB${textW},1,0,L^FD${fit(field(`${label.kind} · ${label.number}`), kindFont, textW, 1)}^FS`,
   );
   y += kindFont + 8;
-  const address = small ? [label.addressLines.join(", ")].filter(Boolean) : label.addressLines;
+  const address = tiny ? [label.addressLines.join(", ")].filter(Boolean) : label.addressLines;
   for (const line of address) {
     out.push(`^FO${m},${y}^A0N,${lineFont},${lineFont}^FB${textW},1,0,L^FD${fit(field(line), lineFont, textW, 1)}^FS`);
     y += lineFont + 4;
   }
   // Inhoud onderaan, zoveel regels als er nog ruimte is (minstens één).
-  const footer = small ? 0 : 20 + 6;
+  const footer = tiny || compact ? 0 : 20 + 6;
   const room = Math.floor((H - m - footer - y - 6) / (lineFont + 4));
   const contentLines = Math.max(1, Math.min(room, linesNeeded(label.contents, lineFont, textW)));
   const contentY = H - m - footer - contentLines * (lineFont + 4);
   out.push(
-    `^FO${m},${Math.max(y, contentY)}^A0N,${lineFont},${lineFont}^FB${textW},${contentLines},4,L^FD${fit(field(label.contents), lineFont, textW, contentLines)}^FS`,
+    `^FO${m},${tiny || compact ? y + 4 : Math.max(y, contentY)}^A0N,${lineFont},${lineFont}^FB${textW},${contentLines},4,L^FD${fit(field(label.contents), lineFont, textW, contentLines)}^FS`,
   );
-  if (!small)
+  if (footer > 0)
     out.push(`^FO${m},${H - m - 20}^A0N,20,20^FB${textW},1,0,L^FD${fit(field(label.eventName), 20, textW, 1)}^FS`);
   if (label.qr) {
     // ^BQ tekent vanaf de bovenkant een paar punten lager dan ^FO; verticaal gecentreerd.
