@@ -35,8 +35,17 @@ describe("ZPL-etiketten", () => {
 
   it("klein etiket: adres op één regel, zonder evenementnaam", () => {
     const zpl = zplLabel(label, { widthMm: 57, heightMm: 32 });
-    expect(zpl).toContain("^FDDorpsstraat 1, 2251AA Voorschoten^FS");
+    // Adres op één regel, ingekort zodat ZPL het niet over zichzelf heen drukt.
+    expect(zpl).toMatch(/\^FDDorpsstraat 1, 2251[^\n]*\.\.\^FS/);
     expect(zpl).not.toContain("Oliebollenverkoop");
+  });
+
+  it("te lange naam op één regel wordt ingekort", () => {
+    const zpl = zplLabel(
+      { ...label, name: "Johanna Wilhelmina van der Voorbeeld-Testmans" },
+      { widthMm: 57, heightMm: 32 },
+    );
+    expect(zpl).toMatch(/\^FDJohanna[^\n^]*\.\.\^FS/);
   });
 
   it("meerdere etiketten achter elkaar", () => {
