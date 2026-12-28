@@ -1,5 +1,6 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@lions/ui";
-import { prisma } from "@lions/core";
+import { loadPackingRules, loadPrintOrders, prisma } from "@lions/core";
+import { PackingForm } from "./packing-form";
 import { requireStaffRole } from "@/lib/require-role";
 import { getSelectedEvent } from "@/lib/selected-event";
 import { EventTabs } from "@/lib/event-tabs";
@@ -56,6 +57,11 @@ export default async function PrintPage({ searchParams }: { searchParams: Promis
     prisma.order.count({ where: { ...where, isDelivery: true, pickedUpAt: null } }),
   ]);
   const base = `/afdrukken/${event.id}`;
+  const [rules, open] = await Promise.all([
+    loadPackingRules(event),
+    loadPrintOrders(event, { filter: "all", includeDone: false }),
+  ]);
+  const openBoxes = open.reduce((a, o) => a + o.boxes.length, 0);
 
   return (
     <div className="flex flex-col gap-5">
@@ -182,6 +188,29 @@ export default async function PrintPage({ searchParams }: { searchParams: Promis
           </CardContent>
         </Card>
       </div>
+      <Card>
+        <CardHeader>
+          <CardTitle>Dozen</CardTitle>
+        </CardHeader>
+        <CardContent className="grid gap-4 lg:grid-cols-2">
+          <div className="flex flex-col gap-2 text-sm text-muted-foreground">
+            <p>
+              Per bestelling wordt uitgerekend hoeveel dozen er nodig zijn en wat er in elke doos gaat; op de pakbon
+              staat de indeling, en er komt één etiket per doos (met &quot;1/3&quot;, &quot;2/3&quot;, … en de inhoud
+              van die doos).
+            </p>
+            <ul className="list-disc pl-5">
+              <li>Zo min mogelijk dozen; een doos is vol bij het maximum (bv. 10 oliebollen of 15 appelbeignets).</li>
+              <li>Liefst één product per doos. Producten van dezelfde groep gaan samen als dat een doos scheelt.</li>
+              <li>Een andere groep (bv. appel bij oliebollen) alleen als dat daarna nog een doos scheelt.</li>
+            </ul>
+            <p className="font-medium text-foreground">
+              Nu: {openBoxes} dozen voor {open.length} openstaande bestellingen.
+            </p>
+          </div>
+          <PackingForm eventId={event.id} rules={rules} />
+        </CardContent>
+      </Card>
       <p className="text-xs text-muted-foreground">
         Kies bij pakbonnen en etiketten dezelfde volgorde als bij de bezorgroute, dan kloppen de stopnummers. Voor de
         route worden alleen postcode en huisnummer opgezocht bij PDOK (Kadaster), zonder namen.

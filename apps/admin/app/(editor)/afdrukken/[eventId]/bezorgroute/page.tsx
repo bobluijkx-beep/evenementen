@@ -15,7 +15,7 @@ export default async function DeliveryRoutePage({
   const { eventId } = await params;
   const event = await loadPrintEvent(eventId);
   const { mode, includeDone } = readOptions(await searchParams);
-  const orders = await loadPrintOrders(event.id, { filter: "delivery", includeDone });
+  const orders = await loadPrintOrders(event, { filter: "delivery", includeDone });
   const { start, route, error } = await buildDeliveryRoute(event, orders, mode);
   const stops = route?.stops ?? [];
   const links =
@@ -60,8 +60,8 @@ export default async function DeliveryRoutePage({
 
       {load.size > 0 && (
         <p className="mb-4">
-          <span className="font-semibold">Mee te nemen:</span>{" "}
-          {[...load.entries()].map(([name, q]) => `${q}× ${name}`).join(" · ")}
+          <span className="font-semibold">Mee te nemen: {orders.reduce((a, o) => a + o.boxes.length, 0)} dozen</span>{" "}
+          met {[...load.entries()].map(([name, q]) => `${q}× ${name}`).join(" · ")}
         </p>
       )}
 
@@ -95,6 +95,9 @@ export default async function DeliveryRoutePage({
                       <span className="font-semibold tabular-nums">{i.quantity}×</span> {i.name}
                     </p>
                   ))}
+                  <p className="text-xs font-semibold text-neutral-600">
+                    {s.item.boxes.length} {s.item.boxes.length === 1 ? "doos" : "dozen"}
+                  </p>
                 </td>
                 <td className="py-2 pr-2 text-right whitespace-nowrap tabular-nums">
                   +{km(s.legKm)}

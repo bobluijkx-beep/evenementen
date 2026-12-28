@@ -3,6 +3,8 @@ import type { Event } from "@lions/db";
 import { prisma } from "../db";
 import { getWeatherConfig, weatherAddress } from "../forecast/weather-service";
 import { shortOrderNumber } from "../orders/pickup";
+import { getSetting, setSetting } from "../settings/settings";
+import { defaultPackingRule, packOrder, type Box, type PackingRule } from "./boxes";
 import { planRoute, type GeoPoint, type PlannedRoute, type RouteMode } from "./route";
 
 /* Gegevens voor de afdrukpagina's (admin → Afdrukken): bezorgroute, pakbonnen en etiketten. Adressen worden
@@ -23,8 +25,10 @@ export interface PrintOrder {
   postcode: string | null;
   houseNumber: string | null;
   houseNumberAddition: string | null;
-  items: { name: string; quantity: number }[];
+  items: { productId: string; name: string; quantity: number }[];
   units: number;
+  /** Indeling in dozen (zie boxes.ts). */
+  boxes: Box[];
   createdAt: Date;
   /** Afgehaald / bezorgd. */
   doneAt: Date | null;
@@ -32,11 +36,60 @@ export interface PrintOrder {
 
 export type PrintFilter = "all" | "pickup" | "delivery";
 
-/** Betaalde, actieve bestellingen van het evenement met hun producten (zonder donaties). */
+/* Dozen: per product het maximum per doos en de groep, per evenement instelbaar (admin → Afdrukken). */
+const packingKey = (eventId: string) => `print_packing:${eventId}`;
+
+export interface PackingProductRule extends PackingRule {
+  productId: string;
+  name: string;
+}
+
+/** Producten van het evenement (geen donaties of tickets) met hun dozenregel: opgeslagen, anders standaard. */
+export async function loadPackingRules(event: Pick<Event, "id" | "organizationId">): Promise<PackingProductRule[]> {
+  const [raw, products] = await Promise.all([
+    getSetting(event.organizationId, packingKey(event.id)),
+    prisma.product.findMany({
+      where: { eventId: event.id, kind: { notIn: ["DONATION", "TICKET"] } },
+      orderBy: { name: "asc" },
+      select: { id: true, name: true },
+    }),
+  ]);
+  let stored: Record<string, Partial<PackingRule>> = {};
+  try {
+    stored = raw ? (JSON.parse(raw) as Record<string, Partial<PackingRule>>) : {};
+  } catch {
+    stored = {};
+  }
+  return products.map((p) => {
+    const d = defaultPackingRule(p.name);
+    const s = stored[p.id] ?? {};
+    const max = Number(s.maxPerBox);
+    return {
+      productId: p.id,
+      name: p.name,
+      maxPerBox: Number.isInteger(max) && max >= 1 ? max : d.maxPerBox,
+      group: typeof s.group === "string" && s.group.trim() ? s.group.trim().toLowerCase() : d.group,
+    };
+  });
+}
+
+export async function savePackingRules(
+  event: Pick<Event, "id" | "organizationId">,
+  rules: { productId: string; maxPerBox: number; group: string }[],
+): Promise<void> {
+  const value = Object.fromEntries(
+    rules.map((r) => [r.productId, { maxPerBox: r.maxPerBox, group: r.group.trim().toLowerCase() }]),
+  );
+  await setSetting(event.organizationId, packingKey(event.id), JSON.stringify(value));
+}
+
+/** Betaalde, actieve bestellingen van het evenement met hun producten (zonder donaties) en de dozenindeling. */
 export async function loadPrintOrders(
-  eventId: string,
+  event: Pick<Event, "id" | "organizationId">,
   options: { filter: PrintFilter; includeDone: boolean },
 ): Promise<PrintOrder[]> {
+  const eventId = event.id;
+  const rules = new Map((await loadPackingRules(event)).map((r) => [r.productId, r]));
   const orders = await prisma.order.findMany({
     where: {
       eventId,
@@ -68,10 +121,10 @@ export async function loadPrintOrders(
   });
   return orders
     .map((o) => {
-      const byProduct = new Map<string, { name: string; quantity: number }>();
+      const byProduct = new Map<string, { productId: string; name: string; quantity: number }>();
       for (const i of o.items) {
         if (i.product.kind === "DONATION" || i.product.kind === "TICKET") continue;
-        const row = byProduct.get(i.product.id) ?? { name: i.product.name, quantity: 0 };
+        const row = byProduct.get(i.product.id) ?? { productId: i.product.id, name: i.product.name, quantity: 0 };
         row.quantity += i.quantity;
         byProduct.set(i.product.id, row);
       }
@@ -95,6 +148,7 @@ export async function loadPrintOrders(
         houseNumberAddition: o.deliveryHouseNumberAddition,
         items,
         units: items.reduce((a, i) => a + i.quantity, 0),
+        boxes: packOrder(items, (i) => rules.get(i.productId) ?? defaultPackingRule(i.name)),
         createdAt: o.createdAt,
         doneAt: o.pickedUpAt,
       };

@@ -8,7 +8,7 @@ import {
   zplLabels,
 } from "@lions/core";
 import { requireStaffRole } from "@/lib/require-role";
-import { PRINT_ROLES, readOptions, readRollSize, sortForPacking } from "../../../shared";
+import { PRINT_ROLES, boxLabels, readOptions, readRollSize, sortForPacking } from "../../../shared";
 
 /** Alle etiketten als ZPL-bestand voor een Zebra-labelprinter (rol), in dezelfde volgorde als de etikettenpagina. */
 export async function GET(request: NextRequest, { params }: { params: Promise<{ eventId: string }> }) {
@@ -22,15 +22,16 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const { filter, mode, includeDone, one } = readOptions(sp);
   const size = readRollSize(one);
   const withQr = one("qr") === "1";
-  const orders = await loadPrintOrders(event.id, { filter, includeDone });
+  const orders = await loadPrintOrders(event, { filter, includeDone });
   const { stopOf } = await buildDeliveryRoute(event, orders, mode);
   const zpl = zplLabels(
-    sortForPacking(orders, stopOf).map((o) => ({
+    boxLabels(sortForPacking(orders, stopOf)).map(({ o, box, contents }) => ({
       name: o.buyerName,
       kind: o.isDelivery ? `BEZORGEN · stop ${stopOf.get(o.id) ?? "?"}` : "AFHALEN",
       number: o.number,
       addressLines: o.addressLines,
-      contents: o.items.map((i) => `${i.quantity}× ${i.name}`).join(" · "),
+      contents,
+      box,
       eventName: event.name,
       qr: withQr ? signPickupToken(o.id) : null,
     })),

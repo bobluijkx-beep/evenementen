@@ -11,6 +11,8 @@ export interface ZplLabel {
   eventName: string;
   /** Inhoud van de QR-code (de ondertekende afhaalcode); null = geen QR. */
   qr: string | null;
+  /** Doosnummer, bv. "2/3": groot rechtsboven. */
+  box?: string | null;
 }
 
 /** Grootste afdrukbreedte van een 4-inch Zebra (GK420d): 104 mm. */
@@ -60,9 +62,16 @@ export function zplLabel(label: ZplLabel, size: { widthMm: number; heightMm: num
   const out: string[] = ["^XA", "^CI28", `^PW${W}`, `^LL${H}`, "^LH0,0"];
   let y = m;
   const name = field(label.name);
-  const nameLines = Math.min(tiny || compact ? 1 : 2, linesNeeded(name, nameFont, textW));
+  // Doosnummer rechtsboven, even groot als de naam; de naam krijgt dan minder breedte.
+  const boxText = label.box ? field(label.box) : "";
+  const boxW = boxText ? Math.round(boxText.length * nameFont * 0.6) + 2 * DOTS_PER_MM : 0;
+  if (boxText) {
+    out.push(`^FO${W - m - boxW},${y}^A0N,${nameFont},${nameFont}^FB${boxW},1,0,R^FD${boxText}^FS`);
+  }
+  const nameW = textW - (label.qr ? 0 : boxW);
+  const nameLines = Math.min(tiny || compact ? 1 : 2, linesNeeded(name, nameFont, nameW));
   out.push(
-    `^FO${m},${y}^A0N,${nameFont},${nameFont}^FB${textW},${nameLines},0,L^FD${fit(name, nameFont, textW, nameLines)}^FS`,
+    `^FO${m},${y}^A0N,${nameFont},${nameFont}^FB${nameW},${nameLines},0,L^FD${fit(name, nameFont, nameW, nameLines)}^FS`,
   );
   y += nameLines * nameFont + 6;
   out.push(

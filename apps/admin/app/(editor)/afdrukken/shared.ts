@@ -1,6 +1,13 @@
 import "server-only";
 import { notFound } from "next/navigation";
-import { prisma, scopeEventsForActor, type PrintFilter, type PrintOrder, type RouteMode } from "@lions/core";
+import {
+  boxContents,
+  prisma,
+  scopeEventsForActor,
+  type PrintFilter,
+  type PrintOrder,
+  type RouteMode,
+} from "@lions/core";
 import { requireStaffRole } from "@/lib/require-role";
 
 /** Afdrukken bevat namen, adressen en telefoonnummers: zelfde rollen als Bestellingen. */
@@ -57,4 +64,11 @@ export function readRollSize(one: (k: string) => string | undefined) {
     return Number.isFinite(v) && v > 0 ? Math.min(max, Math.max(min, Math.round(v * 10) / 10)) : fallback;
   };
   return { widthMm: num("w", 102, 20, 104), heightMm: num("h", 38, 15, 300) };
+}
+
+/** Eén etiket per doos: de bestelling, het doosnummer ("2/3") en wat er in die doos zit. */
+export function boxLabels(orders: PrintOrder[]) {
+  return orders.flatMap((o) =>
+    o.boxes.map((b, i) => ({ o, box: `${i + 1}/${o.boxes.length}`, contents: boxContents(b), key: `${o.id}-${i}` })),
+  );
 }

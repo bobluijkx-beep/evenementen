@@ -58,6 +58,12 @@ describe("ZPL-etiketten", () => {
     expect(zpl).toMatch(/\^FDJohanna[^\n^]*\.\.\^FS/);
   });
 
+  it("doosnummer groot rechtsboven, naam ernaast", () => {
+    const zpl = zplLabel({ ...label, qr: null, box: "2/3" }, { widthMm: 102, heightMm: 38 });
+    expect(zpl).toMatch(/\^FB\d+,1,0,R\^FD2\/3\^FS/);
+    expect(zpl).toContain("^FDJan Jansen^FS");
+  });
+
   it("meerdere etiketten achter elkaar", () => {
     const zpl = zplLabels([label, { ...label, qr: null }], { widthMm: 102, heightMm: 76 });
     expect(zpl.match(/\^XA/g)).toHaveLength(2);

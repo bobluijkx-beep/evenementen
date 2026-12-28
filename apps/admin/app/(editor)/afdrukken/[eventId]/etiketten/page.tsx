@@ -1,6 +1,14 @@
 import { buildDeliveryRoute, loadPrintOrders, qrCodeDataUrl, signPickupToken } from "@lions/core";
 import { PrintBar } from "../../print-bar";
-import { backHref, loadPrintEvent, readOptions, readRollSize, sortForPacking, type PrintSearch } from "../../shared";
+import {
+  backHref,
+  boxLabels,
+  loadPrintEvent,
+  readOptions,
+  readRollSize,
+  sortForPacking,
+  type PrintSearch,
+} from "../../shared";
 
 export const metadata = { title: "Etiketten" };
 export const dynamic = "force-dynamic";
@@ -73,12 +81,16 @@ export default async function LabelsPage({
       }
     : FORMATS[formatKey];
   const small = f.h < 50;
-  const orders = await loadPrintOrders(event.id, { filter, includeDone });
+  const orders = await loadPrintOrders(event, { filter, includeDone });
   const { stopOf } = await buildDeliveryRoute(event, orders, mode);
   const sorted = sortForPacking(orders, stopOf);
-  const labels = await Promise.all(
-    sorted.map(async (o) => ({ o, qr: withQr ? await qrCodeDataUrl(signPickupToken(o.id)) : null })),
+  const qrOf = new Map(
+    await Promise.all(
+      sorted.map(async (o) => [o.id, withQr ? await qrCodeDataUrl(signPickupToken(o.id)) : null] as const),
+    ),
   );
+  // Eén etiket per doos.
+  const labels = boxLabels(sorted).map((l) => ({ ...l, qr: qrOf.get(l.o.id) ?? null }));
   const perSheet = f.cols * f.rows;
   const sheets: (typeof labels)[] = [];
   for (let i = 0; i < labels.length; i += perSheet) sheets.push(labels.slice(i, i + perSheet));
@@ -96,7 +108,7 @@ export default async function LabelsPage({
         @media screen { .sheet { background: white; border: 1px solid #ccc; margin-bottom: 12px; } .label { outline: 1px dashed #ddd; } }
       `}</style>
       <PrintBar
-        title={`Etiketten — ${event.name} (${labels.length})`}
+        title={`Etiketten — ${event.name} (${labels.length} dozen, ${sorted.length} bestellingen)`}
         backHref={backHref(event.id)}
         tip={
           isRoll
@@ -126,15 +138,19 @@ export default async function LabelsPage({
       {labels.length === 0 && <p className="text-sm text-neutral-600 print:hidden">Geen bestellingen.</p>}
       {sheets.map((sheet, s) => (
         <div key={s} className="sheet">
-          {sheet.map(({ o, qr }) => {
+          {sheet.map(({ o, qr, box, contents, key }) => {
             const stop = stopOf.get(o.id);
-            const contents = o.items.map((i) => `${i.quantity}× ${i.name}`).join(" · ");
             return (
-              <div key={o.id} className="label flex gap-2">
+              <div key={key} className="label flex gap-2">
                 <div className="flex min-w-0 flex-1 flex-col">
-                  <p className={`font-bold leading-tight ${small ? "truncate text-base" : "line-clamp-2 text-xl"}`}>
-                    {o.buyerName}
-                  </p>
+                  <div className="flex items-start justify-between gap-2">
+                    <p
+                      className={`min-w-0 font-bold leading-tight ${small ? "truncate text-base" : "line-clamp-2 text-xl"}`}
+                    >
+                      {o.buyerName}
+                    </p>
+                    <p className={`shrink-0 font-bold leading-tight ${small ? "text-base" : "text-xl"}`}>{box}</p>
+                  </div>
                   <p className={`font-bold ${small ? "text-xs" : "text-sm"}`}>
                     {o.isDelivery ? `BEZORGEN · stop ${stop ?? "?"}` : "AFHALEN"}
                     <span className="font-normal text-neutral-600"> · {o.number}</span>
