@@ -49,3 +49,12 @@ export function sortForPacking(orders: PrintOrder[], stopOf: Map<string, number>
 export function backHref(eventId: string) {
   return `/afdrukken?eventId=${eventId}`;
 }
+
+/** Etiketformaat van een rol (labelprinter), in mm. Standaard 102 × 76 mm (4 × 3 inch). */
+export function readRollSize(one: (k: string) => string | undefined) {
+  const num = (k: string, fallback: number, min: number, max: number) => {
+    const v = Number((one(k) ?? "").replace(",", "."));
+    return Number.isFinite(v) && v > 0 ? Math.min(max, Math.max(min, Math.round(v * 10) / 10)) : fallback;
+  };
+  return { widthMm: num("w", 102, 20, 104), heightMm: num("h", 76, 15, 300) };
+}

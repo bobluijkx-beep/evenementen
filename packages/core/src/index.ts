@@ -78,4 +78,5 @@ export * from "./forecast/weather";
 export * from "./forecast/weather-service";
 export * from "./delivery/route";
 export * from "./delivery/print-data";
+export * from "./delivery/zpl";
 export * from "./forecast/timeline";

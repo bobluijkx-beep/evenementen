@@ -1,0 +1,47 @@
+import { describe, expect, it } from "vitest";
+import { zplLabel, zplLabels, type ZplLabel } from "./zpl";
+
+const label: ZplLabel = {
+  name: "Jan ^Jansen~",
+  kind: "BEZORGEN · stop 3",
+  number: "AB12CD34",
+  addressLines: ["Dorpsstraat 1", "2251AA Voorschoten"],
+  contents: "10× Oliebol met krenten · 4× Appelbeignet",
+  eventName: "Oliebollenverkoop",
+  qr: "P.abc.def",
+};
+
+describe("ZPL-etiketten", () => {
+  it("één blok per etiket met het formaat in punten (8 per mm)", () => {
+    const zpl = zplLabel(label, { widthMm: 102, heightMm: 76 });
+    expect(zpl.startsWith("^XA")).toBe(true);
+    expect(zpl.endsWith("^XZ")).toBe(true);
+    expect(zpl).toContain("^PW816");
+    expect(zpl).toContain("^LL608");
+    expect(zpl).toContain("^CI28"); // UTF-8: ·, × en é komen goed
+    expect(zpl).toContain("^BQN,2,");
+    expect(zpl).toContain("^FDMA,P.abc.def^FS");
+  });
+
+  it("stuurtekens ^ en ~ uit de tekst gehaald", () => {
+    const zpl = zplLabel(label, { widthMm: 102, heightMm: 76 });
+    expect(zpl).toContain("^FDJan Jansen^FS");
+    expect(zpl).not.toContain("^Jansen");
+  });
+
+  it("breder dan de printer (104 mm) wordt afgekapt", () => {
+    expect(zplLabel(label, { widthMm: 150, heightMm: 100 })).toContain("^PW832");
+  });
+
+  it("klein etiket: adres op één regel, zonder evenementnaam", () => {
+    const zpl = zplLabel(label, { widthMm: 57, heightMm: 32 });
+    expect(zpl).toContain("^FDDorpsstraat 1, 2251AA Voorschoten^FS");
+    expect(zpl).not.toContain("Oliebollenverkoop");
+  });
+
+  it("meerdere etiketten achter elkaar", () => {
+    const zpl = zplLabels([label, { ...label, qr: null }], { widthMm: 102, heightMm: 76 });
+    expect(zpl.match(/\^XA/g)).toHaveLength(2);
+    expect(zpl.match(/\^BQN/g)).toHaveLength(1);
+  });
+});

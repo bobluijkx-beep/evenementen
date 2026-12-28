@@ -126,13 +126,55 @@ export default async function PrintPage({ searchParams }: { searchParams: Promis
                   <option value="a4-8">A4, 8 per vel (99,1 × 67,7 mm, bv. Avery L7165)</option>
                   <option value="a4-14">A4, 14 per vel (99,1 × 38,1 mm, bv. Avery L7163)</option>
                   <option value="los">Etiketprinter, 1 per etiket (100 × 62 mm)</option>
+                  <option value="rol">Labelprinter op rol (zelf formaat invullen, bv. Zebra GK420d)</option>
                 </select>
               </label>
+              <fieldset className="flex flex-col gap-1 rounded-md border p-2 text-sm">
+                <legend className="px-1 text-xs text-muted-foreground">
+                  Formaat van de rol (bij labelprinter op rol)
+                </legend>
+                <div className="flex items-center gap-2">
+                  <input
+                    name="w"
+                    type="number"
+                    min={20}
+                    max={104}
+                    step="0.1"
+                    defaultValue={102}
+                    aria-label="Breedte in mm"
+                    className="h-9 w-20 rounded-md border bg-background px-2 text-right"
+                  />
+                  ×
+                  <input
+                    name="h"
+                    type="number"
+                    min={15}
+                    max={300}
+                    step="0.1"
+                    defaultValue={76}
+                    aria-label="Hoogte in mm"
+                    className="h-9 w-20 rounded-md border bg-background px-2 text-right"
+                  />
+                  mm (breedte × hoogte)
+                </div>
+                <p className="text-xs text-muted-foreground">De GK420d drukt maximaal 104 mm breed af.</p>
+              </fieldset>
               <RouteChoice />
               <DoneChoice label="Ook al afgehaalde/bezorgde bestellingen" />
               <button type="submit" className={button}>
                 Etiketten openen
               </button>
+              <button
+                type="submit"
+                formAction={`${base}/etiketten/zpl`}
+                formTarget="_self"
+                className="inline-flex h-9 items-center rounded-md border px-4 text-sm font-medium hover:bg-muted"
+              >
+                ZPL-bestand voor Zebra downloaden
+              </button>
+              <p className="text-xs text-muted-foreground">
+                Het ZPL-bestand gebruikt altijd het rolformaat hierboven, ongeacht de keuze bij &quot;Etiketvel&quot;.
+              </p>
             </form>
           </CardContent>
         </Card>

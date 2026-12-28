@@ -1,6 +1,6 @@
 import { buildDeliveryRoute, loadPrintOrders, qrCodeDataUrl, signPickupToken } from "@lions/core";
 import { PrintBar } from "../../print-bar";
-import { backHref, loadPrintEvent, readOptions, sortForPacking, type PrintSearch } from "../../shared";
+import { backHref, loadPrintEvent, readOptions, readRollSize, sortForPacking, type PrintSearch } from "../../shared";
 
 export const metadata = { title: "Etiketten" };
 export const dynamic = "force-dynamic";
@@ -54,8 +54,23 @@ export default async function LabelsPage({
   const { eventId } = await params;
   const event = await loadPrintEvent(eventId);
   const { filter, mode, includeDone, one } = readOptions(await searchParams);
+  const roll = readRollSize(one);
+  const isRoll = one("format") === "rol";
   const formatKey = (Object.keys(FORMATS).includes(one("format") ?? "") ? one("format") : "a4-8") as LabelFormat;
-  const f = FORMATS[formatKey];
+  // Rol (labelprinter, bv. Zebra): één etiket per pagina op het opgegeven formaat.
+  const f = isRoll
+    ? {
+        cols: 1,
+        rows: 1,
+        w: roll.widthMm,
+        h: roll.heightMm,
+        top: 0,
+        left: 0,
+        gap: 0,
+        page: `${roll.widthMm}mm ${roll.heightMm}mm`,
+        label: `labelprinter, rol van ${roll.widthMm} × ${roll.heightMm} mm`,
+      }
+    : FORMATS[formatKey];
   const small = f.h < 50;
   const orders = await loadPrintOrders(event.id, { filter, includeDone });
   const { stopOf } = await buildDeliveryRoute(event, orders, mode);
@@ -80,8 +95,30 @@ export default async function LabelsPage({
       <PrintBar
         title={`Etiketten — ${event.name} (${labels.length})`}
         backHref={backHref(event.id)}
-        tip={`Formaat: ${f.label}. Zet in het afdrukvenster de marges op "Geen" en de schaal op 100%, en druk eerst één vel af op gewoon papier om te zien of het past.`}
+        tip={
+          isRoll
+            ? `Formaat: ${f.label}. Kies in het afdrukvenster de Zebra (ZDesigner), papierformaat ${roll.widthMm} × ${roll.heightMm} mm (stel dat zo nodig in bij de voorkeursinstellingen van de printer), marges "Geen" en schaal 100%. Of download hieronder het ZPL-bestand.`
+            : `Formaat: ${f.label}. Zet in het afdrukvenster de marges op "Geen" en de schaal op 100%, en druk eerst één vel af op gewoon papier om te zien of het past.`
+        }
       />
+      {isRoll && labels.length > 0 && (
+        <p className="mb-4 text-sm print:hidden">
+          <a
+            href={`/afdrukken/${event.id}/etiketten/zpl?${new URLSearchParams({
+              filter,
+              route: mode,
+              ...(includeDone ? { done: "1" } : {}),
+              w: String(roll.widthMm),
+              h: String(roll.heightMm),
+            })}`}
+            className="font-semibold underline underline-offset-2"
+          >
+            ZPL-bestand downloaden voor de Zebra ({labels.length} etiketten)
+          </a>{" "}
+          — stuur het met Zebra Setup Utilities (&quot;Open Printer Tools&quot; → Action → &quot;Send file&quot;) naar
+          de printer: scherper en sneller dan via het afdrukvenster.
+        </p>
+      )}
       {labels.length === 0 && <p className="text-sm text-neutral-600 print:hidden">Geen bestellingen.</p>}
       {sheets.map((sheet, s) => (
         <div key={s} className="sheet">
