@@ -42,20 +42,21 @@ function fit(text: string, fontDots: number, widthDots: number, lines: number): 
 export function zplLabel(label: ZplLabel, size: { widthMm: number; heightMm: number }): string {
   const W = Math.round(Math.min(size.widthMm, ZPL_MAX_WIDTH_MM) * DOTS_PER_MM);
   const H = Math.round(size.heightMm * DOTS_PER_MM);
-  const m = 3 * DOTS_PER_MM;
   // Klein (< 28 mm hoog): alles kort op één regel. Smal (< 45 mm, bv. 102 × 38 mm): naam op één regel, geen
   // evenementnaam onderaan.
   const tiny = H < 28 * DOTS_PER_MM;
   const compact = !tiny && H < 45 * DOTS_PER_MM;
+  const m = (tiny || compact ? 2 : 3) * DOTS_PER_MM;
   // QR rechts: zo groot als past, maar hooguit ±35% van de breedte.
   const qrRoom = Math.min(H - 2 * m, Math.round(W * 0.35));
   const mag = Math.max(2, Math.min(10, Math.floor(qrRoom / QR_MODULES)));
   const qrDots = label.qr ? mag * QR_MODULES : 0;
   const textW = W - 2 * m - (label.qr ? qrDots + 2 * DOTS_PER_MM : 0);
 
-  const nameFont = tiny ? 30 : compact ? 40 : H >= 70 * DOTS_PER_MM ? 56 : 44;
-  const kindFont = tiny ? 22 : compact ? 26 : 30;
-  const lineFont = tiny ? 20 : compact ? 24 : 26;
+  // Letterhoogte in punten (8 = 1 mm): zo groot als het etiket toelaat, goed leesbaar op de thermische printer.
+  const nameFont = tiny ? 34 : compact ? 58 : H >= 70 * DOTS_PER_MM ? 64 : 56;
+  const kindFont = tiny ? 26 : compact ? 36 : 36;
+  const lineFont = tiny ? 24 : compact ? 32 : 32;
   const out: string[] = ["^XA", "^CI28", `^PW${W}`, `^LL${H}`, "^LH0,0"];
   let y = m;
   const name = field(label.name);
@@ -74,7 +75,7 @@ export function zplLabel(label: ZplLabel, size: { widthMm: number; heightMm: num
     y += lineFont + 4;
   }
   // Inhoud onderaan, zoveel regels als er nog ruimte is (minstens één).
-  const footer = tiny || compact ? 0 : 20 + 6;
+  const footer = tiny || compact ? 0 : 24 + 6;
   const room = Math.floor((H - m - footer - y - 6) / (lineFont + 4));
   const contentLines = Math.max(1, Math.min(room, linesNeeded(label.contents, lineFont, textW)));
   const contentY = H - m - footer - contentLines * (lineFont + 4);
@@ -82,7 +83,7 @@ export function zplLabel(label: ZplLabel, size: { widthMm: number; heightMm: num
     `^FO${m},${tiny || compact ? y + 4 : Math.max(y, contentY)}^A0N,${lineFont},${lineFont}^FB${textW},${contentLines},4,L^FD${fit(field(label.contents), lineFont, textW, contentLines)}^FS`,
   );
   if (footer > 0)
-    out.push(`^FO${m},${H - m - 20}^A0N,20,20^FB${textW},1,0,L^FD${fit(field(label.eventName), 20, textW, 1)}^FS`);
+    out.push(`^FO${m},${H - m - 24}^A0N,24,24^FB${textW},1,0,L^FD${fit(field(label.eventName), 24, textW, 1)}^FS`);
   if (label.qr) {
     // ^BQ tekent vanaf de bovenkant een paar punten lager dan ^FO; verticaal gecentreerd.
     const qrY = Math.max(m - 10, Math.round((H - qrDots) / 2) - 10);

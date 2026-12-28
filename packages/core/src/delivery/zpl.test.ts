@@ -38,7 +38,7 @@ describe("ZPL-etiketten", () => {
     expect(zpl).toContain("^PW816");
     expect(zpl).toContain("^LL304");
     expect(zpl).not.toContain("^BQN");
-    expect(zpl).toContain("^FB768,1,0,L^FDDorpsstraat 1^FS");
+    expect(zpl).toContain("^FB784,1,0,L^FDDorpsstraat 1^FS");
     expect(zpl).toContain("^FDBEZORGEN · stop 3 · AB12CD34^FS");
     expect(zpl).not.toContain("Oliebollenverkoop");
   });
