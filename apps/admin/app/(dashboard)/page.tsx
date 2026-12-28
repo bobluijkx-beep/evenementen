@@ -5,6 +5,7 @@ import {
   getDashboardCostSettings,
   getEventFixedCosts,
   loadForecastSettings,
+  loadPrintOrders,
   loadYearTimelines,
   prisma,
   transactionFeeCents,
@@ -100,6 +101,7 @@ async function SalesDashboard({ actor, eventIdParam }: { actor: AppUser; eventId
     fixedCostsCents,
     deliveryCount,
     deliveredCount,
+    printOrders,
   ] = await Promise.all([
     prisma.order.aggregate({
       where: { eventId: event.id, status: "PAID", isVisible: true },
@@ -132,7 +134,17 @@ async function SalesDashboard({ actor, eventIdParam }: { actor: AppUser; eventId
     prisma.order.count({
       where: { eventId: event.id, status: "PAID", isVisible: true, isDelivery: true, pickedUpAt: { not: null } },
     }),
+    // Dozen: dezelfde indeling als pakbonnen en etiketten (admin → Afdrukken).
+    loadPrintOrders(event, { filter: "all", includeDone: true }),
   ]);
+  const boxes = { total: 0, delivery: 0, pickup: 0, open: 0 };
+  for (const o of printOrders) {
+    const n = o.boxes.length;
+    boxes.total += n;
+    if (o.isDelivery) boxes.delivery += n;
+    else boxes.pickup += n;
+    if (!o.doneAt) boxes.open += n;
+  }
 
   // Kraamverkoop (scanner-app → Kraamverkoop): apart van de online bestellingen; ongedaan gemaakte
   // (voidedAt) en inactieve (admin → Kraamverkopen) verkopen tellen niet mee.
@@ -395,6 +407,15 @@ async function SalesDashboard({ actor, eventIdParam }: { actor: AppUser; eventId
               label="Gemiddeld per bestelling"
               value={paidOrderCount > 0 ? euro(Math.round(revenueCents / paidOrderCount)) : "—"}
             />
+            {boxes.total > 0 && (
+              <StatTile
+                label="Benodigd aantal dozen"
+                value={nl(boxes.total)}
+                sub={`${nl(boxes.pickup)} afhalen · ${nl(boxes.delivery)} bezorgen${
+                  boxes.open < boxes.total ? ` · nog ${nl(boxes.open)} open` : ""
+                }`}
+              />
+            )}
           </>
         )}
         {comparison && (
