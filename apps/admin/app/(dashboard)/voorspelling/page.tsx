@@ -86,6 +86,100 @@ function Fig({ f, strong }: { f: Figure | FigureJson; strong?: boolean }) {
   );
 }
 
+type ChannelUnits = { web: number; stall1: number; stall2: number };
+
+/** Totalen (alle producten) vorig jaar tegenover dit jaar tot nu, per kanaal, plus per product. */
+function TotalsSection({
+  rows,
+  d1,
+  d2,
+}: {
+  rows: { label: string; prev: ChannelUnits; now: ChannelUnits }[];
+  d1: string;
+  d2: string;
+}) {
+  const channels: { key: keyof ChannelUnits | "total"; label: string }[] = [
+    { key: "web", label: "Online" },
+    { key: "stall1", label: `Kraam ${d1}` },
+    { key: "stall2", label: `Kraam ${d2}` },
+    { key: "total", label: "Totaal" },
+  ];
+  const get = (u: ChannelUnits, key: keyof ChannelUnits | "total") =>
+    key === "total" ? u.web + u.stall1 + u.stall2 : u[key];
+  const sumOf = (pick: (r: (typeof rows)[number]) => ChannelUnits, key: keyof ChannelUnits | "total") =>
+    rows.reduce((a, r) => a + get(pick(r), key), 0);
+  const diff = (now: number, prev: number) =>
+    now === prev ? "0" : `${now > prev ? "+" : "−"}${n0(Math.abs(now - prev))}`;
+  const pct = (now: number, prev: number) => (prev > 0 ? `${n0((now / prev) * 100)}%` : "–");
+  return (
+    <Section title="Totalen: vorig jaar en dit jaar">
+      <p className="text-sm text-muted-foreground">
+        Aantallen van alle producten samen. Dit jaar = tot nu verkocht (live, ververst vanzelf); vorig jaar = de cijfers
+        bij Instellingen.
+      </p>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[420px] text-sm">
+          <thead>
+            <tr className="border-b">
+              <th className="py-1.5 pr-2 text-left text-xs font-medium text-muted-foreground">Kanaal</th>
+              <th className={th}>Vorig jaar</th>
+              <th className={th}>Dit jaar nu</th>
+              <th className={th}>Verschil</th>
+              <th className={th}>% van vorig jaar</th>
+            </tr>
+          </thead>
+          <tbody>
+            {channels.map((c) => {
+              const prev = sumOf((r) => r.prev, c.key);
+              const now = sumOf((r) => r.now, c.key);
+              const bold = c.key === "total" ? "font-semibold" : "";
+              return (
+                <tr key={c.key} className={`border-b last:border-0 ${bold}`}>
+                  <td className="py-2 pr-2">{c.label}</td>
+                  <td className={`${td} tabular-nums`}>{n0(prev)}</td>
+                  <td className={`${td} tabular-nums`}>{n0(now)}</td>
+                  <td className={`${td} tabular-nums`}>{diff(now, prev)}</td>
+                  <td className={`${td} tabular-nums`}>{pct(now, prev)}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <details className="text-sm">
+        <summary className="cursor-pointer text-muted-foreground">Per product</summary>
+        <div className="mt-2 overflow-x-auto">
+          <table className="w-full min-w-[560px] text-sm">
+            <thead>
+              <tr className="border-b">
+                <th className="py-1.5 pr-2 text-left text-xs font-medium text-muted-foreground">Product</th>
+                {channels.map((c) => (
+                  <th key={c.key} className={th}>
+                    {c.label}
+                    <span className="block font-normal">vorig jaar → nu</span>
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.label} className="border-b last:border-0">
+                  <td className="py-2 pr-2">{r.label}</td>
+                  {channels.map((c) => (
+                    <td key={c.key} className={`${td} tabular-nums ${c.key === "total" ? "font-semibold" : ""}`}>
+                      {n0(get(r.prev, c.key))} → {n0(get(r.now, c.key))}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </Section>
+  );
+}
+
 function Section({ title, children, id }: { title: string; children: React.ReactNode; id?: string }) {
   return (
     <Card id={id}>
@@ -204,6 +298,16 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
           .
         </p>
       </Section>
+
+      <TotalsSection
+        rows={settings.products.map((p) => ({
+          label: p.label,
+          prev: { web: p.prevWeb, stall1: p.prevStall1, stall2: p.prevStall2 },
+          now: state.actuals[p.productId] ?? { web: 0, stall1: 0, stall2: 0 },
+        }))}
+        d1={d1}
+        d2={d2}
+      />
 
       <Section title={`Levering ${d2}: kies het scenario`}>
         <p className="text-sm text-muted-foreground">
