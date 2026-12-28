@@ -1,7 +1,16 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { loadPackingRules, logAudit, prisma, savePackingRules, scopeEventsForActor } from "@lions/core";
+import {
+  MIX_MODES,
+  loadPackingRules,
+  logAudit,
+  prisma,
+  savePackingOptions,
+  savePackingRules,
+  scopeEventsForActor,
+  type MixMode,
+} from "@lions/core";
 import { requireStaffRole } from "@/lib/require-role";
 
 export interface PackingActionState {
@@ -27,14 +36,26 @@ export async function savePackingAction(_prev: PackingActionState, formData: For
     const group = String(formData.get(`group_${r.productId}`) ?? "").trim() || r.group;
     next.push({ productId: r.productId, maxPerBox: max, group });
   }
+  const bagBelow = Number(String(formData.get("bagBelow") ?? "").trim());
+  if (!Number.isInteger(bagBelow) || bagBelow < 0 || bagBelow > 500) {
+    return { error: "Zak-grens: vul een heel getal van 0 tot 500 in." };
+  }
+  const mixRaw = String(formData.get("mix") ?? "");
+  if (!MIX_MODES.some((m) => m.key === mixRaw)) return { error: "Kies of producten bij elkaar mogen." };
+  const mix = mixRaw as MixMode;
   await savePackingRules(event, next);
+  await savePackingOptions(event, { bagBelow, mix });
   await logAudit({
     organizationId: actor.organizationId,
     actorUserId: actor.id,
     action: "print_packing_updated",
     entityType: "Event",
     entityId: event.id,
-    metadata: { rules: next.map((r) => ({ productId: r.productId, maxPerBox: r.maxPerBox, group: r.group })) },
+    metadata: {
+      rules: next.map((r) => ({ productId: r.productId, maxPerBox: r.maxPerBox, group: r.group })),
+      bagBelow,
+      mix,
+    },
   });
   revalidatePath("/afdrukken");
   return { ok: "Dozenindeling opgeslagen." };

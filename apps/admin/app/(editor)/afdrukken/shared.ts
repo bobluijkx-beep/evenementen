@@ -69,6 +69,13 @@ export function readRollSize(one: (k: string) => string | undefined) {
 /** Eén etiket per doos: de bestelling, het doosnummer ("2/3") en wat er in die doos zit. */
 export function boxLabels(orders: PrintOrder[]) {
   return orders.flatMap((o) =>
-    o.boxes.map((b, i) => ({ o, box: `${i + 1}/${o.boxes.length}`, contents: boxContents(b), key: `${o.id}-${i}` })),
+    o.boxes.map((b, i) => ({
+      o,
+      box: `${i + 1}/${o.boxes.length}`,
+      isBag: b.kind === "bag",
+      // Op een zak staat "ZAK" voor de inhoud, zodat het inpakteam meteen ziet wat het wordt.
+      contents: `${b.kind === "bag" ? "ZAK · " : ""}${boxContents(b)}`,
+      key: `${o.id}-${i}`,
+    })),
   );
 }

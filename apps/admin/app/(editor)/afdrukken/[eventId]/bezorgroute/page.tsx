@@ -1,4 +1,4 @@
-import { buildDeliveryRoute, loadPrintOrders, mapsRouteLinks, qrCodeDataUrl } from "@lions/core";
+import { containerSummary, buildDeliveryRoute, loadPrintOrders, mapsRouteLinks, qrCodeDataUrl } from "@lions/core";
 import { PrintBar } from "../../print-bar";
 import { ROUTE_LABEL, backHref, km, loadPrintEvent, printedAt, readOptions, type PrintSearch } from "../../shared";
 
@@ -60,8 +60,8 @@ export default async function DeliveryRoutePage({
 
       {load.size > 0 && (
         <p className="mb-4">
-          <span className="font-semibold">Mee te nemen: {orders.reduce((a, o) => a + o.boxes.length, 0)} dozen</span>{" "}
-          met {[...load.entries()].map(([name, q]) => `${q}× ${name}`).join(" · ")}
+          <span className="font-semibold">Mee te nemen: {containerSummary(orders.flatMap((o) => o.boxes))}</span> met{" "}
+          {[...load.entries()].map(([name, q]) => `${q}× ${name}`).join(" · ")}
         </p>
       )}
 
@@ -95,9 +95,7 @@ export default async function DeliveryRoutePage({
                       <span className="font-semibold tabular-nums">{i.quantity}×</span> {i.name}
                     </p>
                   ))}
-                  <p className="text-xs font-semibold text-neutral-600">
-                    {s.item.boxes.length} {s.item.boxes.length === 1 ? "doos" : "dozen"}
-                  </p>
+                  <p className="text-xs font-semibold text-neutral-600">{containerSummary(s.item.boxes)}</p>
                 </td>
                 <td className="py-2 pr-2 text-right whitespace-nowrap tabular-nums">
                   +{km(s.legKm)}

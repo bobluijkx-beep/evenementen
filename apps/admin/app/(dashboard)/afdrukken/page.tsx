@@ -1,5 +1,12 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@lions/ui";
-import { loadPackingRules, loadPrintOrders, prisma } from "@lions/core";
+import {
+  MIX_MODES,
+  containerSummary,
+  loadPackingOptions,
+  loadPackingRules,
+  loadPrintOrders,
+  prisma,
+} from "@lions/core";
 import { PackingForm } from "./packing-form";
 import { requireStaffRole } from "@/lib/require-role";
 import { getSelectedEvent } from "@/lib/selected-event";
@@ -57,11 +64,12 @@ export default async function PrintPage({ searchParams }: { searchParams: Promis
     prisma.order.count({ where: { ...where, isDelivery: true, pickedUpAt: null } }),
   ]);
   const base = `/afdrukken/${event.id}`;
-  const [rules, open] = await Promise.all([
+  const [rules, packingOptions, open] = await Promise.all([
     loadPackingRules(event),
+    loadPackingOptions(event),
     loadPrintOrders(event, { filter: "all", includeDone: false }),
   ]);
-  const openBoxes = open.reduce((a, o) => a + o.boxes.length, 0);
+  const openContainers = containerSummary(open.flatMap((o) => o.boxes));
 
   return (
     <div className="flex flex-col gap-5">
@@ -200,15 +208,21 @@ export default async function PrintPage({ searchParams }: { searchParams: Promis
               van die doos).
             </p>
             <ul className="list-disc pl-5">
-              <li>Zo min mogelijk dozen; een doos is vol bij het maximum (bv. 10 oliebollen of 15 appelbeignets).</li>
-              <li>Liefst één product per doos. Producten van dezelfde groep gaan samen als dat een doos scheelt.</li>
-              <li>Een andere groep (bv. appel bij oliebollen) alleen als dat daarna nog een doos scheelt.</li>
+              <li>
+                Zo min mogelijk dozen; een doos is vol bij het maximum per product (capaciteit van de doos, bv. 10
+                oliebollen of 15 appelbeignets).
+              </li>
+              <li>
+                Bij &quot;liefst apart&quot;: producten van dezelfde groep gaan samen als dat een doos scheelt, een
+                andere groep (bv. appel bij oliebollen) alleen als dat daarna nog een doos scheelt.
+              </li>
+              <li>Zitten er minder stuks in dan de zak-grens, dan wordt het een papieren zak (op etiket en pakbon).</li>
             </ul>
             <p className="font-medium text-foreground">
-              Nu: {openBoxes} dozen voor {open.length} openstaande bestellingen.
+              Nu: {openContainers} voor {open.length} openstaande bestellingen.
             </p>
           </div>
-          <PackingForm eventId={event.id} rules={rules} />
+          <PackingForm eventId={event.id} rules={rules} options={packingOptions} mixModes={MIX_MODES} />
         </CardContent>
       </Card>
       <p className="text-xs text-muted-foreground">

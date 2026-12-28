@@ -4,7 +4,25 @@
  *  - Zo min mogelijk dozen.
  *  - Liefst één product per doos; producten van dezelfde groep (bv. "oliebollen": met en zonder krenten) gaan
  *    samen als dat een doos scheelt, andere groepen (bv. "appel") pas als het daarna nog een doos scheelt.
- *  - Dozen met maar één product worden gelijk verdeeld (18 stuks = 9 + 9). */
+ *  - Dozen met maar één product worden gelijk verdeeld (18 stuks = 9 + 9).
+ *  - Zitten er minder dan `bagBelow` stuks in, dan wordt het een papieren zak in plaats van een doos.
+ *  - `mix` bepaalt of verschillende producten bij elkaar mogen. */
+
+/** Mogen verschillende producten in één doos? */
+export type MixMode = "prefer-apart" | "group-only" | "never" | "free";
+export const MIX_MODES: { key: MixMode; label: string }[] = [
+  { key: "prefer-apart", label: "Liefst apart, samen als dat een doos scheelt" },
+  { key: "group-only", label: "Alleen binnen dezelfde groep (bv. met en zonder krenten)" },
+  { key: "never", label: "Nooit: elk product in eigen dozen" },
+  { key: "free", label: "Maakt niet uit: alles bij elkaar" },
+];
+
+export interface PackingOptions {
+  /** Minder dan dit aantal stuks = papieren zak; 0 = nooit een zak. */
+  bagBelow: number;
+  mix: MixMode;
+}
+export const DEFAULT_PACKING_OPTIONS: PackingOptions = { bagBelow: 7, mix: "prefer-apart" };
 
 export interface PackingRule {
   /** Hoeveel stuks van dit product er maximaal in één doos passen (≥ 1). */
@@ -23,6 +41,8 @@ export interface Box {
   items: PackItem[];
   /** Stuks in deze doos. */
   units: number;
+  /** Doos, of papieren zak als er minder dan `bagBelow` stuks in zitten. */
+  kind: "box" | "bag";
 }
 
 /** Standaard: appelbeignets 15 per doos (groep "appel"), de rest 10 per doos (groep "oliebollen"). */
@@ -39,7 +59,7 @@ interface Sized extends PackItem {
 }
 
 function box(items: PackItem[]): Box {
-  return { items, units: items.reduce((a, i) => a + i.quantity, 0) };
+  return { items, units: items.reduce((a, i) => a + i.quantity, 0), kind: "box" };
 }
 
 /** Achter elkaar in dozen "gieten" (elke doos zo vol mogelijk), in de gegeven volgorde. */
@@ -98,7 +118,16 @@ function separate(items: Sized[], capacity: number): Box[] {
 
 const byQuantity = (a: Sized, b: Sized) => b.quantity - a.quantity || a.name.localeCompare(b.name, "nl");
 
-export function packOrder(items: PackItem[], ruleOf: (item: PackItem) => PackingRule): Box[] {
+export function packOrder(
+  items: PackItem[],
+  ruleOf: (item: PackItem) => PackingRule,
+  options: PackingOptions = DEFAULT_PACKING_OPTIONS,
+): Box[] {
+  const boxes = packBoxes(items, ruleOf, options.mix);
+  return boxes.map((b) => (b.units < options.bagBelow ? { ...b, kind: "bag" } : b));
+}
+
+function packBoxes(items: PackItem[], ruleOf: (item: PackItem) => PackingRule, mix: MixMode): Box[] {
   const list = items.filter((i) => i.quantity > 0);
   if (list.length === 0) return [];
   const rules = list.map((i) => {
@@ -118,13 +147,26 @@ export function packOrder(items: PackItem[], ruleOf: (item: PackItem) => Packing
     .map((g) => g.sort(byQuantity))
     .sort((a, b) => b.reduce((s, x) => s + x.quantity * x.size, 0) - a.reduce((s, x) => s + x.quantity * x.size, 0));
 
+  if (mix === "never") return separate(ordered.flat(), capacity);
+  if (mix === "free") return pour(ordered.flat(), capacity);
   const perGroup = ordered.flatMap((g) => {
     const apart = separate(g, capacity);
     const together = pour(g, capacity);
     return apart.length <= together.length ? apart : together;
   });
+  if (mix === "group-only") return perGroup;
   const allTogether = pour(ordered.flat(), capacity);
   return perGroup.length <= allTogether.length ? perGroup : allTogether;
+}
+
+/** Aantal dozen en zakken, bv. "2 dozen + 1 zak". */
+export function containerSummary(boxes: Box[]): string {
+  const d = boxes.filter((b) => b.kind === "box").length;
+  const z = boxes.length - d;
+  const parts = [];
+  if (d > 0) parts.push(`${d} ${d === 1 ? "doos" : "dozen"}`);
+  if (z > 0) parts.push(`${z} ${z === 1 ? "zak" : "zakken"}`);
+  return parts.join(" + ") || "—";
 }
 
 /** "10× Oliebol met krenten · 4× Appelbeignet" */

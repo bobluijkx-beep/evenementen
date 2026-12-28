@@ -1,4 +1,11 @@
-import { boxContents, buildDeliveryRoute, loadPrintOrders, qrCodeDataUrl, signPickupToken } from "@lions/core";
+import {
+  boxContents,
+  containerSummary,
+  buildDeliveryRoute,
+  loadPrintOrders,
+  qrCodeDataUrl,
+  signPickupToken,
+} from "@lions/core";
 import { PrintBar } from "../../print-bar";
 import { backHref, loadPrintEvent, printedAt, readOptions, sortForPacking, type PrintSearch } from "../../shared";
 
@@ -89,17 +96,14 @@ export default async function PackingSlipsPage({
                   <td />
                   <td className="py-2 pr-4 text-right font-bold tabular-nums">{o.units}</td>
                   <td className="py-2 text-neutral-600">
-                    stuks totaal ·{" "}
-                    <span className="font-bold text-neutral-900">
-                      {o.boxes.length} {o.boxes.length === 1 ? "doos" : "dozen"}
-                    </span>
+                    stuks totaal · <span className="font-bold text-neutral-900">{containerSummary(o.boxes)}</span>
                   </td>
                 </tr>
               </tbody>
             </table>
             {o.boxes.length > 0 && (
               <div className="rounded-md border border-neutral-300 px-3 py-2">
-                <p className="text-xs uppercase tracking-wide text-neutral-500">Indeling per doos</p>
+                <p className="text-xs uppercase tracking-wide text-neutral-500">Indeling per doos/zak</p>
                 <ul className="mt-1 flex flex-col gap-0.5">
                   {o.boxes.map((b, i) => (
                     <li key={i} className="flex gap-3">
@@ -107,6 +111,7 @@ export default async function PackingSlipsPage({
                       <span className="w-14 shrink-0 font-bold tabular-nums">
                         {i + 1}/{o.boxes.length}
                       </span>
+                      <span className="w-10 shrink-0 font-semibold">{b.kind === "bag" ? "Zak" : "Doos"}</span>
                       <span>{boxContents(b)}</span>
                     </li>
                   ))}

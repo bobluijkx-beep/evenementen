@@ -108,7 +108,7 @@ export default async function LabelsPage({
         @media screen { .sheet { background: white; border: 1px solid #ccc; margin-bottom: 12px; } .label { outline: 1px dashed #ddd; } }
       `}</style>
       <PrintBar
-        title={`Etiketten — ${event.name} (${labels.length} dozen, ${sorted.length} bestellingen)`}
+        title={`Etiketten — ${event.name} (${labels.length} etiketten voor dozen en zakken, ${sorted.length} bestellingen)`}
         backHref={backHref(event.id)}
         tip={
           isRoll

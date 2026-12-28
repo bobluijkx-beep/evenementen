@@ -4,7 +4,16 @@ import { prisma } from "../db";
 import { getWeatherConfig, weatherAddress } from "../forecast/weather-service";
 import { shortOrderNumber } from "../orders/pickup";
 import { getSetting, setSetting } from "../settings/settings";
-import { defaultPackingRule, packOrder, type Box, type PackingRule } from "./boxes";
+import {
+  DEFAULT_PACKING_OPTIONS,
+  MIX_MODES,
+  defaultPackingRule,
+  packOrder,
+  type Box,
+  type MixMode,
+  type PackingOptions,
+  type PackingRule,
+} from "./boxes";
 import { planRoute, type GeoPoint, type PlannedRoute, type RouteMode } from "./route";
 
 /* Gegevens voor de afdrukpagina's (admin → Afdrukken): bezorgroute, pakbonnen en etiketten. Adressen worden
@@ -38,6 +47,31 @@ export type PrintFilter = "all" | "pickup" | "delivery";
 
 /* Dozen: per product het maximum per doos en de groep, per evenement instelbaar (admin → Afdrukken). */
 const packingKey = (eventId: string) => `print_packing:${eventId}`;
+
+const packingOptionsKey = (eventId: string) => `print_packing_options:${eventId}`;
+
+/** Zak-grens en mengen, per evenement (admin → Afdrukken → Dozen). */
+export async function loadPackingOptions(event: Pick<Event, "id" | "organizationId">): Promise<PackingOptions> {
+  const raw = await getSetting(event.organizationId, packingOptionsKey(event.id));
+  let v: Partial<PackingOptions> = {};
+  try {
+    v = raw ? (JSON.parse(raw) as Partial<PackingOptions>) : {};
+  } catch {
+    v = {};
+  }
+  const bag = Number(v.bagBelow);
+  return {
+    bagBelow: Number.isInteger(bag) && bag >= 0 ? bag : DEFAULT_PACKING_OPTIONS.bagBelow,
+    mix: MIX_MODES.some((m) => m.key === v.mix) ? (v.mix as MixMode) : DEFAULT_PACKING_OPTIONS.mix,
+  };
+}
+
+export async function savePackingOptions(
+  event: Pick<Event, "id" | "organizationId">,
+  options: PackingOptions,
+): Promise<void> {
+  await setSetting(event.organizationId, packingOptionsKey(event.id), JSON.stringify(options));
+}
 
 export interface PackingProductRule extends PackingRule {
   productId: string;
@@ -89,7 +123,8 @@ export async function loadPrintOrders(
   options: { filter: PrintFilter; includeDone: boolean },
 ): Promise<PrintOrder[]> {
   const eventId = event.id;
-  const rules = new Map((await loadPackingRules(event)).map((r) => [r.productId, r]));
+  const [ruleList, packingOptions] = await Promise.all([loadPackingRules(event), loadPackingOptions(event)]);
+  const rules = new Map(ruleList.map((r) => [r.productId, r]));
   const orders = await prisma.order.findMany({
     where: {
       eventId,
@@ -148,7 +183,7 @@ export async function loadPrintOrders(
         houseNumberAddition: o.deliveryHouseNumberAddition,
         items,
         units: items.reduce((a, i) => a + i.quantity, 0),
-        boxes: packOrder(items, (i) => rules.get(i.productId) ?? defaultPackingRule(i.name)),
+        boxes: packOrder(items, (i) => rules.get(i.productId) ?? defaultPackingRule(i.name), packingOptions),
         createdAt: o.createdAt,
         doneAt: o.pickedUpAt,
       };

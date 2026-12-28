@@ -137,9 +137,10 @@ async function SalesDashboard({ actor, eventIdParam }: { actor: AppUser; eventId
     // Dozen: dezelfde indeling als pakbonnen en etiketten (admin → Afdrukken).
     loadPrintOrders(event, { filter: "all", includeDone: true }),
   ]);
-  const boxes = { total: 0, delivery: 0, pickup: 0, open: 0 };
+  const boxes = { total: 0, delivery: 0, pickup: 0, open: 0, bags: 0 };
   for (const o of printOrders) {
-    const n = o.boxes.length;
+    boxes.bags += o.boxes.filter((b) => b.kind === "bag").length;
+    const n = o.boxes.filter((b) => b.kind === "box").length;
     boxes.total += n;
     if (o.isDelivery) boxes.delivery += n;
     else boxes.pickup += n;
@@ -407,9 +408,9 @@ async function SalesDashboard({ actor, eventIdParam }: { actor: AppUser; eventId
               label="Gemiddeld per bestelling"
               value={paidOrderCount > 0 ? euro(Math.round(revenueCents / paidOrderCount)) : "—"}
             />
-            {boxes.total > 0 && (
+            {boxes.total + boxes.bags > 0 && (
               <StatTile
-                label="Benodigd aantal dozen"
+                label={`Benodigd aantal dozen${boxes.bags > 0 ? ` (+ ${nl(boxes.bags)} ${boxes.bags === 1 ? "zak" : "zakken"})` : ""}`}
                 value={nl(boxes.total)}
                 sub={`${nl(boxes.pickup)} afhalen · ${nl(boxes.delivery)} bezorgen${
                   boxes.open < boxes.total ? ` · nog ${nl(boxes.open)} open` : ""
