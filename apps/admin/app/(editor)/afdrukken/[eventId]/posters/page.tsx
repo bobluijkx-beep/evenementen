@@ -1,4 +1,5 @@
-import { prisma, priceTierGroup, type TierGroupConfig } from "@lions/core";
+import { prisma, priceTierGroup, qrCodeDataUrl, type TierGroupConfig } from "@lions/core";
+import { loadPosterCause } from "@/lib/poster-cause";
 import { PrintBar } from "../../print-bar";
 import { backHref, loadPrintEvent, type PrintSearch } from "../../shared";
 
@@ -83,13 +84,54 @@ function DiscountBlock({ group, products }: { group: TierGroupConfig; products: 
   );
 }
 
-function Footer({ logoUrl }: { logoUrl: string | null }) {
+interface FooterInfo {
+  lionsLogoUrl: string | null;
+  causeName: string;
+  causeLogoUrl: string | null;
+  causeQr: string | null;
+  causeSite: string;
+}
+
+/** Onderaan: het goede doel (logo + QR-code naar de website) en de Lions. */
+function Footer({ info }: { info: FooterInfo }) {
+  const hasCause = Boolean(info.causeName || info.causeLogoUrl);
   return (
-    <div className="mt-auto flex items-center justify-between gap-[4cqw] border-t-[0.4cqw] border-neutral-200 pt-[2.5cqw]">
-      <p className="text-[3.2cqw] leading-tight font-bold text-blue-800">Opbrengst: 100% voor goede doelen</p>
-      {logoUrl && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={logoUrl} alt="Lionsclub Voorschoten" className="h-[9cqw] w-auto object-contain" />
+    <div className="mt-auto flex items-center gap-[3cqw] border-t-[0.4cqw] border-neutral-200 pt-[2.5cqw]">
+      {hasCause ? (
+        <>
+          <div className="flex min-w-0 flex-1 items-center gap-[2.5cqw]">
+            <p className="w-[17cqw] shrink-0 text-[3cqw] leading-tight font-bold text-blue-800">
+              De opbrengst gaat naar
+            </p>
+            {info.causeLogoUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={info.causeLogoUrl} alt={info.causeName} className="h-[14cqw] w-auto min-w-0 object-contain" />
+            ) : (
+              <p className="text-[4.4cqw] leading-tight font-black">{info.causeName}</p>
+            )}
+          </div>
+          {info.causeQr && (
+            <div className="flex flex-col items-center">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={info.causeQr} alt={`QR-code naar ${info.causeSite}`} className="size-[12cqw]" />
+              <p className="text-[1.9cqw] leading-tight text-neutral-600">{info.causeSite}</p>
+            </div>
+          )}
+          {info.lionsLogoUrl && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={info.lionsLogoUrl} alt="Lionsclub Voorschoten" className="h-[9cqw] w-auto object-contain" />
+          )}
+        </>
+      ) : (
+        <>
+          <p className="flex-1 text-[3.2cqw] leading-tight font-bold text-blue-800">
+            Opbrengst: 100% voor goede doelen
+          </p>
+          {info.lionsLogoUrl && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={info.lionsLogoUrl} alt="Lionsclub Voorschoten" className="h-[9cqw] w-auto object-contain" />
+          )}
+        </>
       )}
     </div>
   );
@@ -110,8 +152,8 @@ function Photo({ p, size }: { p: PosterProduct; size: string }) {
 }
 
 /** Eén productgroep (bv. Oliebollen): grote foto's, prijs per stuk en de korting. */
-function GroupPoster({ poster, eventName, logoUrl }: { poster: Poster; eventName: string; logoUrl: string | null }) {
-  const size = poster.products.length > 1 ? "25cqw" : "30cqw";
+function GroupPoster({ poster, eventName, footer }: { poster: Poster; eventName: string; footer: FooterInfo }) {
+  const size = poster.products.length > 1 ? "22cqw" : "26cqw";
   return (
     <>
       <div className="-mx-[7cqw] -mt-[7cqw] mb-[3.5cqw] bg-blue-800 px-[7cqw] pt-[5cqw] pb-[3.5cqw] text-white">
@@ -137,21 +179,13 @@ function GroupPoster({ poster, eventName, logoUrl }: { poster: Poster; eventName
           <DiscountBlock group={poster.group} products={poster.products} />
         </div>
       )}
-      <Footer logoUrl={logoUrl} />
+      <Footer info={footer} />
     </>
   );
 }
 
 /** Alles op één poster: per product foto, naam en prijs, met de korting per groep. */
-function OverviewPoster({
-  posters,
-  eventName,
-  logoUrl,
-}: {
-  posters: Poster[];
-  eventName: string;
-  logoUrl: string | null;
-}) {
+function OverviewPoster({ posters, eventName, footer }: { posters: Poster[]; eventName: string; footer: FooterInfo }) {
   return (
     <>
       <div className="-mx-[7cqw] -mt-[7cqw] mb-[4cqw] bg-blue-800 px-[7cqw] pt-[6cqw] pb-[4cqw] text-white">
@@ -191,7 +225,7 @@ function OverviewPoster({
           );
         })}
       </div>
-      <Footer logoUrl={logoUrl} />
+      <Footer info={footer} />
     </>
   );
 }
@@ -237,7 +271,14 @@ export default async function PostersPage({
   }
   for (const p of products.filter((x) => !x.priceTierGroupId || !groups.some((g) => g.id === x.priceTierGroupId)))
     posters.push({ key: p.id, title: p.name, products: [p], group: null });
-  const logoUrl = event.domain ? `https://${event.domain}/brand/lions-voorschoten.png` : null;
+  const cause = await loadPosterCause(event);
+  const footer: FooterInfo = {
+    lionsLogoUrl: event.domain ? `https://${event.domain}/brand/lions-voorschoten.png` : null,
+    causeName: cause.name,
+    causeLogoUrl: cause.logoUrl || null,
+    causeQr: cause.url ? await qrCodeDataUrl(cause.url) : null,
+    causeSite: cause.url.replace(/^https?:\/\//i, "").replace(/\/$/, ""),
+  };
   const pageSize = size === "A3" ? { w: "297mm", h: "420mm" } : { w: "210mm", h: "297mm" };
 
   return (
@@ -257,14 +298,14 @@ export default async function PostersPage({
       {posters.map((p) => (
         <section key={p.key} className="poster">
           <div className="poster-inner">
-            <GroupPoster poster={p} eventName={event.name} logoUrl={logoUrl} />
+            <GroupPoster poster={p} eventName={event.name} footer={footer} />
           </div>
         </section>
       ))}
       {posters.length > 1 && (
         <section className="poster">
           <div className="poster-inner">
-            <OverviewPoster posters={posters} eventName={event.name} logoUrl={logoUrl} />
+            <OverviewPoster posters={posters} eventName={event.name} footer={footer} />
           </div>
         </section>
       )}

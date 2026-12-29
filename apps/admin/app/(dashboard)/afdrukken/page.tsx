@@ -10,6 +10,8 @@ import {
   slotLabel,
 } from "@lions/core";
 import { PackingForm } from "./packing-form";
+import { savePosterCauseAction } from "./actions";
+import { loadPosterCause } from "@/lib/poster-cause";
 import { requireStaffRole } from "@/lib/require-role";
 import { getSelectedEvent } from "@/lib/selected-event";
 import { EventTabs } from "@/lib/event-tabs";
@@ -89,6 +91,7 @@ export default async function PrintPage({ searchParams }: { searchParams: Promis
     loadPrintOrders(event, { filter: "all", includeDone: false }),
     ensurePickupSlots(event),
   ]);
+  const cause = await loadPosterCause(event);
   const slots = slotState.config.enabled ? slotState.slots.map((s) => slotLabel(s, slotState.config.minutes)) : [];
   const openContainers = containerSummary(open.flatMap((o) => o.boxes));
 
@@ -257,6 +260,39 @@ export default async function PrintPage({ searchParams }: { searchParams: Promis
             </label>
             <button type="submit" className={button}>
               Posters openen
+            </button>
+          </form>
+          <form action={savePosterCauseAction} className="mt-5 flex flex-col gap-3 border-t pt-4">
+            <input type="hidden" name="eventId" value={event.id} />
+            <p className="text-sm font-medium">Goed doel onderaan de posters</p>
+            <div className="grid gap-3 md:grid-cols-3">
+              <label className="flex flex-col gap-1 text-sm">
+                Naam
+                <input name="causeName" defaultValue={cause.name} maxLength={120} className={select} />
+              </label>
+              <label className="flex flex-col gap-1 text-sm">
+                Website (QR-code)
+                <input name="causeUrl" type="url" defaultValue={cause.url} placeholder="https://" className={select} />
+              </label>
+              <label className="flex flex-col gap-1 text-sm">
+                Logo (pad of https-adres)
+                <input
+                  name="causeLogoUrl"
+                  defaultValue={cause.logoUrl}
+                  pattern="(/|https://)\S*"
+                  placeholder="/goede-doelen/logo.png"
+                  className={select}
+                />
+              </label>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Leeg laten = geen goed doel op de poster. Zonder website komt er geen QR-code.
+            </p>
+            <button
+              type="submit"
+              className="inline-flex h-9 w-fit items-center rounded-md border px-4 text-sm font-medium hover:bg-muted"
+            >
+              Goed doel opslaan
             </button>
           </form>
         </CardContent>

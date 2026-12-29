@@ -12,6 +12,7 @@ import {
   type MixMode,
 } from "@lions/core";
 import { requireStaffRole } from "@/lib/require-role";
+import { cleanPosterCause, savePosterCause } from "@/lib/poster-cause";
 
 export interface PackingActionState {
   ok?: string;
@@ -59,4 +60,29 @@ export async function savePackingAction(_prev: PackingActionState, formData: For
   });
   revalidatePath("/afdrukken");
   return { ok: "Dozenindeling opgeslagen." };
+}
+
+/** Goed doel onderaan de prijsposters opslaan (naam, website voor de QR-code, logo). */
+export async function savePosterCauseAction(formData: FormData): Promise<void> {
+  const actor = await requireStaffRole(["ADMIN", "FINANCE"]);
+  const eventId = String(formData.get("eventId") ?? "");
+  const found = await prisma.event.findFirst({ where: { id: eventId, organizationId: actor.organizationId } });
+  const [event] = found ? await scopeEventsForActor(actor, [found]) : [];
+  if (!event) return;
+  const cause = cleanPosterCause({
+    name: String(formData.get("causeName") ?? ""),
+    url: String(formData.get("causeUrl") ?? ""),
+    logoUrl: String(formData.get("causeLogoUrl") ?? ""),
+  });
+  if (typeof cause === "string") throw new Error(cause);
+  await savePosterCause(event, cause);
+  await logAudit({
+    organizationId: actor.organizationId,
+    actorUserId: actor.id,
+    action: "poster_cause_updated",
+    entityType: "event",
+    entityId: event.id,
+    metadata: { ...cause },
+  });
+  revalidatePath("/afdrukken");
 }
