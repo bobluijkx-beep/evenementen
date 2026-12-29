@@ -211,10 +211,13 @@ export async function renderOrderEmail(
           day: "numeric",
           month: "long",
         });
+        // Zonder omringende <p>: de tekst staat in het template al binnen een alinea.
         pickupSlotSection = renderSystemPlaceholder(
           systemTemplates.afhaal_tijdslot,
           `${day}, ${slotLabel(start, config.minutes)}`,
-        );
+        )
+          .trim()
+          .replace(/^<p[^>]*>([\s\S]*)<\/p>$/i, "$1");
       }
     } catch (err) {
       console.error("Afhaal-tijdslot voor de bevestiging mislukt", err);
@@ -242,7 +245,10 @@ export async function renderOrderEmail(
         ? "Je hoeft niets op te halen: jouw donatie gaat rechtstreeks naar de goede doelen."
         : order.isDelivery
           ? `<strong>Wij bezorgen jouw bestelling op:</strong><br><br>${deliveryLines(order).map(escapeHtml).join("<br>")}`
-          : escapeHtml(readEventSite(order.event.site).pickupInfo).split("\n").join("<br>"),
+          : pickupSlotSection && !templateHasSlot
+            ? // Met een tijdslot vervangt de tijdslottekst de algemene afhaalinformatie (die zegt grotendeels hetzelfde).
+              pickupSlotSection
+            : escapeHtml(readEventSite(order.event.site).pickupInfo).split("\n").join("<br>"),
       bezorgadres: order.isDelivery ? deliveryLines(order).map(escapeHtml).join("<br>") : "",
       // Titel en instructie van het afhaal-/bezorgblok: vanzelf de juiste variant per bestelling.
       afhaal_titel: donationOnly ? "Jouw donatie" : order.isDelivery ? "Bezorgen" : "Afhalen",
@@ -250,7 +256,7 @@ export async function renderOrderEmail(
         ? ""
         : order.isDelivery
           ? systemTemplates.bezorg_instructie
-          : (templateHasSlot ? "" : pickupSlotSection) + systemTemplates.afhaal_instructie,
+          : systemTemplates.afhaal_instructie,
       afhaal_tijdslot: pickupSlotSection,
       telefoon: escapeHtml(order.buyerPhone ?? ""),
       totaalbedrag: `€${(order.totalCents / 100).toFixed(2).replace(".", ",")}`,

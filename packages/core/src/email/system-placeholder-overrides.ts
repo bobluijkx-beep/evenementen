@@ -69,9 +69,9 @@ export const SYSTEM_PLACEHOLDER_DEFS: SystemPlaceholderDef[] = [
     label: "Afhaal-tijdslot ({{afhaal_tijdslot}})",
     hasValue: true,
     defaultTemplate:
-      "<p><strong>Jouw tijdslot voor het afhalen: {{waarde}} uur.</strong> Zo voorkomen we lange rijen bij de kraam. Lukt het niet op dat moment? Kom dan gerust op een ander moment binnen de afhaaltijden.</p>",
+      "<strong>Jouw tijdslot voor het afhalen: {{waarde}} uur.</strong> Zo voorkomen we lange rijen bij de kraam. Lukt het niet op dat moment? Kom dan gerust op een ander moment binnen de afhaaltijden.",
     helpText:
-      '{{waarde}} wordt bv. "donderdag 31 december, 12:30–13:00". Alleen bij afhaalbestellingen met een tijdslot (admin → Tijdslots afhalen). Staat {{afhaal_tijdslot}} niet in het template, dan komt dit vanzelf vóór de instructie bij afhalen.',
+      '{{waarde}} wordt bv. "donderdag 31 december, 12:30–13:00". Alleen bij afhaalbestellingen met een tijdslot (admin → Tijdslots afhalen). Staat {{afhaal_tijdslot}} niet in het template, dan komt dit vanzelf in plaats van de algemene afhaalinformatie ({{afhaalinfo}}).',
   },
   {
     key: "bezorg_instructie",
