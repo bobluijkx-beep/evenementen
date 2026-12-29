@@ -2,10 +2,12 @@ import { Card, CardContent, CardHeader, CardTitle } from "@lions/ui";
 import {
   MIX_MODES,
   containerSummary,
+  ensurePickupSlots,
   loadPackingOptions,
   loadPackingRules,
   loadPrintOrders,
   prisma,
+  slotLabel,
 } from "@lions/core";
 import { PackingForm } from "./packing-form";
 import { requireStaffRole } from "@/lib/require-role";
@@ -51,6 +53,23 @@ function FilterChoice() {
   );
 }
 
+function SlotChoice({ slots }: { slots: string[] }) {
+  if (slots.length === 0) return null;
+  return (
+    <label className="flex flex-col gap-1 text-sm">
+      Tijdslot (afhalen)
+      <select name="slot" defaultValue="" className={select}>
+        <option value="">Alle tijdslots</option>
+        {slots.map((s) => (
+          <option key={s} value={s}>
+            {s} uur
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 /** Overzicht van de afdruklijsten; elke lijst opent in een nieuw tabblad, klaar om af te drukken. */
 export default async function PrintPage({ searchParams }: { searchParams: Promise<{ eventId?: string }> }) {
   const actor = await requireStaffRole(["ADMIN", "FINANCE"]);
@@ -64,11 +83,13 @@ export default async function PrintPage({ searchParams }: { searchParams: Promis
     prisma.order.count({ where: { ...where, isDelivery: true, pickedUpAt: null } }),
   ]);
   const base = `/afdrukken/${event.id}`;
-  const [rules, packingOptions, open] = await Promise.all([
+  const [rules, packingOptions, open, slotState] = await Promise.all([
     loadPackingRules(event),
     loadPackingOptions(event),
     loadPrintOrders(event, { filter: "all", includeDone: false }),
+    ensurePickupSlots(event),
   ]);
+  const slots = slotState.config.enabled ? slotState.slots.map((s) => slotLabel(s, slotState.config.minutes)) : [];
   const openContainers = containerSummary(open.flatMap((o) => o.boxes));
 
   return (
@@ -78,7 +99,7 @@ export default async function PrintPage({ searchParams }: { searchParams: Promis
         {event.name}: {pickup} afhaalbestellingen, {delivery} bezorgingen ({deliveryOpen} nog niet bezorgd). Alleen
         betaalde, actieve bestellingen; donaties staan er niet op. Elke lijst opent in een nieuw tabblad.
       </p>
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-4">
         <Card>
           <CardHeader>
             <CardTitle>Bezorgroute</CardTitle>
@@ -97,6 +118,25 @@ export default async function PrintPage({ searchParams }: { searchParams: Promis
             </form>
           </CardContent>
         </Card>
+        {slots.length > 0 && (
+          <Card>
+            <CardHeader>
+              <CardTitle>Afhaallijst per tijdslot</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <form action={`${base}/tijdslots`} target="_blank" className="flex flex-col gap-3">
+                <p className="text-sm text-muted-foreground">
+                  Per tijdslot een A4 met de afhaalbestellingen (naam, producten, dozen/zakken, afvinken) en onderaan
+                  het totaal aantal dozen en zakken van dat slot. Op de laatste pagina het overzicht van alle slots.
+                </p>
+                <DoneChoice label="Ook al afgehaalde bestellingen" />
+                <button type="submit" className={button}>
+                  Afhaallijst openen
+                </button>
+              </form>
+            </CardContent>
+          </Card>
+        )}
         <Card>
           <CardHeader>
             <CardTitle>Pakbonnen</CardTitle>
@@ -108,6 +148,7 @@ export default async function PrintPage({ searchParams }: { searchParams: Promis
                 &quot;ingepakt door&quot;.
               </p>
               <FilterChoice />
+              <SlotChoice slots={slots} />
               <label className="flex flex-col gap-1 text-sm">
                 Per A4
                 <select name="per" defaultValue="2" className={select}>
@@ -134,6 +175,7 @@ export default async function PrintPage({ searchParams }: { searchParams: Promis
                 bij afhalen of aan de deur kunt scannen met de scanner-app.
               </p>
               <FilterChoice />
+              <SlotChoice slots={slots} />
               <label className="flex flex-col gap-1 text-sm">
                 Etiketvel
                 <select name="format" defaultValue="a4-8" className={select}>

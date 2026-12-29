@@ -7,7 +7,15 @@ import {
   signPickupToken,
 } from "@lions/core";
 import { PrintBar } from "../../print-bar";
-import { backHref, loadPrintEvent, printedAt, readOptions, sortForPacking, type PrintSearch } from "../../shared";
+import {
+  backHref,
+  loadPrintEvent,
+  onlySlot,
+  printedAt,
+  readOptions,
+  sortForPacking,
+  type PrintSearch,
+} from "../../shared";
 
 export const metadata = { title: "Pakbonnen" };
 export const dynamic = "force-dynamic";
@@ -22,9 +30,9 @@ export default async function PackingSlipsPage({
 }) {
   const { eventId } = await params;
   const event = await loadPrintEvent(eventId);
-  const { filter, mode, includeDone, one } = readOptions(await searchParams);
+  const { filter, mode, includeDone, slot, one } = readOptions(await searchParams);
   const perPage = one("per") === "1" ? 1 : 2;
-  const orders = await loadPrintOrders(event, { filter, includeDone });
+  const orders = onlySlot(await loadPrintOrders(event, { filter, includeDone }), slot);
   const { stopOf } = await buildDeliveryRoute(event, orders, mode);
   const sorted = sortForPacking(orders, stopOf);
   const slips = await Promise.all(sorted.map(async (o) => ({ o, qr: await qrCodeDataUrl(signPickupToken(o.id)) })));
@@ -40,7 +48,7 @@ export default async function PackingSlipsPage({
         @media screen { .slip { border: 1px solid #ddd; margin-bottom: 8px; background: white; } }
       `}</style>
       <PrintBar
-        title={`Pakbonnen — ${event.name} (${slips.length})`}
+        title={`Pakbonnen — ${event.name}${slot ? ` · tijdslot ${slot}` : ""} (${slips.length})`}
         backHref={backHref(event.id)}
         tip={`Zet in het afdrukvenster de marges op "Geen" en de schaal op 100%. ${perPage === 2 ? "Twee pakbonnen per A4: knip langs de stippellijn." : "Eén pakbon per A4."} Afhalen staat op tijdslot en naam, bezorgen in de volgorde van de route.`}
       />

@@ -4,6 +4,7 @@ import {
   backHref,
   boxLabels,
   loadPrintEvent,
+  onlySlot,
   readOptions,
   readRollSize,
   sortForPacking,
@@ -61,7 +62,7 @@ export default async function LabelsPage({
 }) {
   const { eventId } = await params;
   const event = await loadPrintEvent(eventId);
-  const { filter, mode, includeDone, one } = readOptions(await searchParams);
+  const { filter, mode, includeDone, slot, one } = readOptions(await searchParams);
   const roll = readRollSize(one);
   const withQr = one("qr") === "1";
   const isRoll = one("format") === "rol";
@@ -81,7 +82,7 @@ export default async function LabelsPage({
       }
     : FORMATS[formatKey];
   const small = f.h < 50;
-  const orders = await loadPrintOrders(event, { filter, includeDone });
+  const orders = onlySlot(await loadPrintOrders(event, { filter, includeDone }), slot);
   const { stopOf } = await buildDeliveryRoute(event, orders, mode);
   const sorted = sortForPacking(orders, stopOf);
   const qrOf = new Map(

@@ -28,7 +28,9 @@ export function readOptions(sp: Record<string, string | string[] | undefined>) {
   const filter: PrintFilter = one("filter") === "pickup" ? "pickup" : one("filter") === "delivery" ? "delivery" : "all";
   const mode: RouteMode = one("route") === "nearFar" ? "nearFar" : "loop";
   const includeDone = one("done") === "1";
-  return { filter, mode, includeDone, one };
+  // Eén afhaal-tijdslot (bv. "10:30–11:00"); leeg = alle bestellingen.
+  const slot = one("slot")?.trim() || null;
+  return { filter, mode, includeDone, slot, one };
 }
 
 export const ROUTE_LABEL: Record<RouteMode, string> = {
@@ -58,6 +60,11 @@ export function sortForPacking(orders: PrintOrder[], stopOf: Map<string, number>
       (a, b) => (stopOf.get(a.id) ?? 1e9) - (stopOf.get(b.id) ?? 1e9) || a.buyerName.localeCompare(b.buyerName, "nl"),
     );
   return [...pickup, ...delivery];
+}
+
+/** Alleen de bestellingen van één afhaal-tijdslot (bezorgingen hebben geen slot en vallen dan weg). */
+export function onlySlot(orders: PrintOrder[], slot: string | null): PrintOrder[] {
+  return slot ? orders.filter((o) => o.slot === slot) : orders;
 }
 
 export function backHref(eventId: string) {

@@ -8,7 +8,7 @@ import {
   zplLabels,
 } from "@lions/core";
 import { requireStaffRole } from "@/lib/require-role";
-import { PRINT_ROLES, boxLabels, readOptions, readRollSize, sortForPacking } from "../../../shared";
+import { PRINT_ROLES, boxLabels, onlySlot, readOptions, readRollSize, sortForPacking } from "../../../shared";
 
 /** Alle etiketten als ZPL-bestand voor een Zebra-labelprinter (rol), in dezelfde volgorde als de etikettenpagina. */
 export async function GET(request: NextRequest, { params }: { params: Promise<{ eventId: string }> }) {
@@ -19,10 +19,10 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   if (!event) return new NextResponse("Niet gevonden", { status: 404 });
 
   const sp = Object.fromEntries(request.nextUrl.searchParams.entries());
-  const { filter, mode, includeDone, one } = readOptions(sp);
+  const { filter, mode, includeDone, slot, one } = readOptions(sp);
   const size = readRollSize(one);
   const withQr = one("qr") === "1";
-  const orders = await loadPrintOrders(event, { filter, includeDone });
+  const orders = onlySlot(await loadPrintOrders(event, { filter, includeDone }), slot);
   const { stopOf } = await buildDeliveryRoute(event, orders, mode);
   const zpl = zplLabels(
     boxLabels(sortForPacking(orders, stopOf)).map(({ o, box, contents }) => ({
