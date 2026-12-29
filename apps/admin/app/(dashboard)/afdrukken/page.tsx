@@ -240,6 +240,29 @@ export default async function PrintPage({ searchParams }: { searchParams: Promis
       </div>
       <Card>
         <CardHeader>
+          <CardTitle>Prijsposters voor de kraam</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <form action={`${base}/posters`} target="_blank" className="flex flex-wrap items-end gap-3">
+            <p className="w-full text-sm text-muted-foreground">
+              Per productgroep een poster (bv. Oliebollen, Appelbeignets) met de productfoto&apos;s, de prijs per stuk
+              en de korting, plus één prijslijst met alles. Prijzen, kortingen en foto&apos;s komen uit Producten.
+            </p>
+            <label className="flex flex-col gap-1 text-sm">
+              Formaat
+              <select name="size" defaultValue="A4" className={select}>
+                <option value="A4">A4</option>
+                <option value="A3">A3</option>
+              </select>
+            </label>
+            <button type="submit" className={button}>
+              Posters openen
+            </button>
+          </form>
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
           <CardTitle>Dozen</CardTitle>
         </CardHeader>
         <CardContent className="grid gap-4 lg:grid-cols-2">
