@@ -220,6 +220,7 @@ model Event {
   pages                     EventPage[]
   stallStaff                StallStaff[]
   stallSales                StallSale[]
+  cashEntries               CashEntry[]
   campaignLinks             CampaignLink[]
   forecastConfig            ForecastConfig?
   forecastOrderMoments      ForecastOrderMoment[]
@@ -820,19 +821,51 @@ model AuditLog {
 // kraamverkoop) via een persoonlijke QR-code met `token` (apps/scanner/app/m/[token]). Uitzetten
 // (isActive) of een nieuwe code maken trekt de oude code direct in.
 model StallStaff {
-  id        String      @id @default(cuid())
-  eventId   String
-  event     Event       @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  name      String
-  token     String      @unique
-  isActive  Boolean     @default(true)
+  id            String      @id @default(cuid())
+  eventId       String
+  event         Event       @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  name          String
+  token         String      @unique
+  isActive      Boolean     @default(true)
   /// Dagen in de kraam, als "YYYY-MM-DD" (admin → Verkopers); leeg = nog niet ingedeeld.
-  days      String[]    @default([])
-  sales     StallSale[]
-  createdAt DateTime    @default(now())
+  days          String[]    @default([])
+  /// Mag in de kraam-app de kas bijhouden (wisselgeld, afromen, eindtelling); alleen admin zet dit aan.
+  canManageCash Boolean     @default(false)
+  sales         StallSale[]
+  cashEntries   CashEntry[]
+  createdAt     DateTime    @default(now())
 
   @@index([eventId])
   @@map("stall_staff")
+}
+
+enum CashEntryKind {
+  OPENING // wisselgeld bij de start van de dag
+  SKIM // afgeroomd (uit de kas gehaald)
+  CLOSING // eindtelling aan het eind van de dag
+}
+
+// Kasboek van de kraam, per dag (Nederlandse tijd). Regels worden nooit verwijderd: ongedaan maken
+// zet voidedAt + reden. Bij wisselgeld en eindtelling telt de laatste niet-ongedane regel van die dag.
+model CashEntry {
+  id           String        @id @default(cuid())
+  eventId      String
+  event        Event         @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  /// "YYYY-MM-DD" (Nederlandse tijd)
+  day          String
+  kind         CashEntryKind
+  amountCents  Int
+  note         String?
+  staffId      String?
+  staff        StallStaff?   @relation(fields: [staffId], references: [id], onDelete: SetNull)
+  staffName    String
+  createdAt    DateTime      @default(now())
+  voidedAt     DateTime?
+  voidReason   String?
+  voidedByName String?
+
+  @@index([eventId, day])
+  @@map("cash_entries")
 }
 
 enum StallPaymentMethod {

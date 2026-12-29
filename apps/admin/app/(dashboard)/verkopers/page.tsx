@@ -81,6 +81,7 @@ export default async function SellersPage({ searchParams }: { searchParams: Prom
                   <div className="flex items-center gap-2">
                     <span className="font-medium">{s.name}</span>
                     {!s.isActive && <Badge variant="secondary">Uitgezet</Badge>}
+                    {s.canManageCash && <Badge>Kasbeheer</Badge>}
                     {s.days
                       .filter((d) => days.some((x) => x.value === d))
                       .map((d) => (
@@ -107,7 +108,14 @@ export default async function SellersPage({ searchParams }: { searchParams: Prom
                   </div>
                 </div>
                 <StaffSettingsDialog
-                  staff={{ id: s.id, name: s.name, isActive: s.isActive, days: s.days, sales: s._count.sales }}
+                  staff={{
+                    id: s.id,
+                    name: s.name,
+                    isActive: s.isActive,
+                    days: s.days,
+                    sales: s._count.sales,
+                    canManageCash: s.canManageCash,
+                  }}
                   days={days}
                 />
               </div>

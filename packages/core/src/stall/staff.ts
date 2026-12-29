@@ -17,7 +17,19 @@ export async function findStaffByToken(token: string | undefined | null) {
   if (!token || token.length < 20 || token.length > 100) return null;
   const staff = await prisma.stallStaff.findUnique({
     where: { token },
-    include: { event: { select: { id: true, name: true, organizationId: true, isVisible: true, theme: true } } },
+    include: {
+      event: {
+        select: {
+          id: true,
+          name: true,
+          organizationId: true,
+          isVisible: true,
+          theme: true,
+          startsAt: true,
+          endsAt: true,
+        },
+      },
+    },
   });
   if (!staff || !staff.isActive) return null;
   return staff;

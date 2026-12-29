@@ -20,6 +20,7 @@ import {
   ChefHat,
   Printer,
   Clock,
+  Wallet,
   type LucideIcon,
 } from "lucide-react";
 import type { UserRole } from "@lions/db";
@@ -45,6 +46,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/afdrukken", label: "Afdrukken", icon: Printer, roles: ["ADMIN", "FINANCE"] },
   { href: "/tijdslots", label: "Tijdslots afhalen", icon: Clock, roles: ["ADMIN", "FINANCE"] },
   { href: "/kraamverkopen", label: "Kraamverkopen", icon: Store, roles: ["ADMIN", "FINANCE"] },
+  { href: "/kasbeheer", label: "Kasbeheer", icon: Wallet, roles: ["ADMIN"] },
   {
     href: "/voorspelling",
     label: "Voorspelling & bakker",

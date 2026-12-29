@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ScanLine, ShoppingBasket } from "lucide-react";
+import { ScanLine, ShoppingBasket, Wallet } from "lucide-react";
 import { Button } from "@lions/ui";
 import { getScannerActor } from "@/lib/actor";
 import { signOut, staffSignOut } from "./actions/auth";
@@ -40,6 +40,16 @@ export default async function StartPage() {
         <p className="rounded-2xl border border-border p-4 text-center text-sm text-muted-foreground">
           De kraamverkoop opent via de persoonlijke QR-code van een verkoper (admin → Verkopers).
         </p>
+      )}
+      {actor.kind === "staff" && actor.staff.canManageCash && (
+        <Link
+          href="/kas"
+          className="flex items-center justify-center gap-3 rounded-3xl border-2 border-primary p-4 text-xl font-bold active:scale-[0.99]"
+        >
+          <Wallet aria-hidden className="size-8" />
+          Kas
+          <span className="text-sm font-normal text-muted-foreground">wisselgeld, afromen, eindtelling</span>
+        </Link>
       )}
       <Link
         href="/scan"

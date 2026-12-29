@@ -97,14 +97,15 @@ export async function updateStaff(_prev: StaffSettingsState, formData: FormData)
   const allowed = new Set(eventDays(staff.event).map((d) => d.value));
   const days = [...new Set(formData.getAll("days").map(String))].filter((d) => allowed.has(d)).sort();
   const isActive = formData.get("isActive") === "1";
-  await prisma.stallStaff.update({ where: { id: staff.id }, data: { name, days, isActive } });
+  const canManageCash = formData.get("canManageCash") === "1";
+  await prisma.stallStaff.update({ where: { id: staff.id }, data: { name, days, isActive, canManageCash } });
   await logAudit({
     organizationId: actor.organizationId,
     actorUserId: actor.id,
     action: "stall_staff_updated",
     entityType: "stall_staff",
     entityId: staff.id,
-    metadata: { name, previousName: staff.name, days, isActive },
+    metadata: { name, previousName: staff.name, days, isActive, canManageCash },
   });
   revalidatePath("/verkopers");
   return { savedAt: Date.now() };

@@ -11,6 +11,7 @@ interface Staff {
   isActive: boolean;
   days: string[];
   sales: number;
+  canManageCash: boolean;
 }
 
 /** Instellingen van één verkoper in een venster: naam, aan/uit, dagen in de kraam, nieuwe QR-code, verwijderen. */
@@ -49,6 +50,21 @@ export function StaffSettingsDialog({ staff, days }: { staff: Staff; days: Event
               Bepaalt op welke QR-lijst per dag deze verkoper komt. De QR-code zelf werkt elke dag.
             </p>
           </fieldset>
+          <label className="flex items-start gap-2 text-sm">
+            <input
+              type="checkbox"
+              name="canManageCash"
+              value="1"
+              defaultChecked={staff.canManageCash}
+              className="mt-1"
+            />
+            <span>
+              Kasbeheer
+              <span className="block text-xs text-muted-foreground">
+                Mag in de kraam-app wisselgeld, afromen en de eindtelling invullen.
+              </span>
+            </span>
+          </label>
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" name="isActive" value="1" defaultChecked={staff.isActive} />
             Actief (uitgezet = de QR-code werkt niet meer)
