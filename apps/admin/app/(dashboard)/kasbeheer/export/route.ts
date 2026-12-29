@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { loadCashDay, prisma, scopeEventsForActor } from "@lions/core";
+import { CASH_DENOMINATIONS_CENTS, denominationLabel, loadCashDay, prisma, scopeEventsForActor } from "@lions/core";
 import { requireStaffRole } from "@/lib/require-role";
 import { eventDays } from "@/lib/event-days";
 
@@ -19,7 +19,18 @@ export async function GET(request: NextRequest) {
   if (!event) return new NextResponse("Niet gevonden", { status: 404 });
 
   const rows: string[][] = [
-    ["Dag", "Tijd", "Soort", "Bedrag", "Door", "Notitie", "Telt mee", "Ongedaan door", "Reden"],
+    [
+      "Dag",
+      "Tijd",
+      "Soort",
+      "Bedrag",
+      "Door",
+      "Notitie",
+      "Telt mee",
+      "Ongedaan door",
+      "Reden",
+      ...CASH_DENOMINATIONS_CENTS.map((d) => `Aantal € ${denominationLabel(d)}`),
+    ],
   ];
   const summary: string[][] = [
     ["Dag", "Wisselgeld start", "Contant verkocht", "Afgeroomd", "Verwacht in de kas", "Eindtelling", "Verschil"],
@@ -47,6 +58,7 @@ export async function GET(request: NextRequest) {
         s.countedIds.includes(e.id) ? "ja" : "nee",
         text(e.voidedByName),
         text(e.voidReason),
+        ...CASH_DENOMINATIONS_CENTS.map((d) => String(e.denominations?.[String(d)] ?? "")),
       ]);
     }
   }

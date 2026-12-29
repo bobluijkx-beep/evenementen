@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { parseCashAmount, summarizeCashDay, type CashEntryLike } from "./cash-summary";
+import {
+  cleanDenominationCounts,
+  denominationLabel,
+  denominationTotalCents,
+  describeDenominations,
+  parseCashAmount,
+  summarizeCashDay,
+  type CashEntryLike,
+} from "./cash-summary";
 
 const e = (
   id: string,
@@ -59,4 +67,25 @@ describe("parseCashAmount", () => {
   it.each(["", "abc", "-5", "1,234", "12,345", "99999999"])("%s is ongeldig", (input) =>
     expect(parseCashAmount(input)).toBeNull(),
   );
+});
+
+describe("coupures", () => {
+  it("telt aantallen per soort op tot een bedrag", () => {
+    const counts = cleanDenominationCounts({ "5": 3, "50": 4, "200": 2, "1000": 5, "10000": 1 });
+    expect(counts).not.toBeNull();
+    expect(denominationTotalCents(counts!)).toBe(15 + 200 + 400 + 5000 + 10000);
+  });
+  it("laat lege en nul-aantallen weg en weigert onbekende soorten of halve aantallen", () => {
+    expect(cleanDenominationCounts({ "5": 0, "100": 2 })).toEqual({ "100": 2 });
+    expect(cleanDenominationCounts({ "25": 1 })).toBeNull();
+    expect(cleanDenominationCounts({ "100": 1.5 })).toBeNull();
+    expect(cleanDenominationCounts({ "100": -1 })).toBeNull();
+    expect(cleanDenominationCounts([1, 2])).toBeNull();
+  });
+  it("labels en opsomming", () => {
+    expect(denominationLabel(5)).toBe("0,05");
+    expect(denominationLabel(50)).toBe("0,50");
+    expect(denominationLabel(200)).toBe("2");
+    expect(describeDenominations({ "50": 4, "5000": 2 })).toBe("2× 50 · 4× 0,50");
+  });
 });

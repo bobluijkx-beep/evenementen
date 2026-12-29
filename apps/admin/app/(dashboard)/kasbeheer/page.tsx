@@ -1,10 +1,12 @@
 import Link from "next/link";
-import { loadCashDay, prisma } from "@lions/core";
+import { describeDenominations, loadCashDay, prisma } from "@lions/core";
 import { Badge, Card, CardContent, CardHeader, CardTitle, buttonVariants } from "@lions/ui";
 import { requireStaffRole } from "@/lib/require-role";
 import { getSelectedEvent } from "@/lib/selected-event";
 import { EventTabs } from "@/lib/event-tabs";
 import { eventDays } from "@/lib/event-days";
+import { ConfirmSubmitButton } from "../campagnes/link-forms";
+import { clearCashAction } from "./actions";
 
 const euro = (c: number) =>
   `€ ${(c / 100).toLocaleString("nl-NL", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -12,9 +14,13 @@ const KIND_LABEL = { OPENING: "Wisselgeld start", SKIM: "Afgeroomd", CLOSING: "E
 
 /** Kas van de kraam per dag: wat verkopers met "Kasbeheer" in de kraam-app invullen (wisselgeld,
  * afromen, eindtelling) naast de contante kraamverkopen. Alleen lezen; invoeren gebeurt in de kraam-app. */
-export default async function KasbeheerPage({ searchParams }: { searchParams: Promise<{ eventId?: string }> }) {
+export default async function KasbeheerPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ eventId?: string; gewist?: string }>;
+}) {
   const actor = await requireStaffRole(["ADMIN"]);
-  const { eventId } = await searchParams;
+  const { eventId, gewist } = await searchParams;
   const { events, selected: event } = await getSelectedEvent(actor, eventId);
   if (!event) return <p className="text-sm text-muted-foreground">Er is geen actief evenement.</p>;
 
@@ -27,6 +33,8 @@ export default async function KasbeheerPage({ searchParams }: { searchParams: Pr
       select: { name: true },
     }),
   ]);
+
+  const totalEntries = cashDays.reduce((n, c) => n + c.entries.length, 0);
 
   return (
     <div className="flex flex-col gap-4">
@@ -44,6 +52,12 @@ export default async function KasbeheerPage({ searchParams }: { searchParams: Pr
           Exporteren (CSV)
         </Link>
       </div>
+
+      {gewist !== undefined && (
+        <p className="rounded-md border border-green-300 bg-green-50 p-3 text-sm text-green-900">
+          {gewist === "1" ? "1 kasregel" : `${Number(gewist) || 0} kasregels`} gewist.
+        </p>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-2">
         {cashDays.map((c, i) => {
@@ -118,6 +132,11 @@ export default async function KasbeheerPage({ searchParams }: { searchParams: Pr
                             <td className="py-1 pl-3">
                               {e.staffName}
                               {e.note ? ` · ${e.note}` : ""}
+                              {e.denominations && Object.keys(e.denominations).length > 0 && (
+                                <span className="block text-xs text-muted-foreground">
+                                  {describeDenominations(e.denominations)}
+                                </span>
+                              )}
                               {e.voidedAt && (
                                 <span className="block text-xs text-red-700">
                                   Ongedaan door {e.voidedByName}: {e.voidReason}
@@ -132,11 +151,45 @@ export default async function KasbeheerPage({ searchParams }: { searchParams: Pr
                 ) : (
                   <p className="text-sm text-muted-foreground">Nog niets ingevuld.</p>
                 )}
+                {c.entries.length > 0 && (
+                  <form action={clearCashAction} className="border-t pt-3">
+                    <input type="hidden" name="eventId" value={event.id} />
+                    <input type="hidden" name="day" value={c.day} />
+                    <ConfirmSubmitButton
+                      label="Kas van deze dag leegmaken (test)"
+                      question={`Alle ${c.entries.length} kasregels van ${days[i].label} definitief wissen? Dit kan niet ongedaan worden gemaakt. De kraamverkopen zelf blijven staan.`}
+                      variant="destructive"
+                    />
+                  </form>
+                )}
               </CardContent>
             </Card>
           );
         })}
       </div>
+
+      {totalEntries > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Testgegevens wissen</CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-3 text-sm">
+            <p className="text-muted-foreground">
+              Heb je het kasboek uitgeprobeerd? Hiermee wis je alle {totalEntries} kasregels van {event.name} (alle
+              dagen) definitief. Testverkopen in de kassa staan los hiervan: zet die op inactief bij Kraamverkopen,
+              anders tellen ze mee als &ldquo;contant verkocht&rdquo;.
+            </p>
+            <form action={clearCashAction}>
+              <input type="hidden" name="eventId" value={event.id} />
+              <ConfirmSubmitButton
+                label="Hele kasboek leegmaken"
+                question={`Alle ${totalEntries} kasregels van ${event.name} definitief wissen (alle dagen)? Dit kan niet ongedaan worden gemaakt.`}
+                variant="destructive"
+              />
+            </form>
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }

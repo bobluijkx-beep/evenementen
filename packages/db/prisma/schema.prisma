@@ -848,21 +848,23 @@ enum CashEntryKind {
 // Kasboek van de kraam, per dag (Nederlandse tijd). Regels worden nooit verwijderd: ongedaan maken
 // zet voidedAt + reden. Bij wisselgeld en eindtelling telt de laatste niet-ongedane regel van die dag.
 model CashEntry {
-  id           String        @id @default(cuid())
-  eventId      String
-  event        Event         @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  id            String        @id @default(cuid())
+  eventId       String
+  event         Event         @relation(fields: [eventId], references: [id], onDelete: Cascade)
   /// "YYYY-MM-DD" (Nederlandse tijd)
-  day          String
-  kind         CashEntryKind
-  amountCents  Int
-  note         String?
-  staffId      String?
-  staff        StallStaff?   @relation(fields: [staffId], references: [id], onDelete: SetNull)
-  staffName    String
-  createdAt    DateTime      @default(now())
-  voidedAt     DateTime?
-  voidReason   String?
-  voidedByName String?
+  day           String
+  kind          CashEntryKind
+  amountCents   Int
+  /// Aantallen per munt-/biljetsoort (sleutel = centen, bv. {"50": 4, "1000": 2}); amountCents is hun som.
+  denominations Json?
+  note          String?
+  staffId       String?
+  staff         StallStaff?   @relation(fields: [staffId], references: [id], onDelete: SetNull)
+  staffName     String
+  createdAt     DateTime      @default(now())
+  voidedAt      DateTime?
+  voidReason    String?
+  voidedByName  String?
 
   @@index([eventId, day])
   @@map("cash_entries")

@@ -2,7 +2,13 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { parseCashAmount, type CashSummary } from "@lions/core/stall/cash-summary";
+import {
+  CASH_DENOMINATIONS_CENTS,
+  denominationLabel,
+  describeDenominations,
+  type CashSummary,
+  type DenominationCounts,
+} from "@lions/core/stall/cash-summary";
 
 type Kind = "OPENING" | "SKIM" | "CLOSING";
 
@@ -10,6 +16,7 @@ interface Entry {
   id: string;
   kind: Kind;
   amountCents: number;
+  denominations: DenominationCounts | null;
   note: string | null;
   staffName: string;
   createdAt: string;
@@ -40,7 +47,8 @@ export function KasClient({ staffName, eventName }: { staffName: string; eventNa
   const [data, setData] = useState<CashData | null>(null);
   const [day, setDay] = useState<string | null>(null);
   const [form, setForm] = useState<Kind | null>(null);
-  const [amount, setAmount] = useState("");
+  /** Aantal per munt-/biljetsoort zoals getypt (sleutel = centen). */
+  const [counts, setCounts] = useState<Record<string, string>>({});
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -72,24 +80,24 @@ export function KasClient({ staffName, eventName }: { staffName: string; eventNa
 
   function open(kind: Kind) {
     setForm(kind);
-    setAmount("");
+    setCounts({});
     setNote("");
     setError(null);
   }
 
   async function save() {
     if (!form || !day) return;
-    const cents = parseCashAmount(amount);
-    if (cents === null || (form === "SKIM" && cents === 0)) {
-      setError("Vul een geldig bedrag in, bv. 150 of 12,50.");
+    if (formCents === 0 && form === "SKIM") {
+      setError("Vul in hoeveel je van elke munt en elk biljet uit de kas haalt.");
       return;
     }
+    if (formCents === 0 && !window.confirm("Alles staat op 0. Wil je € 0,00 opslaan?")) return;
     setBusy(true);
     try {
       const res = await fetch("/api/stall/cash", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ day, kind: form, amountCents: cents, note }),
+        body: JSON.stringify({ day, kind: form, denominations: countsToSend, note }),
       });
       const json = await res.json();
       if (!json.ok) throw new Error(json.error ?? "Opslaan mislukt.");
@@ -123,6 +131,15 @@ export function KasClient({ staffName, eventName }: { staffName: string; eventNa
       setBusy(false);
     }
   }
+
+  const countsToSend: DenominationCounts = Object.fromEntries(
+    Object.entries(counts)
+      .map(([k, v]) => [k, Number(v)] as const)
+      .filter(([, n]) => Number.isInteger(n) && n > 0),
+  );
+  const formCents = Object.entries(countsToSend).reduce((sum, [k, n]) => sum + Number(k) * n, 0);
+  const coins = CASH_DENOMINATIONS_CENTS.filter((d) => d < 500);
+  const notes = CASH_DENOMINATIONS_CENTS.filter((d) => d >= 500);
 
   const s = data?.summary;
   const diff = s?.differenceCents ?? null;
@@ -244,17 +261,43 @@ export function KasClient({ staffName, eventName }: { staffName: string; eventNa
                 : "Eindtelling: wat zit er nu in de kas?"}
             {day ? ` · ${dayLabel(day)}` : ""}
           </h2>
-          <label className="flex flex-col gap-1 text-sm">
-            Bedrag in euro
-            <input
-              autoFocus
-              inputMode="decimal"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              placeholder="bv. 150 of 12,50"
-              className="h-12 rounded-xl border border-border bg-background px-3 text-xl tabular-nums"
-            />
-          </label>
+          <p className="text-sm text-muted-foreground">
+            Vul per munt en biljet het aantal in; het bedrag wordt vanzelf opgeteld.
+          </p>
+          <div className="grid grid-cols-2 gap-x-4">
+            {[
+              { title: "Munten", list: coins },
+              { title: "Biljetten", list: notes },
+            ].map((group) => (
+              <div key={group.title} className="flex flex-col gap-1.5">
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{group.title}</p>
+                {group.list.map((d) => {
+                  const key = String(d);
+                  return (
+                    <label key={key} className="grid grid-cols-[3.25rem_1fr] items-center gap-2 text-sm tabular-nums">
+                      <span className="text-right font-semibold">€ {denominationLabel(d)}</span>
+                      <input
+                        inputMode="numeric"
+                        pattern="[0-9]*"
+                        aria-label={`Aantal van € ${denominationLabel(d)}`}
+                        value={counts[key] ?? ""}
+                        onChange={(e) => {
+                          const v = e.target.value.replace(/\D/g, "").slice(0, 5);
+                          setCounts((c) => ({ ...c, [key]: v }));
+                        }}
+                        placeholder="0"
+                        className="h-11 w-full min-w-0 rounded-lg border border-border bg-background px-2 text-center text-lg"
+                      />
+                    </label>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
+          <p className="flex items-baseline justify-between rounded-xl bg-muted px-3 py-2 text-lg font-bold tabular-nums">
+            <span>Totaal</span>
+            <span>{euro(formCents)}</span>
+          </p>
           <label className="flex flex-col gap-1 text-sm">
             Notitie (optioneel)
             <input
@@ -307,6 +350,9 @@ export function KasClient({ staffName, eventName }: { staffName: string; eventNa
                     {superseded && <span className="ml-2 text-xs font-normal text-muted-foreground">vervangen</span>}
                   </p>
                   <p className="text-xs text-muted-foreground">
+                    {e.denominations && Object.keys(e.denominations).length > 0 && (
+                      <span className="block">{describeDenominations(e.denominations)}</span>
+                    )}
                     {timeLabel(e.createdAt)} · {e.staffName}
                     {e.note ? ` · ${e.note}` : ""}
                   </p>

@@ -2,7 +2,7 @@ import "server-only";
 import type { CashEntryKind } from "@lions/db";
 import { prisma } from "../db";
 import { parseAmsterdamDatetimeLocal } from "../utils/datetime";
-import { summarizeCashDay, type CashSummary } from "./cash-summary";
+import { summarizeCashDay, type CashSummary, type DenominationCounts } from "./cash-summary";
 
 /* Kasboek van de kraam (CashEntry), per dag in Nederlandse tijd. Alleen verkopers met
  * StallStaff.canManageCash (en admins in de admin) mogen erbij; dat controleren de routes. */
@@ -33,6 +33,7 @@ export interface CashDay {
     id: string;
     kind: CashEntryKind;
     amountCents: number;
+    denominations: DenominationCounts | null;
     note: string | null;
     staffName: string;
     createdAt: Date;
@@ -54,6 +55,7 @@ export async function loadCashDay(eventId: string, day: string): Promise<CashDay
         id: true,
         kind: true,
         amountCents: true,
+        denominations: true,
         note: true,
         staffName: true,
         createdAt: true,
@@ -67,7 +69,8 @@ export async function loadCashDay(eventId: string, day: string): Promise<CashDay
       _sum: { totalCents: true },
     }),
   ]);
-  return { day, entries, summary: summarizeCashDay(entries, cash._sum.totalCents ?? 0) };
+  const rows = entries.map((e) => ({ ...e, denominations: (e.denominations as DenominationCounts | null) ?? null }));
+  return { day, entries: rows, summary: summarizeCashDay(rows, cash._sum.totalCents ?? 0) };
 }
 
 export async function addCashEntry(input: {
@@ -75,6 +78,7 @@ export async function addCashEntry(input: {
   day: string;
   kind: CashEntryKind;
   amountCents: number;
+  denominations: DenominationCounts;
   note: string | null;
   staffId: string | null;
   staffName: string;
@@ -91,4 +95,10 @@ export async function voidCashEntry(eventId: string, id: string, reason: string,
     where: { id },
     data: { voidedAt: new Date(), voidReason: reason, voidedByName: byName },
   });
+}
+
+/** Testgegevens wissen (admin): alle kasregels van een evenement, of alleen van één dag. Definitief. */
+export async function clearCashEntries(eventId: string, day: string | null): Promise<number> {
+  const { count } = await prisma.cashEntry.deleteMany({ where: { eventId, ...(day ? { day } : {}) } });
+  return count;
 }

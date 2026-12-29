@@ -63,3 +63,43 @@ export function parseCashAmount(input: string): number | null {
   const cents = Math.round(Number(s) * 100);
   return Number.isFinite(cents) && cents <= 10_000_000 ? cents : null;
 }
+
+/** Munten en biljetten (in centen) waarmee de kas geteld wordt, van klein naar groot. */
+export const CASH_DENOMINATIONS_CENTS = [5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000] as const;
+
+/** Aantallen per munt-/biljetsoort, sleutel = waarde in centen ("5", "10", … "10000"). */
+export type DenominationCounts = Record<string, number>;
+
+const MAX_COUNT = 100_000;
+
+/** "0,05" / "1" / "20": label van een munt- of biljetsoort. */
+export function denominationLabel(cents: number): string {
+  return cents < 100 ? `0,${String(cents).padStart(2, "0")}` : String(cents / 100);
+}
+
+/** Alleen bekende soorten met een geheel aantal 1..MAX; null bij een ongeldig aantal. */
+export function cleanDenominationCounts(input: unknown): DenominationCounts | null {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return null;
+  const out: DenominationCounts = {};
+  for (const [key, value] of Object.entries(input as Record<string, unknown>)) {
+    if (!CASH_DENOMINATIONS_CENTS.some((d) => String(d) === key)) return null;
+    if (value === 0 || value === null || value === undefined || value === "") continue;
+    if (typeof value !== "number" || !Number.isInteger(value) || value < 0 || value > MAX_COUNT) return null;
+    out[key] = value;
+  }
+  return out;
+}
+
+export function denominationTotalCents(counts: DenominationCounts): number {
+  return Object.entries(counts).reduce((sum, [cents, n]) => sum + Number(cents) * n, 0);
+}
+
+/** Korte opsomming voor lijsten, groot naar klein: "2× 50 · 3× 10 · 4× 0,50". */
+export function describeDenominations(counts: DenominationCounts | null | undefined): string {
+  if (!counts) return "";
+  return [...CASH_DENOMINATIONS_CENTS]
+    .reverse()
+    .filter((d) => (counts[String(d)] ?? 0) > 0)
+    .map((d) => `${counts[String(d)]}× ${denominationLabel(d)}`)
+    .join(" · ");
+}

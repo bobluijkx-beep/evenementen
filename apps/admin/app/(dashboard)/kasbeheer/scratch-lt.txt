@@ -1,0 +1,59 @@
+• turbo 2.10.6
+
+   • Packages in scope: @lions/admin, @lions/core, @lions/scanner, @lions/web
+   • Running lint, typecheck in 4 packages
+   • Remote caching disabled
+
+@lions/admin:typecheck: cache miss, executing 44d774d65ec82ad2
+@lions/scanner:lint: cache miss, executing e6a9e721367398e3
+@lions/admin:lint: cache miss, executing b401f9dc22c29a3a
+@lions/web:lint: cache miss, executing b407342fb80bc947
+@lions/web:typecheck: cache miss, executing 45433dbe7c3c9fee
+@lions/scanner:typecheck: cache miss, executing bbee384f8bd5e09c
+@lions/admin:typecheck: 
+@lions/admin:typecheck: > @lions/admin@0.0.0 typecheck C:\Users\luijk\OneDrive\Bureaublad\claude code\lions_feest\apps\admin
+@lions/admin:typecheck: > tsc --noEmit
+@lions/admin:typecheck: 
+@lions/scanner:lint: 
+@lions/scanner:lint: > @lions/scanner@0.0.0 lint C:\Users\luijk\OneDrive\Bureaublad\claude code\lions_feest\apps\scanner
+@lions/scanner:lint: > next lint
+@lions/scanner:lint: 
+@lions/admin:lint: 
+@lions/admin:lint: > @lions/admin@0.0.0 lint C:\Users\luijk\OneDrive\Bureaublad\claude code\lions_feest\apps\admin
+@lions/admin:lint: > next lint
+@lions/admin:lint: 
+@lions/web:lint: 
+@lions/web:lint: > @lions/web@0.0.0 lint C:\Users\luijk\OneDrive\Bureaublad\claude code\lions_feest\apps\web
+@lions/web:lint: > next lint
+@lions/web:lint: 
+@lions/web:typecheck: 
+@lions/web:typecheck: > @lions/web@0.0.0 typecheck C:\Users\luijk\OneDrive\Bureaublad\claude code\lions_feest\apps\web
+@lions/web:typecheck: > tsc --noEmit
+@lions/web:typecheck: 
+@lions/scanner:typecheck: 
+@lions/scanner:typecheck: > @lions/scanner@0.0.0 typecheck C:\Users\luijk\OneDrive\Bureaublad\claude code\lions_feest\apps\scanner
+@lions/scanner:typecheck: > tsc --noEmit
+@lions/scanner:typecheck: 
+@lions/scanner:lint: `next lint` is deprecated and will be removed in Next.js 16.
+@lions/scanner:lint: For new projects, use create-next-app to choose your preferred linter.
+@lions/scanner:lint: For existing projects, migrate to the ESLint CLI:
+@lions/scanner:lint: npx @next/codemod@canary next-lint-to-eslint-cli .
+@lions/scanner:lint: 
+@lions/admin:lint: `next lint` is deprecated and will be removed in Next.js 16.
+@lions/admin:lint: For new projects, use create-next-app to choose your preferred linter.
+@lions/admin:lint: For existing projects, migrate to the ESLint CLI:
+@lions/admin:lint: npx @next/codemod@canary next-lint-to-eslint-cli .
+@lions/admin:lint: 
+@lions/web:lint: `next lint` is deprecated and will be removed in Next.js 16.
+@lions/web:lint: For new projects, use create-next-app to choose your preferred linter.
+@lions/web:lint: For existing projects, migrate to the ESLint CLI:
+@lions/web:lint: npx @next/codemod@canary next-lint-to-eslint-cli .
+@lions/web:lint: 
+@lions/web:lint: ✔ No ESLint warnings or errors
+@lions/admin:lint: ✔ No ESLint warnings or errors
+@lions/scanner:lint: ✔ No ESLint warnings or errors
+
+ Tasks:    6 successful, 6 total
+Cached:    0 cached, 6 total
+  Time:    19.009s 
+

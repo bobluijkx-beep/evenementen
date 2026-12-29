@@ -1,5 +1,13 @@
 import { NextResponse } from "next/server";
-import { addCashEntry, amsterdamToday, eventCashDays, loadCashDay, logAudit } from "@lions/core";
+import {
+  addCashEntry,
+  amsterdamToday,
+  cleanDenominationCounts,
+  denominationTotalCents,
+  eventCashDays,
+  loadCashDay,
+  logAudit,
+} from "@lions/core";
 import { getCashActor } from "@/lib/cash-actor";
 
 export const dynamic = "force-dynamic";
@@ -43,13 +51,15 @@ export async function POST(request: Request) {
   const body = (await request.json().catch(() => null)) as {
     day?: unknown;
     kind?: unknown;
-    amountCents?: unknown;
+    denominations?: unknown;
     note?: unknown;
   } | null;
   const days = eventCashDays(staff.event);
   const day = typeof body?.day === "string" && days.includes(body.day) ? body.day : null;
   const kind = KINDS.includes(body?.kind as Kind) ? (body!.kind as Kind) : null;
-  const amountCents = typeof body?.amountCents === "number" ? body.amountCents : NaN;
+  // Het bedrag rekent de server zelf uit de aantallen per munt-/biljetsoort.
+  const denominations = cleanDenominationCounts(body?.denominations);
+  const amountCents = denominations ? denominationTotalCents(denominations) : NaN;
   const note = typeof body?.note === "string" ? body.note.trim().slice(0, 200) || null : null;
   if (!day) return NextResponse.json({ ok: false, error: "Kies een dag van het evenement." }, { status: 400 });
   if (!kind) return NextResponse.json({ ok: false, error: "Onbekend soort regel." }, { status: 400 });
@@ -59,13 +69,14 @@ export async function POST(request: Request) {
     amountCents > MAX_CENTS ||
     (kind === "SKIM" && amountCents === 0)
   )
-    return NextResponse.json({ ok: false, error: "Vul een geldig bedrag in." }, { status: 400 });
+    return NextResponse.json({ ok: false, error: "Vul de aantallen per munt en biljet in." }, { status: 400 });
 
   const entry = await addCashEntry({
     eventId: staff.eventId,
     day,
     kind,
     amountCents,
+    denominations: denominations!,
     note,
     staffId: staff.id,
     staffName: staff.name,
@@ -76,7 +87,7 @@ export async function POST(request: Request) {
     action: "cash_entry_added",
     entityType: "cash_entry",
     entityId: entry.id,
-    metadata: { day, kind, amountCents, note, staffName: staff.name },
+    metadata: { day, kind, amountCents, denominations, note, staffName: staff.name },
   });
   return NextResponse.json({ ok: true, id: entry.id });
 }
