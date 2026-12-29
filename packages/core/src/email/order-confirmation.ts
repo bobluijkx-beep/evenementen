@@ -18,6 +18,8 @@ import { readEventThemeAssets } from "../utils/event-theme";
 import { readEventSite } from "../utils/event-site";
 import { generatePickupPdf, shortOrderNumber } from "../orders/pickup";
 import { formatAddressLines } from "../utils/address";
+import { pickupSlotForOrder, loadPickupSlotConfig } from "../pickup-slots/service";
+import { slotLabel } from "../pickup-slots/slots";
 
 export type OrderWithRelations = {
   id: string;
@@ -194,6 +196,32 @@ export async function renderOrderEmail(
   // Alleen een donatie: niets op te halen of te bezorgen.
   const donationOnly = order.items.length > 0 && order.items.every((item) => item.product.kind === "DONATION");
 
+  // Afhaal-tijdslot (admin → Tijdslots afhalen): wijst zo nodig nu een slot toe. Best-effort: lukt het
+  // niet, dan gaat de bevestiging gewoon zonder tijdslot.
+  let pickupSlotSection = "";
+  if (type === "ORDER_CONFIRMATION" && !order.isDelivery && !donationOnly) {
+    const slotEvent = { id: order.eventId, organizationId: order.event.organizationId };
+    try {
+      const config = await loadPickupSlotConfig(slotEvent);
+      const start = config.enabled ? await pickupSlotForOrder(slotEvent, order.id) : null;
+      if (start) {
+        const day = start.toLocaleDateString("nl-NL", {
+          timeZone: "Europe/Amsterdam",
+          weekday: "long",
+          day: "numeric",
+          month: "long",
+        });
+        pickupSlotSection = renderSystemPlaceholder(
+          systemTemplates.afhaal_tijdslot,
+          `${day}, ${slotLabel(start, config.minutes)}`,
+        );
+      }
+    } catch (err) {
+      console.error("Afhaal-tijdslot voor de bevestiging mislukt", err);
+    }
+  }
+  const templateHasSlot = `${template.subject}${template.bodyHtml}`.includes("{{afhaal_tijdslot}}");
+
   return renderWithLayout({
     layoutHtml,
     content: template,
@@ -222,7 +250,8 @@ export async function renderOrderEmail(
         ? ""
         : order.isDelivery
           ? systemTemplates.bezorg_instructie
-          : systemTemplates.afhaal_instructie,
+          : (templateHasSlot ? "" : pickupSlotSection) + systemTemplates.afhaal_instructie,
+      afhaal_tijdslot: pickupSlotSection,
       telefoon: escapeHtml(order.buyerPhone ?? ""),
       totaalbedrag: `€${(order.totalCents / 100).toFixed(2).replace(".", ",")}`,
       aantal_tickets: String(order.tickets.length),

@@ -251,7 +251,10 @@ export function OrderDetailDialog({ orderId }: { orderId: string }) {
             {detail.tickets.length === 0 && detail.status === "PAID" && (
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border p-3">
                 <div className="text-sm">
-                  <p className="font-medium">{detail.isDelivery ? "Bezorgen" : "Afhalen"}</p>
+                  <p className="font-medium">
+                    {detail.isDelivery ? "Bezorgen" : "Afhalen"}
+                    {detail.pickupSlot && <span className="tabular-nums"> · tijdslot {detail.pickupSlot}</span>}
+                  </p>
                   <p className="text-muted-foreground">
                     {detail.pickedUpAt
                       ? `${detail.isDelivery ? "Bezorgd" : "Afgehaald"} op ${fmtDateTime(detail.pickedUpAt)}${detail.pickedUpBy ? ` (${detail.pickedUpBy})` : ""}`

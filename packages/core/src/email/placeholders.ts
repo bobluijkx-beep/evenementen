@@ -12,6 +12,7 @@ export const ORDER_TEMPLATE_PLACEHOLDERS = [
   "afhaalinfo",
   "afhaal_titel",
   "afhaal_instructie",
+  "afhaal_tijdslot",
   "bezorgadres",
   "telefoon",
   "aantal_tickets",

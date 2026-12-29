@@ -51,6 +51,8 @@ export interface OrderRow {
   pickedUpAt: Date | null;
   buyerPhone?: string | null;
   isDelivery?: boolean;
+  /** Afhaal-tijdslot, bv. "10:30–11:00" (admin → Tijdslots). */
+  slot?: string | null;
 }
 
 /** Gedeeld door /orders (mode="active") en /orders/inactief (mode="inactive") — zelfde
@@ -175,6 +177,11 @@ export function OrdersTable({
               ) : (
                 <TableCell className="text-sm">
                   {orderSummary(order.items)}
+                  {order.slot && (
+                    <Badge variant="outline" className="ml-2 tabular-nums">
+                      Afhalen {order.slot}
+                    </Badge>
+                  )}
                   {order.isDelivery && (
                     <Badge variant="outline" className="ml-2">
                       Bezorgen

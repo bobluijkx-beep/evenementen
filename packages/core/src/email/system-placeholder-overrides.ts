@@ -9,7 +9,8 @@ export interface SystemPlaceholderDef {
     | "songverzoek"
     | "afhaal_instructie"
     | "bezorg_instructie"
-    | "donatie_bedankje";
+    | "donatie_bedankje"
+    | "afhaal_tijdslot";
   label: string;
   /** Of het template het {{waarde}}-token gebruikt om de berekende waarde in te voegen
    * (locatie/merchandise) — tickets_sectie heeft geen losse waarde, is puur aan/uit. */
@@ -62,6 +63,15 @@ export const SYSTEM_PLACEHOLDER_DEFS: SystemPlaceholderDef[] = [
     defaultTemplate: "Neem het afhaalbewijs uit de bijlage mee (op jouw telefoon of geprint): we scannen de QR-code.",
     helpText:
       "Staat op de plek van {{afhaal_instructie}} als de koper voor afhalen koos. Bij bezorgen komt daar de tekst hieronder te staan.",
+  },
+  {
+    key: "afhaal_tijdslot",
+    label: "Afhaal-tijdslot ({{afhaal_tijdslot}})",
+    hasValue: true,
+    defaultTemplate:
+      "<p><strong>Jouw tijdslot voor het afhalen: {{waarde}} uur.</strong> Zo voorkomen we lange rijen bij de kraam. Lukt het niet op dat moment? Kom dan gerust op een ander moment binnen de afhaaltijden.</p>",
+    helpText:
+      '{{waarde}} wordt bv. "donderdag 31 december, 12:30–13:00". Alleen bij afhaalbestellingen met een tijdslot (admin → Tijdslots afhalen). Staat {{afhaal_tijdslot}} niet in het template, dan komt dit vanzelf vóór de instructie bij afhalen.',
   },
   {
     key: "bezorg_instructie",

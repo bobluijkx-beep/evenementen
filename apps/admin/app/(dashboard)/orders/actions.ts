@@ -13,6 +13,8 @@ import {
   sendCancelledEmail,
   logAudit,
   formatAddressLines,
+  loadPickupSlotConfig,
+  slotLabel,
 } from "@lions/core";
 import type { EmailTemplateType, OrderStatus } from "@lions/db";
 import { requireStaffRole } from "@/lib/require-role";
@@ -370,6 +372,8 @@ export interface OrderDetail {
   tickets: { id: string; qrToken: string; status: string; checkedInAt: string | null }[];
   pickedUpAt: string | null;
   pickedUpBy: string | null;
+  /** Afhaal-tijdslot, bv. "10:30–11:00" (admin → Tijdslots); null = geen. */
+  pickupSlot: string | null;
   otherOrders: {
     id: string;
     status: string;
@@ -392,9 +396,13 @@ export async function getOrderDetail(orderId: string): Promise<OrderDetail | nul
       event: true,
       items: { include: { product: true, bundle: true } },
       tickets: { include: { checkIns: true } },
+      pickupSlot: true,
     },
   });
   if (!order) return null;
+  const slotConfig = order.pickupSlot && !order.isDelivery ? await loadPickupSlotConfig(order.event) : null;
+  const pickupSlot =
+    order.pickupSlot && slotConfig?.enabled ? slotLabel(order.pickupSlot.slotStart, slotConfig.minutes) : null;
 
   const [otherOrdersRaw, optOut] = await Promise.all([
     prisma.order.findMany({
@@ -435,6 +443,7 @@ export async function getOrderDetail(orderId: string): Promise<OrderDetail | nul
     updatedAt: order.updatedAt.toISOString(),
     pickedUpAt: order.pickedUpAt?.toISOString() ?? null,
     pickedUpBy: order.pickedUpBy,
+    pickupSlot,
     event: {
       id: order.event.id,
       name: order.event.name,
