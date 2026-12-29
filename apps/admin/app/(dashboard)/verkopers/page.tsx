@@ -5,7 +5,9 @@ import { requireStaffRole } from "@/lib/require-role";
 import { getSelectedEvent } from "@/lib/selected-event";
 import { EventTabs } from "@/lib/event-tabs";
 import { CopyButton } from "../campagnes/link-forms";
-import { addStaff, deleteStaff, renewStaffCode, toggleStaff } from "./actions";
+import { eventDays } from "@/lib/event-days";
+import { addStaff } from "./actions";
+import { StaffSettingsDialog } from "./staff-settings-dialog";
 
 /** Verkopers van een evenement: elk een persoonlijke QR-code waarmee de scanner-app (scannen +
  * kraamverkoop) op hun naam opent, zonder account. */
@@ -20,6 +22,10 @@ export default async function SellersPage({ searchParams }: { searchParams: Prom
     orderBy: [{ isActive: "desc" }, { name: "asc" }],
     include: { _count: { select: { sales: { where: { voidedAt: null } } } } },
   });
+  const days = eventDays(event);
+  const active = staff.filter((s) => s.isActive);
+  const unplanned = active.filter((s) => !s.days.some((d) => days.some((x) => x.value === d))).length;
+  const qrBase = `/verkopers-qr/${event.id}`;
 
   return (
     <div className="flex flex-col gap-4">
@@ -29,10 +35,37 @@ export default async function SellersPage({ searchParams }: { searchParams: Prom
           Verkopers van {event.name}. Iedere verkoper opent de app met zijn eigen QR-code; elke verkoop en scan staat op
           zijn naam.
         </p>
-        <Link href={`/verkopers-qr/${event.id}`} target="_blank" className={buttonVariants({ size: "sm" })}>
-          QR-lijst afdrukken
-        </Link>
       </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>QR-lijsten afdrukken</CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-3">
+          <div className="flex flex-wrap gap-2">
+            {days.map((d) => {
+              const n = active.filter((s) => s.days.includes(d.value)).length;
+              return (
+                <Link
+                  key={d.value}
+                  href={`${qrBase}?day=${d.value}`}
+                  target="_blank"
+                  className={buttonVariants({ size: "sm" })}
+                >
+                  {d.label} ({n})
+                </Link>
+              );
+            })}
+            <Link href={qrBase} target="_blank" className={buttonVariants({ size: "sm", variant: "outline" })}>
+              Alle actieve verkopers ({active.length})
+            </Link>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Per dag staan alleen de actieve verkopers die op die dag zijn ingedeeld (via Instellingen bij de verkoper).
+            {unplanned > 0 ? ` Nog niet ingedeeld: ${unplanned} ${unplanned === 1 ? "verkoper" : "verkopers"}.` : ""}
+          </p>
+        </CardContent>
+      </Card>
 
       <Card>
         <CardContent className="flex flex-col gap-2 p-4">
@@ -48,6 +81,16 @@ export default async function SellersPage({ searchParams }: { searchParams: Prom
                   <div className="flex items-center gap-2">
                     <span className="font-medium">{s.name}</span>
                     {!s.isActive && <Badge variant="secondary">Uitgezet</Badge>}
+                    {s.days
+                      .filter((d) => days.some((x) => x.value === d))
+                      .map((d) => (
+                        <Badge key={d} variant="outline">
+                          {days.find((x) => x.value === d)!.short}
+                        </Badge>
+                      ))}
+                    {s.isActive && days.length > 0 && !s.days.some((d) => days.some((x) => x.value === d)) && (
+                      <span className="text-xs text-amber-700">nog geen dag</span>
+                    )}
                     <span className="text-xs text-muted-foreground">{s._count.sales} kraamverkopen</span>
                   </div>
                   <div className="flex min-w-0 items-center gap-2">
@@ -63,31 +106,10 @@ export default async function SellersPage({ searchParams }: { searchParams: Prom
                     <CopyButton text={loginUrl} />
                   </div>
                 </div>
-                <div className="flex flex-wrap gap-2">
-                  <form action={toggleStaff}>
-                    <input type="hidden" name="staffId" value={s.id} />
-                    <Button type="submit" variant="outline" size="sm">
-                      {s.isActive ? "Uitzetten" : "Weer aanzetten"}
-                    </Button>
-                  </form>
-                  <form action={renewStaffCode}>
-                    <input type="hidden" name="staffId" value={s.id} />
-                    <Button type="submit" variant="outline" size="sm" title="De oude QR-code werkt daarna niet meer">
-                      Nieuwe QR-code
-                    </Button>
-                  </form>
-                  <form action={deleteStaff}>
-                    <input type="hidden" name="staffId" value={s.id} />
-                    <Button
-                      type="submit"
-                      variant="ghost"
-                      size="sm"
-                      title="Met verkopen op zijn naam wordt de verkoper uitgezet"
-                    >
-                      Verwijderen
-                    </Button>
-                  </form>
-                </div>
+                <StaffSettingsDialog
+                  staff={{ id: s.id, name: s.name, isActive: s.isActive, days: s.days, sales: s._count.sales }}
+                  days={days}
+                />
               </div>
             );
           })}

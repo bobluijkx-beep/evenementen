@@ -826,6 +826,8 @@ model StallStaff {
   name      String
   token     String      @unique
   isActive  Boolean     @default(true)
+  /// Dagen in de kraam, als "YYYY-MM-DD" (admin → Verkopers); leeg = nog niet ingedeeld.
+  days      String[]    @default([])
   sales     StallSale[]
   createdAt DateTime    @default(now())
 

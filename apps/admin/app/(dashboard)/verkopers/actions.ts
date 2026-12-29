@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { prisma, logAudit, scopeEventsForActor, generateStaffToken, type AppUser } from "@lions/core";
 import { requireStaffRole } from "@/lib/require-role";
+import { eventDays } from "@/lib/event-days";
 
 async function editableEvent(actor: AppUser, eventId: string) {
   const event = await prisma.event.findFirst({ where: { id: eventId, organizationId: actor.organizationId } });
@@ -76,4 +77,35 @@ export async function deleteStaff(formData: FormData): Promise<void> {
     await prisma.stallStaff.delete({ where: { id: staff.id } });
   }
   revalidatePath("/verkopers");
+}
+
+export interface StaffSettingsState {
+  error?: string;
+  /** Tijdstip van de laatste geslaagde opslag (sluit het venster). */
+  savedAt?: number;
+}
+
+/** Instellingen van één verkoper (venster op Verkopers): naam, actief en de dagen in de kraam. */
+export async function updateStaff(_prev: StaffSettingsState, formData: FormData): Promise<StaffSettingsState> {
+  const actor = await requireStaffRole(["ADMIN"]);
+  const staff = await staffOfOrg(actor, String(formData.get("staffId") ?? ""));
+  if (!staff || !(await editableEvent(actor, staff.eventId))) return { error: "Verkoper niet gevonden." };
+  const name = String(formData.get("name") ?? "")
+    .trim()
+    .slice(0, 80);
+  if (!name) return { error: "Vul een naam in." };
+  const allowed = new Set(eventDays(staff.event).map((d) => d.value));
+  const days = [...new Set(formData.getAll("days").map(String))].filter((d) => allowed.has(d)).sort();
+  const isActive = formData.get("isActive") === "1";
+  await prisma.stallStaff.update({ where: { id: staff.id }, data: { name, days, isActive } });
+  await logAudit({
+    organizationId: actor.organizationId,
+    actorUserId: actor.id,
+    action: "stall_staff_updated",
+    entityType: "stall_staff",
+    entityId: staff.id,
+    metadata: { name, previousName: staff.name, days, isActive },
+  });
+  revalidatePath("/verkopers");
+  return { savedAt: Date.now() };
 }
