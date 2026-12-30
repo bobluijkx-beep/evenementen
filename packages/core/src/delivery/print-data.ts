@@ -16,7 +16,7 @@ import {
   type PackingOptions,
   type PackingRule,
 } from "./boxes";
-import { planRoute, type GeoPoint, type PlannedRoute, type RouteMode } from "./route";
+import { planDriverRoutes, type GeoPoint, type PlannedRoute, type RouteMode } from "./route";
 
 /* Gegevens voor de afdrukpagina's (admin → Afdrukken): bezorgroute, pakbonnen en etiketten. Adressen worden
  * omgezet naar coördinaten via PDOK (Kadaster, alleen postcode + huisnummer, geen namen), met cache. */
@@ -254,23 +254,37 @@ export async function routeStart(event: Pick<Event, "id" | "organizationId" | "v
 
 export interface DeliveryRoute {
   start: { label: string; point: GeoPoint } | null;
-  route: PlannedRoute<PrintOrder> | null;
-  /** Stopnummer per bestelling. */
+  /** Eén route per chauffeur (bij 1 chauffeur precies één). */
+  routes: PlannedRoute<PrintOrder>[];
+  /** Adressen zonder coördinaten: zelf inplannen. */
+  unlocated: PrintOrder[];
+  /** Volgorde over alle chauffeurs heen (chauffeur 1 eerst), voor het sorteren van pakbonnen/etiketten. */
   stopOf: Map<string, number>;
+  /** Tekst voor op het etiket: "stop 3" of bij meer chauffeurs "chauffeur 2 · stop 3". */
+  stopLabel: Map<string, string>;
   error: string | null;
 }
 
 /** Route langs de bezorgadressen van deze bestellingen (afhaalbestellingen tellen niet mee). */
+const emptyRoute: Omit<DeliveryRoute, "error"> = {
+  start: null,
+  routes: [],
+  unlocated: [],
+  stopOf: new Map(),
+  stopLabel: new Map(),
+};
+
 export async function buildDeliveryRoute(
   event: Pick<Event, "id" | "organizationId" | "venue">,
   orders: PrintOrder[],
   mode: RouteMode,
+  drivers = 1,
 ): Promise<DeliveryRoute> {
   const deliveries = orders.filter((o) => o.isDelivery);
   try {
     const start = await routeStart(event);
     if (!start) {
-      return { start: null, route: null, stopOf: new Map(), error: "Geen adres van de verkooplocatie gevonden." };
+      return { ...emptyRoute, error: "Geen adres van de verkooplocatie gevonden." };
     }
     // Met een paar tegelijk opzoeken (vriendelijk voor PDOK, en snel genoeg).
     const points: (GeoPoint | null)[] = new Array(deliveries.length).fill(null);
@@ -287,17 +301,25 @@ export async function buildDeliveryRoute(
         }
       }),
     );
-    const route = planRoute(
+    const { routes, unlocated } = planDriverRoutes(
       start.point,
       deliveries.map((o, i) => ({ item: o, point: points[i] })),
       mode,
+      drivers,
     );
-    return { start, route, stopOf: new Map(route.stops.map((s) => [s.item.id, s.stop])), error: null };
+    const stopOf = new Map<string, number>();
+    const stopLabel = new Map<string, string>();
+    let seq = 0;
+    routes.forEach((r, d) => {
+      for (const s of r.stops) {
+        stopOf.set(s.item.id, ++seq);
+        stopLabel.set(s.item.id, routes.length > 1 ? `chauffeur ${d + 1} · stop ${s.stop}` : `stop ${s.stop}`);
+      }
+    });
+    return { start, routes, unlocated, stopOf, stopLabel, error: null };
   } catch (err) {
     return {
-      start: null,
-      route: null,
-      stopOf: new Map(),
+      ...emptyRoute,
       error: `Route berekenen mislukt: ${err instanceof Error ? err.message : String(err)}`,
     };
   }

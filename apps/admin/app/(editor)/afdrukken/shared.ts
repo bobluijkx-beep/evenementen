@@ -2,6 +2,7 @@ import "server-only";
 import { notFound } from "next/navigation";
 import {
   boxContents,
+  MAX_DRIVERS,
   prisma,
   scopeEventsForActor,
   type PrintFilter,
@@ -28,9 +29,11 @@ export function readOptions(sp: Record<string, string | string[] | undefined>) {
   const filter: PrintFilter = one("filter") === "pickup" ? "pickup" : one("filter") === "delivery" ? "delivery" : "all";
   const mode: RouteMode = one("route") === "nearFar" ? "nearFar" : "loop";
   const includeDone = one("done") === "1";
+  // Aantal chauffeurs (1–MAX_DRIVERS): ieder een eigen deel van de bezorgroute.
+  const drivers = Math.min(MAX_DRIVERS, Math.max(1, Math.floor(Number(one("chauffeurs") ?? "1")) || 1));
   // Eén afhaal-tijdslot (bv. "10:30–11:00"); leeg = alle bestellingen.
   const slot = one("slot")?.trim() || null;
-  return { filter, mode, includeDone, slot, one };
+  return { filter, mode, includeDone, drivers, slot, one };
 }
 
 export const ROUTE_LABEL: Record<RouteMode, string> = {

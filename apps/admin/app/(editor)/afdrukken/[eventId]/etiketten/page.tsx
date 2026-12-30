@@ -62,7 +62,7 @@ export default async function LabelsPage({
 }) {
   const { eventId } = await params;
   const event = await loadPrintEvent(eventId);
-  const { filter, mode, includeDone, slot, one } = readOptions(await searchParams);
+  const { filter, mode, includeDone, slot, one, drivers } = readOptions(await searchParams);
   const roll = readRollSize(one);
   const withQr = one("qr") === "1";
   const isRoll = one("format") === "rol";
@@ -83,7 +83,7 @@ export default async function LabelsPage({
     : FORMATS[formatKey];
   const small = f.h < 50;
   const orders = onlySlot(await loadPrintOrders(event, { filter, includeDone }), slot);
-  const { stopOf } = await buildDeliveryRoute(event, orders, mode);
+  const { stopOf, stopLabel } = await buildDeliveryRoute(event, orders, mode, drivers);
   const sorted = sortForPacking(orders, stopOf);
   const qrOf = new Map(
     await Promise.all(
@@ -140,7 +140,7 @@ export default async function LabelsPage({
       {sheets.map((sheet, s) => (
         <div key={s} className="sheet">
           {sheet.map(({ o, qr, box, contents, key }) => {
-            const stop = stopOf.get(o.id);
+            const stop = stopLabel.get(o.id);
             return (
               <div key={key} className="label flex gap-2">
                 <div className="flex min-w-0 flex-1 flex-col">
@@ -153,7 +153,7 @@ export default async function LabelsPage({
                     <p className={`shrink-0 font-bold leading-tight ${small ? "text-base" : "text-xl"}`}>{box}</p>
                   </div>
                   <p className={`font-bold ${small ? "text-xs" : "text-sm"}`}>
-                    {o.isDelivery ? `BEZORGEN · stop ${stop ?? "?"}` : o.slot ? `AFHALEN ${o.slot}` : "AFHALEN"}
+                    {o.isDelivery ? `BEZORGEN · ${stop ?? "stop ?"}` : o.slot ? `AFHALEN ${o.slot}` : "AFHALEN"}
                     <span className="font-normal text-neutral-600"> · {o.number}</span>
                   </p>
                   {o.isDelivery && !small && (

@@ -19,15 +19,15 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   if (!event) return new NextResponse("Niet gevonden", { status: 404 });
 
   const sp = Object.fromEntries(request.nextUrl.searchParams.entries());
-  const { filter, mode, includeDone, slot, one } = readOptions(sp);
+  const { filter, mode, includeDone, drivers, slot, one } = readOptions(sp);
   const size = readRollSize(one);
   const withQr = one("qr") === "1";
   const orders = onlySlot(await loadPrintOrders(event, { filter, includeDone }), slot);
-  const { stopOf } = await buildDeliveryRoute(event, orders, mode);
+  const { stopOf, stopLabel } = await buildDeliveryRoute(event, orders, mode, drivers);
   const zpl = zplLabels(
     boxLabels(sortForPacking(orders, stopOf)).map(({ o, box, contents }) => ({
       name: o.buyerName,
-      kind: o.isDelivery ? `BEZORGEN · stop ${stopOf.get(o.id) ?? "?"}` : o.slot ? `AFHALEN ${o.slot}` : "AFHALEN",
+      kind: o.isDelivery ? `BEZORGEN · ${stopLabel.get(o.id) ?? "stop ?"}` : o.slot ? `AFHALEN ${o.slot}` : "AFHALEN",
       number: o.number,
       addressLines: o.addressLines,
       contents,

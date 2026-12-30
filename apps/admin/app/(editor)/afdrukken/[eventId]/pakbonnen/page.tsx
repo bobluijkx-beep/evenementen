@@ -30,10 +30,10 @@ export default async function PackingSlipsPage({
 }) {
   const { eventId } = await params;
   const event = await loadPrintEvent(eventId);
-  const { filter, mode, includeDone, slot, one } = readOptions(await searchParams);
+  const { filter, mode, includeDone, drivers, slot, one } = readOptions(await searchParams);
   const perPage = one("per") === "1" ? 1 : 2;
   const orders = onlySlot(await loadPrintOrders(event, { filter, includeDone }), slot);
-  const { stopOf } = await buildDeliveryRoute(event, orders, mode);
+  const { stopOf, stopLabel } = await buildDeliveryRoute(event, orders, mode, drivers);
   const sorted = sortForPacking(orders, stopOf);
   const slips = await Promise.all(sorted.map(async (o) => ({ o, qr: await qrCodeDataUrl(signPickupToken(o.id)) })));
   const printed = printedAt();
@@ -54,7 +54,7 @@ export default async function PackingSlipsPage({
       />
       {slips.length === 0 && <p className="text-neutral-600 print:hidden">Geen bestellingen.</p>}
       {slips.map(({ o, qr }) => {
-        const stop = stopOf.get(o.id);
+        const stop = stopLabel.get(o.id);
         return (
           <section key={o.id} className="slip flex flex-col gap-3">
             <div className="flex items-start justify-between gap-4">
@@ -70,7 +70,7 @@ export default async function PackingSlipsPage({
                 className={`rounded-md px-3 py-2 text-center font-bold text-white ${o.isDelivery ? "bg-neutral-900" : "bg-neutral-500"}`}
               >
                 {o.isDelivery ? "BEZORGEN" : "AFHALEN"}
-                {o.isDelivery && <span className="block text-2xl">{stop ? `stop ${stop}` : "stop ?"}</span>}
+                {o.isDelivery && <span className="block text-2xl">{stop ?? "stop ?"}</span>}
                 {!o.isDelivery && o.slot && <span className="block text-2xl tabular-nums">{o.slot}</span>}
               </div>
             </div>

@@ -34,6 +34,23 @@ function RouteChoice() {
   );
 }
 
+/** Aantal chauffeurs: elk krijgt een eigen deel van de route (eigen lijst en eigen Google Maps-QR-codes).
+ * Kies bij pakbonnen en etiketten hetzelfde aantal, dan kloppen chauffeur en stopnummer. */
+function DriversChoice() {
+  return (
+    <label className="flex flex-col gap-1 text-sm">
+      Aantal chauffeurs
+      <select name="chauffeurs" defaultValue="1" className={select}>
+        {[1, 2, 3, 4, 5, 6].map((n) => (
+          <option key={n} value={n}>
+            {n === 1 ? "1 chauffeur" : `${n} chauffeurs, ieder een eigen deel van de route`}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 function DoneChoice({ label }: { label: string }) {
   return (
     <label className="flex items-center gap-2 text-sm">
@@ -114,6 +131,7 @@ export default async function PrintPage({ searchParams }: { searchParams: Promis
                 QR-codes om de route in Google Maps te openen.
               </p>
               <RouteChoice />
+              <DriversChoice />
               <DoneChoice label="Ook al bezorgde bestellingen" />
               <button type="submit" className={button}>
                 Bezorgroute openen
@@ -160,6 +178,7 @@ export default async function PrintPage({ searchParams }: { searchParams: Promis
                 </select>
               </label>
               <RouteChoice />
+              <DriversChoice />
               <DoneChoice label="Ook al afgehaalde/bezorgde bestellingen" />
               <button type="submit" className={button}>
                 Pakbonnen openen
@@ -222,6 +241,7 @@ export default async function PrintPage({ searchParams }: { searchParams: Promis
                 <input type="checkbox" name="qr" value="1" /> QR-code op het etiket (om af te vinken met de scanner-app)
               </label>
               <RouteChoice />
+              <DriversChoice />
               <DoneChoice label="Ook al afgehaalde/bezorgde bestellingen" />
               <button type="submit" className={button}>
                 Etiketten openen
