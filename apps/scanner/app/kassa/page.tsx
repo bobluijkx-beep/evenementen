@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { prisma, getTierGroupConfigs } from "@lions/core";
+import { prisma, getTierGroupConfigs, getMollieTerminal } from "@lions/core";
 import { getScannerActor } from "@/lib/actor";
 import { KassaClient } from "./kassa-client";
 
@@ -35,6 +35,15 @@ export default async function KassaPage() {
     select: { id: true, name: true, donationPresetsCents: true },
   });
 
+  // Tap-terminal of telefoon (Tap to Pay)? Alleen voor de juiste aanwijzing op het pinscherm.
+  const posLinked = Boolean(actor.staff.usePosTerminal && actor.staff.posTerminalId);
+  const terminal = posLinked
+    ? await Promise.race([
+        getMollieTerminal(actor.staff.event.organizationId, actor.staff.posTerminalId!),
+        new Promise<null>((r) => setTimeout(() => r(null), 2500)),
+      ])
+    : null;
+
   return (
     <KassaClient
       staffName={actor.staff.name}
@@ -47,7 +56,8 @@ export default async function KassaPage() {
         tierGroupId: p.priceTierGroupId,
       }))}
       tierGroups={tierGroups}
-      posLinked={Boolean(actor.staff.usePosTerminal && actor.staff.posTerminalId)}
+      posLinked={posLinked}
+      posDevice={terminal?.brand === "Tap" ? "terminal" : "phone"}
       donation={donation ? { id: donation.id, name: donation.name, presetsCents: donation.donationPresetsCents } : null}
     />
   );

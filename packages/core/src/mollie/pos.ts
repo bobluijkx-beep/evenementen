@@ -81,6 +81,23 @@ export interface MollieTerminal {
   createdAt: string;
 }
 
+/** Eén terminal opvragen (bv. om te weten of het een Tap-terminal of een telefoon is); null bij een fout. */
+export async function getMollieTerminal(organizationId: string, terminalId: string): Promise<MollieTerminal | null> {
+  try {
+    const t = await call(organizationId, `/terminals/${encodeURIComponent(terminalId)}`);
+    return {
+      id: String(t.id),
+      description: typeof t.description === "string" ? t.description : null,
+      status: String(t.status ?? ""),
+      brand: typeof t.brand === "string" ? t.brand : null,
+      model: typeof t.model === "string" ? t.model : null,
+      createdAt: String(t.createdAt ?? ""),
+    };
+  } catch {
+    return null;
+  }
+}
+
 /** Gekoppelde terminals (ook Tap to Pay-telefoons) van het Mollie-profiel. */
 export async function listMollieTerminals(organizationId: string): Promise<MollieTerminal[]> {
   const out: MollieTerminal[] = [];

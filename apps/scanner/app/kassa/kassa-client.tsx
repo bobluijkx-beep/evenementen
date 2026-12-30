@@ -9,7 +9,10 @@ import type { TierGroupConfig } from "@lions/core/pricing/tiers";
 
 /* Kassa voor de kraam, in vier schermen: 1. producten, 2. aantal, 3. betaalmethode, 4. bevestigen
  * (plus een scherm om een donatie toe te voegen).
- * Pas bij "Betaling gelukt" wordt de verkoop vastgelegd. Zonder internet blijft de verkoop op het
+ * Pas bij "Betaling gelukt" wordt de verkoop vastgelegd. Een lopende verkoop (mandje, betaalmethode, lopende
+ * pinbetaling) blijft op het apparaat bewaard: zolang hij niet is afgerond of bewust geannuleerd, kan er geen
+ * nieuwe klant begonnen worden (ook niet via ← Start, herladen of de app sluiten).
+ * Zonder internet blijft de verkoop op het
  * apparaat bewaard (IndexedDB) en gaat hij vanzelf door zodra er weer verbinding is. */
 
 interface KassaProduct {
@@ -60,6 +63,16 @@ interface PosState {
   error: string | null;
 }
 const POS_FINAL = ["paid", "mismatch", "failed", "canceled", "expired", "error"];
+
+/** Lopende (nog niet afgeronde) verkoop op dit apparaat, zodat herladen of sluiten hem niet laat verdwijnen. */
+const OPEN_SALE_KEY = "kassa-open-sale";
+interface OpenSale {
+  basket: Record<string, number>;
+  donationCents: number;
+  method: "CASH" | "CARD" | null;
+  manualCard: boolean;
+  pos: PosState | null;
+}
 
 const euro = (c: number) => `€ ${(c / 100).toFixed(2).replace(".", ",")}`;
 
@@ -127,6 +140,7 @@ export function KassaClient({
   tierGroups,
   donation = null,
   posLinked = false,
+  posDevice = "phone",
 }: {
   staffName: string;
   eventName: string;
@@ -136,6 +150,8 @@ export function KassaClient({
   donation?: KassaDonation | null;
   /** Pin gaat via de Mollie-koppeling: het bedrag wordt naar Tap to Pay op de telefoon gestuurd. */
   posLinked?: boolean;
+  /** Waar de klant betaalt bij de koppeling: de Tap-terminal of een telefoon met de app Tap to Pay. */
+  posDevice?: "terminal" | "phone";
 }) {
   const [screen, setScreen] = useState<Screen>("products");
   const [basket, setBasket] = useState<Record<string, number>>({});
@@ -160,6 +176,7 @@ export function KassaClient({
   const [posBusy, setPosBusy] = useState(false);
   const [manualCard, setManualCard] = useState(false);
   const posMode = posLinked && method === "CARD" && !manualCard;
+  const [restored, setRestored] = useState(false);
 
   const items = useMemo(
     () =>
@@ -180,6 +197,66 @@ export function KassaClient({
   const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
   const totalCents = cart.totalCents + donationCents;
   const hasSale = items.length > 0 || donationCents > 0;
+  // Lopende verkoop: eerst afronden ("Betaling gelukt") of bewust annuleren voordat er een nieuwe klant kan.
+  const posOpen = pos !== null && !POS_FINAL.includes(pos.status);
+  const locked = hasSale || posOpen;
+
+  // Lopende verkoop terugzetten na herladen of opnieuw openen van de app (één keer, na het laden).
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(OPEN_SALE_KEY);
+      if (raw) {
+        const saved = JSON.parse(raw) as OpenSale;
+        const known = new Set(products.map((p) => p.id));
+        const savedBasket = Object.fromEntries(
+          Object.entries(saved.basket ?? {}).filter(([id, q]) => known.has(id) && Number(q) > 0),
+        );
+        if (Object.keys(savedBasket).length > 0 || (saved.donationCents ?? 0) > 0 || saved.pos) {
+          setBasket(savedBasket);
+          setDonationCents(saved.donationCents ?? 0);
+          setMethod(saved.method ?? null);
+          setManualCard(Boolean(saved.manualCard));
+          setPos(saved.pos ?? null);
+          setScreen(saved.method ? "confirm" : "products");
+          setMessage("De vorige verkoop is nog niet afgerond: rond hem eerst af.");
+        }
+      }
+    } catch {
+      // kapotte of geen opslag: gewoon leeg beginnen
+    }
+    setRestored(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Bij elke wijziging bewaren (pas na het terugzetten, anders overschrijven we de bewaarde verkoop).
+  useEffect(() => {
+    if (!restored) return;
+    try {
+      if (locked) {
+        const open: OpenSale = {
+          basket,
+          donationCents,
+          method,
+          manualCard,
+          pos: pos ? { ...pos, error: null } : null,
+        };
+        localStorage.setItem(OPEN_SALE_KEY, JSON.stringify(open));
+      } else localStorage.removeItem(OPEN_SALE_KEY);
+    } catch {
+      // geen opslag beschikbaar
+    }
+  }, [restored, locked, basket, donationCents, method, manualCard, pos]);
+
+  // Waarschuwen bij sluiten/herladen met een lopende verkoop.
+  useEffect(() => {
+    if (!locked) return;
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [locked]);
 
   // Wachtrij versturen (bij laden, bij weer online, en elke 20 seconden).
   const flush = useCallback(async () => {
@@ -234,6 +311,11 @@ export function KassaClient({
   }
 
   function reset() {
+    try {
+      localStorage.removeItem(OPEN_SALE_KEY);
+    } catch {
+      // geen opslag beschikbaar
+    }
     setPos(null);
     setManualCard(false);
     setBasket({});
@@ -397,10 +479,26 @@ export function KassaClient({
     // hoeft te worden (alleen bij heel veel producten scrolt de lijst).
     <main className="mx-auto flex h-dvh max-w-lg flex-col gap-3 overflow-y-auto p-3">
       <div className="flex shrink-0 items-center justify-between gap-2 text-sm">
-        <Link href="/" className="rounded-lg bg-primary px-3 py-1.5 font-semibold text-primary-foreground shadow-sm">
-          ← Start
-        </Link>
-        {screen !== "history" && screen !== "confirm" && (
+        {locked ? (
+          <button
+            type="button"
+            onClick={() =>
+              setMessage(
+                posOpen
+                  ? "Er loopt nog een pinbetaling: wacht op de uitkomst of tik op Betaling afbreken."
+                  : "Rond eerst deze verkoop af met Betaling gelukt, of annuleer hem als er niet betaald is.",
+              )
+            }
+            className="rounded-lg bg-muted px-3 py-1.5 font-semibold text-muted-foreground shadow-sm"
+          >
+            ← Start
+          </button>
+        ) : (
+          <Link href="/" className="rounded-lg bg-primary px-3 py-1.5 font-semibold text-primary-foreground shadow-sm">
+            ← Start
+          </Link>
+        )}
+        {screen !== "history" && screen !== "confirm" && !locked && (
           <button
             type="button"
             onClick={() => void openHistory()}
@@ -507,7 +605,14 @@ export function KassaClient({
             <div className="grid shrink-0 grid-cols-2 gap-3">
               <button
                 type="button"
-                onClick={reset}
+                onClick={() => {
+                  if (
+                    window.confirm(
+                      "Mandje leegmaken? Doe dit alleen als de klant NIET betaald heeft: er wordt niets geregistreerd.",
+                    )
+                  )
+                    reset();
+                }}
                 className={`${big} min-h-16 border border-border bg-background text-lg`}
               >
                 Leegmaken
@@ -661,8 +766,15 @@ export function KassaClient({
         </>
       )}
 
+      {(screen === "pay" || screen === "qty" || screen === "donation") && message && (
+        <p className="shrink-0 rounded-xl bg-amber-100 px-3 py-2 text-sm text-amber-900">{message}</p>
+      )}
+      {screen === "confirm" && message && (
+        <p className="shrink-0 rounded-xl bg-amber-100 px-3 py-2 text-sm text-amber-900">{message}</p>
+      )}
       {screen === "confirm" && posMode && (
         <PosConfirm
+          device={posDevice}
           pos={pos}
           busy={posBusy}
           totalCents={totalCents}
@@ -683,7 +795,12 @@ export function KassaClient({
             setScreen("pay");
           }}
           onAbort={() => {
-            if (window.confirm("Verkoop annuleren? Er wordt niets geregistreerd.")) reset();
+            if (
+              window.confirm(
+                "Verkoop annuleren? Doe dit alleen als de klant NIET betaald heeft: er wordt niets geregistreerd.",
+              )
+            )
+              reset();
           }}
           onDone={reset}
         />
@@ -701,7 +818,10 @@ export function KassaClient({
           </div>
           <button
             type="button"
-            onClick={paymentDone}
+            onClick={() => {
+              setMessage(null);
+              void paymentDone();
+            }}
             className={`${big} min-h-20 flex-1 bg-green-600 text-3xl text-white`}
           >
             Betaling gelukt
@@ -709,7 +829,12 @@ export function KassaClient({
           <button
             type="button"
             onClick={() => {
-              if (window.confirm("Verkoop annuleren? Er wordt niets geregistreerd.")) reset();
+              if (
+                window.confirm(
+                  "Verkoop annuleren? Doe dit alleen als de klant NIET betaald heeft: er wordt niets geregistreerd.",
+                )
+              )
+                reset();
             }}
             className={`${big} min-h-14 shrink-0 bg-red-600 text-xl text-white`}
           >
@@ -899,6 +1024,7 @@ export function KassaClient({
 
 /** Pinscherm bij de Mollie-koppeling: bedrag naar Tap to Pay sturen, wachten op de klant, uitkomst tonen. */
 function PosConfirm({
+  device,
   pos,
   busy,
   totalCents,
@@ -912,6 +1038,7 @@ function PosConfirm({
   onAbort,
   onDone,
 }: {
+  device: "terminal" | "phone";
   pos: PosState | null;
   busy: boolean;
   totalCents: number;
@@ -929,10 +1056,30 @@ function PosConfirm({
   // Er is wel geld ontvangen maar de verkoop staat (nog) niet goed: nooit opnieuw laten betalen.
   const paidProblem = pos !== null && (pos.status === "mismatch" || (pos.status === "paid" && !pos.registered));
   const failed = pos !== null && POS_FINAL.includes(pos.status) && pos.status !== "paid" && !paidProblem;
+  // Hoe lang er al gewacht wordt (na ~45 s zonder uitkomst een hulptekst; Mollie laat het bedrag ~3 min staan).
+  const [waitedS, setWaitedS] = useState(0);
+  useEffect(() => {
+    if (!waiting) {
+      setWaitedS(0);
+      return;
+    }
+    const startedAt = Date.now();
+    const t = setInterval(() => setWaitedS(Math.floor((Date.now() - startedAt) / 1000)), 1000);
+    return () => clearInterval(t);
+  }, [waiting, pos?.clientId]);
+  // Na afbreken/mislukken heeft Tap to Pay een paar seconden nodig; direct opnieuw sturen mislukt dan meteen.
+  const [cooldown, setCooldown] = useState(0);
+  useEffect(() => {
+    if (!failed) return;
+    setCooldown(5);
+    const t = setInterval(() => setCooldown((c) => (c <= 1 ? (clearInterval(t), 0) : c - 1)), 1000);
+    return () => clearInterval(t);
+  }, [failed, pos?.clientId]);
+  const where = device === "terminal" ? "de Tap-terminal" : "de app Mollie Tap to Pay op deze telefoon";
   const failText: Record<string, string> = {
     failed: "Betaling mislukt",
     canceled: "Betaling afgebroken",
-    expired: "Betaling verlopen (te lang gewacht)",
+    expired: "Betaling verlopen: er is niet betaald",
     error: "Versturen naar Tap to Pay lukte niet",
     paid: "Betaald, maar nog niet vastgelegd",
     mismatch: "Betaald, maar het bedrag klopt niet",
@@ -947,7 +1094,9 @@ function PosConfirm({
         {!pos
           ? "Pin via Tap to Pay"
           : waiting
-            ? "Laat de klant betalen in Tap to Pay"
+            ? device === "terminal"
+              ? "Laat de klant betalen op de Tap-terminal"
+              : "Laat de klant betalen in Tap to Pay"
             : (failText[pos.status] ?? pos.status)}
       </div>
       <div className="shrink-0 rounded-2xl border border-border bg-card p-3 text-center">
@@ -955,8 +1104,26 @@ function PosConfirm({
         <p className="text-sm text-muted-foreground">{summary}</p>
         {waiting && (
           <p className="mt-2 text-sm">
-            Het bedrag staat klaar in de app <strong>Mollie Tap to Pay</strong> op deze telefoon. Open die app als hij
-            niet vanzelf verschijnt. Deze kassa ziet vanzelf wanneer er betaald is.
+            Het bedrag staat klaar op <strong>{where}</strong>.{" "}
+            {device === "terminal"
+              ? "Tik op het scherm van de terminal als het bedrag niet verschijnt."
+              : "Open die app als het bedrag niet vanzelf verschijnt."}{" "}
+            Deze kassa ziet vanzelf wanneer er betaald is ({waitedS} s).
+          </p>
+        )}
+        {waiting && waitedS >= 45 && (
+          <p className="mt-2 rounded-lg bg-amber-100 p-2 text-sm text-amber-900">
+            Duurt het lang? Staat het bedrag niet op {where}, tik dan op <strong>Betaling afbreken</strong> en stuur het
+            opnieuw.{" "}
+            {device === "terminal"
+              ? "Controleer of de terminal aan staat (niet in slaapstand) en internet heeft."
+              : "Controleer of Tap to Pay open staat en de telefoon internet heeft."}{" "}
+            Na ongeveer 3 minuten vervalt het bedrag vanzelf.
+          </p>
+        )}
+        {failed && pos?.status === "expired" && (
+          <p className="mt-2 text-sm text-red-800">
+            Het bedrag is niet op tijd betaald op {where}. Stuur het opnieuw, of kies een andere betaalmethode.
           </p>
         )}
         {(failed || paidProblem) && pos?.error && <p className="mt-2 text-sm text-red-800">{pos.error}</p>}
@@ -974,7 +1141,7 @@ function PosConfirm({
           disabled={busy}
           className={`${big} min-h-20 flex-1 bg-green-600 text-3xl text-white disabled:opacity-60`}
         >
-          {busy ? "Versturen…" : "Stuur naar Tap to Pay"}
+          {busy ? "Versturen…" : device === "terminal" ? "Stuur naar de Tap-terminal" : "Stuur naar Tap to Pay"}
         </button>
       )}
       {waiting && (
@@ -988,8 +1155,17 @@ function PosConfirm({
         </button>
       )}
       {failed && (
-        <button type="button" onClick={onRetry} className={`${big} min-h-20 flex-1 bg-green-600 text-2xl text-white`}>
-          Opnieuw naar Tap to Pay
+        <button
+          type="button"
+          onClick={onRetry}
+          disabled={cooldown > 0}
+          className={`${big} min-h-20 flex-1 bg-green-600 text-2xl text-white disabled:opacity-60`}
+        >
+          {cooldown > 0
+            ? `Even wachten… ${cooldown}`
+            : device === "terminal"
+              ? "Opnieuw naar de terminal"
+              : "Opnieuw naar Tap to Pay"}
         </button>
       )}
       {paidProblem && (
