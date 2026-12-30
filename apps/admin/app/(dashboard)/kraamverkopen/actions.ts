@@ -12,7 +12,15 @@ export interface BulkActionResult {
 async function ownSaleIds(organizationId: string, saleIds: string[]) {
   return prisma.stallSale.findMany({
     where: { id: { in: saleIds }, event: { organizationId } },
-    select: { id: true, isVisible: true, totalCents: true, staffName: true, paymentMethod: true, soldAt: true },
+    select: {
+      id: true,
+      clientId: true,
+      isVisible: true,
+      totalCents: true,
+      staffName: true,
+      paymentMethod: true,
+      soldAt: true,
+    },
   });
 }
 
@@ -80,4 +88,81 @@ export async function bulkDeleteStallSales(saleIds: string[]): Promise<BulkActio
   return skipped > 0
     ? { error: `${skipped} verkoop/verkopen overgeslagen: alleen inactieve verkopen kunnen verwijderd worden.` }
     : {};
+}
+
+/** Betaalmethode corrigeren (bv. als contant doorgegeven maar met de kaart betaald). Verkopen die via de
+ * pinkoppeling zijn betaald blijven "kaart": Mollie heeft die betaling bevestigd. */
+export async function setStallSalesPaymentMethod(
+  saleIds: string[],
+  paymentMethod: "CASH" | "CARD",
+): Promise<BulkActionResult & { changed?: number }> {
+  const actor = await requireStaffRole(["ADMIN", "FINANCE"]);
+  if (paymentMethod !== "CASH" && paymentMethod !== "CARD") return { error: "Onbekende betaalmethode." };
+  if (saleIds.length === 0) return {};
+
+  const sales = await ownSaleIds(actor.organizationId, saleIds);
+  const posPaid = new Set(
+    (
+      await prisma.stallPosPayment.findMany({
+        where: { clientId: { in: sales.map((s) => s.clientId) }, status: "paid" },
+        select: { clientId: true },
+      })
+    ).map((p) => p.clientId),
+  );
+  const locked = sales.filter((s) => posPaid.has(s.clientId) && paymentMethod === "CASH");
+  const change = sales.filter((s) => s.paymentMethod !== paymentMethod && !locked.includes(s));
+  if (change.length > 0) {
+    await prisma.stallSale.updateMany({ where: { id: { in: change.map((s) => s.id) } }, data: { paymentMethod } });
+    await logAudit({
+      organizationId: actor.organizationId,
+      actorUserId: actor.id,
+      action: "stall_sales_payment_method_changed",
+      entityType: "stall_sale",
+      entityId: change.length === 1 ? change[0]!.id : `${change.length} verkopen`,
+      metadata: {
+        to: paymentMethod,
+        sales: change.map((s) => ({
+          id: s.id,
+          from: s.paymentMethod,
+          staffName: s.staffName,
+          totalCents: s.totalCents,
+          soldAt: s.soldAt.toISOString(),
+        })),
+      },
+    });
+  }
+  revalidate();
+  revalidatePath("/kasbeheer");
+  if (locked.length > 0)
+    return {
+      changed: change.length,
+      error: `${locked.length} verkoop/verkopen overgeslagen: betaald via de pinkoppeling, dus kaart volgens Mollie.`,
+    };
+  return { changed: change.length };
+}
+
+/** Dubbele registratie: de verkoop telt niet meer mee (inactief, met reden in de audit-log). Definitief
+ * verwijderen kan daarna bij Inactieve kraamverkopen. */
+export async function markStallSaleDuplicate(saleId: string): Promise<BulkActionResult> {
+  const actor = await requireStaffRole(["ADMIN", "FINANCE"]);
+  const [sale] = await ownSaleIds(actor.organizationId, [saleId]);
+  if (!sale) return { error: "Verkoop niet gevonden." };
+  await prisma.stallSale.update({ where: { id: sale.id }, data: { isVisible: false } });
+  await logAudit({
+    organizationId: actor.organizationId,
+    actorUserId: actor.id,
+    action: "stall_sale_marked_duplicate",
+    entityType: "stall_sale",
+    entityId: sale.id,
+    metadata: {
+      reason: "Dubbele registratie",
+      staffName: sale.staffName,
+      paymentMethod: sale.paymentMethod,
+      totalCents: sale.totalCents,
+      soldAt: sale.soldAt.toISOString(),
+    },
+  });
+  revalidate();
+  revalidatePath("/kasbeheer");
+  return {};
 }

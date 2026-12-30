@@ -1,9 +1,15 @@
 "use client";
 
-import { Badge, Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@lions/ui";
+import { useState } from "react";
+import { Badge, Button, Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@lions/ui";
 import { useBulkSelection } from "@/lib/use-bulk-selection";
 import { BulkActionsBar } from "@/lib/bulk-actions-bar";
-import { bulkDeleteStallSales, bulkSetStallSalesVisible } from "./actions";
+import {
+  bulkDeleteStallSales,
+  bulkSetStallSalesVisible,
+  markStallSaleDuplicate,
+  setStallSalesPaymentMethod,
+} from "./actions";
 
 export interface StallSaleRow {
   id: string;
@@ -12,6 +18,10 @@ export interface StallSaleRow {
   paymentMethod: "CASH" | "CARD";
   totalCents: number;
   voidedAt: Date | null;
+  /** Betaald via de pinkoppeling (Mollie): blijft kaart. */
+  posLinked: boolean;
+  /** Zelfde verkoper, producten en bedrag binnen 10 minuten als een andere verkoop. */
+  possibleDuplicate: boolean;
   eventName: string;
   items: { quantity: number; productName: string }[];
 }
@@ -41,7 +51,32 @@ export function StallSalesTable({
   const { selected, toggle, toggleAll, allSelected, count, selectedIds, clear } = useBulkSelection(
     sales.map((s) => s.id),
   );
-  const colCount = showEvent ? 7 : 6;
+  const colCount = showEvent ? 8 : 7;
+  const [message, setMessage] = useState<string | null>(null);
+  const duplicates = sales.filter((s) => s.possibleDuplicate).length;
+
+  async function changeMethod(sale: StallSaleRow, method: "CASH" | "CARD") {
+    const label = method === "CASH" ? "contant" : "kaart";
+    if (
+      !window.confirm(
+        `Betaalmethode van deze verkoop (${euro(sale.totalCents)}, ${sale.staffName}) wijzigen naar ${label}?`,
+      )
+    )
+      return;
+    const result = await setStallSalesPaymentMethod([sale.id], method);
+    setMessage(result.error ?? `Gewijzigd naar ${label}.`);
+  }
+
+  async function markDuplicate(sale: StallSaleRow) {
+    if (
+      !window.confirm(
+        `Deze verkoop (${euro(sale.totalCents)}, ${sale.staffName}, ${sale.paymentMethod === "CASH" ? "contant" : "kaart"}) is een dubbele registratie? Hij telt dan niet meer mee in het dashboard en het kasbeheer en gaat naar Inactief, waar je hem definitief kunt verwijderen.`,
+      )
+    )
+      return;
+    const result = await markStallSaleDuplicate(sale.id);
+    setMessage(result.error ?? "Gemarkeerd als dubbel: telt niet meer mee.");
+  }
 
   const actions =
     mode === "active"
@@ -54,6 +89,26 @@ export function StallSalesTable({
               "Geselecteerde kraamverkopen op inactief zetten? Ze verdwijnen dan uit dit overzicht en tellen niet meer mee in het dashboard en de verkoopanalyse (verplaatst naar de afdeling Inactief).",
             onRun: async () => {
               const result = await bulkSetStallSalesVisible(selectedIds, false);
+              if (!result.error) clear();
+              return result;
+            },
+          },
+          {
+            label: "Betaling → contant",
+            pendingLabel: "Bezig…",
+            confirm: "Betaalmethode van de geselecteerde verkopen wijzigen naar contant?",
+            onRun: async () => {
+              const result = await setStallSalesPaymentMethod(selectedIds, "CASH");
+              if (!result.error) clear();
+              return result;
+            },
+          },
+          {
+            label: "Betaling → kaart",
+            pendingLabel: "Bezig…",
+            confirm: "Betaalmethode van de geselecteerde verkopen wijzigen naar kaart?",
+            onRun: async () => {
+              const result = await setStallSalesPaymentMethod(selectedIds, "CARD");
               if (!result.error) clear();
               return result;
             },
@@ -91,6 +146,13 @@ export function StallSalesTable({
 
   return (
     <div className="flex flex-col gap-3">
+      {mode === "active" && duplicates > 0 && (
+        <p className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          {duplicates} verkopen zijn mogelijk dubbel (zelfde verkoper, producten en bedrag binnen 10 minuten). Ze zijn
+          hieronder gemarkeerd; klik bij de dubbele op <strong>Dubbel</strong> zodat hij niet meer meetelt.
+        </p>
+      )}
+      {message && <p className="text-sm text-muted-foreground">{message}</p>}
       <BulkActionsBar count={count} allSelected={allSelected} onToggleAll={toggleAll} actions={actions} />
       <Table>
         <TableHeader>
@@ -102,11 +164,15 @@ export function StallSalesTable({
             <TableHead>Betaling</TableHead>
             <TableHead>Verkocht</TableHead>
             <TableHead className="text-right">Bedrag</TableHead>
+            <TableHead />
           </TableRow>
         </TableHeader>
         <TableBody>
           {sales.map((sale) => (
-            <TableRow key={sale.id} className={sale.voidedAt ? "text-muted-foreground" : undefined}>
+            <TableRow
+              key={sale.id}
+              className={sale.voidedAt ? "text-muted-foreground" : sale.possibleDuplicate ? "bg-amber-50" : undefined}
+            >
               <TableCell>
                 <input
                   type="checkbox"
@@ -125,7 +191,23 @@ export function StallSalesTable({
               </TableCell>
               {showEvent && <TableCell>{sale.eventName}</TableCell>}
               <TableCell>{sale.staffName}</TableCell>
-              <TableCell>{sale.paymentMethod === "CASH" ? "Contant" : "Kaart"}</TableCell>
+              <TableCell>
+                {mode === "active" && !sale.voidedAt && !sale.posLinked ? (
+                  <select
+                    value={sale.paymentMethod}
+                    onChange={(e) => changeMethod(sale, e.target.value as "CASH" | "CARD")}
+                    aria-label={`Betaalmethode van verkoop van ${sale.staffName}`}
+                    className="h-8 rounded-md border border-input bg-background px-2 text-sm"
+                  >
+                    <option value="CASH">Contant</option>
+                    <option value="CARD">Kaart</option>
+                  </select>
+                ) : (
+                  <span title={sale.posLinked ? "Betaald via de pinkoppeling (bevestigd door Mollie)" : undefined}>
+                    {sale.paymentMethod === "CASH" ? "Contant" : sale.posLinked ? "Kaart (pinkoppeling)" : "Kaart"}
+                  </span>
+                )}
+              </TableCell>
               <TableCell className="text-sm">{summary(sale.items)}</TableCell>
               <TableCell className="text-right tabular-nums">
                 <span className={sale.voidedAt ? "line-through" : undefined}>{euro(sale.totalCents)}</span>
@@ -134,6 +216,16 @@ export function StallSalesTable({
                   <Badge variant="outline" className="ml-2">
                     Ongedaan gemaakt
                   </Badge>
+                )}
+              </TableCell>
+              <TableCell className="text-right whitespace-nowrap">
+                {mode === "active" && sale.possibleDuplicate && (
+                  <Badge className="mr-2 border-transparent bg-amber-500 text-white">Mogelijk dubbel</Badge>
+                )}
+                {mode === "active" && !sale.voidedAt && (
+                  <Button type="button" size="sm" variant="outline" onClick={() => markDuplicate(sale)}>
+                    Dubbel
+                  </Button>
                 )}
               </TableCell>
             </TableRow>
@@ -147,10 +239,11 @@ export function StallSalesTable({
           )}
           {sales.length > 0 && (
             <TableRow>
-              <TableCell colSpan={colCount - 1} className="font-semibold">
+              <TableCell colSpan={colCount - 2} className="font-semibold">
                 Totaal ({counted.length} {counted.length === 1 ? "verkoop" : "verkopen"}, zonder ongedaan gemaakte)
               </TableCell>
               <TableCell className="text-right font-semibold tabular-nums">{euro(total)}</TableCell>
+              <TableCell />
             </TableRow>
           )}
         </TableBody>
