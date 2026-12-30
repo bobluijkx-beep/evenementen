@@ -41,7 +41,7 @@ export function StallSalesTable({
   const { selected, toggle, toggleAll, allSelected, count, selectedIds, clear } = useBulkSelection(
     sales.map((s) => s.id),
   );
-  const colCount = showEvent ? 8 : 7;
+  const colCount = showEvent ? 7 : 6;
 
   const actions =
     mode === "active"
@@ -102,7 +102,6 @@ export function StallSalesTable({
             <TableHead>Betaling</TableHead>
             <TableHead>Verkocht</TableHead>
             <TableHead className="text-right">Bedrag</TableHead>
-            <TableHead>Status</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -128,11 +127,14 @@ export function StallSalesTable({
               <TableCell>{sale.staffName}</TableCell>
               <TableCell>{sale.paymentMethod === "CASH" ? "Contant" : "Kaart"}</TableCell>
               <TableCell className="text-sm">{summary(sale.items)}</TableCell>
-              <TableCell className={`text-right tabular-nums ${sale.voidedAt ? "line-through" : ""}`}>
-                {euro(sale.totalCents)}
-              </TableCell>
-              <TableCell>
-                {sale.voidedAt ? <Badge variant="outline">Ongedaan gemaakt</Badge> : <Badge>Geteld</Badge>}
+              <TableCell className="text-right tabular-nums">
+                <span className={sale.voidedAt ? "line-through" : undefined}>{euro(sale.totalCents)}</span>
+                {/* Alleen bij een door de verkoper ongedaan gemaakte verkoop (telt niet mee). */}
+                {sale.voidedAt && (
+                  <Badge variant="outline" className="ml-2">
+                    Ongedaan gemaakt
+                  </Badge>
+                )}
               </TableCell>
             </TableRow>
           ))}
@@ -145,11 +147,10 @@ export function StallSalesTable({
           )}
           {sales.length > 0 && (
             <TableRow>
-              <TableCell colSpan={colCount - 2} className="font-semibold">
+              <TableCell colSpan={colCount - 1} className="font-semibold">
                 Totaal ({counted.length} {counted.length === 1 ? "verkoop" : "verkopen"}, zonder ongedaan gemaakte)
               </TableCell>
               <TableCell className="text-right font-semibold tabular-nums">{euro(total)}</TableCell>
-              <TableCell />
             </TableRow>
           )}
         </TableBody>
