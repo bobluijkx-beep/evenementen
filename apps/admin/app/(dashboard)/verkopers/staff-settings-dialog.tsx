@@ -95,13 +95,14 @@ export function StaffSettingsDialog({
               <span>
                 Pinnen via Tap to Pay-koppeling
                 <span className="block text-xs text-muted-foreground">
-                  Bij Pin stuurt de kassa het bedrag zelf naar de telefoon hieronder; de verkoop wordt vastgelegd zodra
-                  Mollie de betaling meldt. Uit = pinnen zoals nu (bedrag zelf intypen).
+                  Bij Pin stuurt de kassa het bedrag zelf naar de telefoon of Tap-terminal hieronder; de verkoop wordt
+                  vastgelegd zodra Mollie de betaling meldt. Meer verkopers mogen dezelfde terminal kiezen (één betaling
+                  tegelijk). Uit = pinnen zoals nu (bedrag zelf intypen).
                 </span>
               </span>
             </label>
             <label className="flex flex-col gap-1">
-              Telefoon (gekoppeld in Mollie)
+              Telefoon of Tap-terminal (gekoppeld in Mollie)
               <select
                 name="posTerminalId"
                 defaultValue={staff.posTerminalId ?? ""}

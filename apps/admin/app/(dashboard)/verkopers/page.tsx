@@ -29,13 +29,16 @@ export default async function SellersPage({ searchParams }: { searchParams: Prom
     terminalsError = e instanceof Error ? e.message.slice(0, 160) : "onbekende fout";
     return [];
   });
-  const usedBy = new Map(staff.filter((s) => s.posTerminalId).map((s) => [s.posTerminalId!, s.name]));
+  // Een terminal mag door meer verkopers gedeeld worden (bv. de Tap-terminal); toon wie hem al gebruikt.
+  const usedBy = new Map<string, string[]>();
+  for (const s of staff)
+    if (s.posTerminalId) usedBy.set(s.posTerminalId, [...(usedBy.get(s.posTerminalId) ?? []), s.name]);
   const terminals = mollieTerminals
     .filter((t) => t.status === "active")
     .map((t) => ({
       id: t.id,
       label: `${t.description || "Zonder naam"} (${t.id.slice(0, 9)}…, ${t.createdAt.slice(0, 10)})${
-        usedBy.has(t.id) ? ` — nu bij ${usedBy.get(t.id)}` : ""
+        usedBy.has(t.id) ? ` — ook gekozen door ${usedBy.get(t.id)!.join(", ")}` : ""
       }`,
     }))
     .sort((a, b) => a.label.localeCompare(b.label, "nl"));

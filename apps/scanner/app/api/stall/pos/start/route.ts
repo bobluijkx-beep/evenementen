@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createPosPayment, prisma } from "@lions/core";
+import { createPosPayment, prisma, syncPosPayment } from "@lions/core";
 import { getPosActor, posView } from "@/lib/pos-actor";
 import { priceStallSale } from "@/lib/stall-cart";
 
@@ -17,6 +17,30 @@ export async function POST(request: Request) {
   if (existing) return NextResponse.json(posView(existing));
   if (await prisma.stallSale.findUnique({ where: { clientId: priced.clientId }, select: { id: true } }))
     return NextResponse.json({ ok: false, error: "Deze verkoop is al vastgelegd." }, { status: 409 });
+
+  // Een terminal (telefoon of Tap-terminal) kan door meer verkopers gedeeld worden, maar doet één betaling
+  // tegelijk: loopt er nog een betaling van een ander (laatste 5 minuten), dan eerst die laten afronden.
+  const busy = await prisma.stallPosPayment.findMany({
+    where: {
+      terminalId: staff.posTerminalId,
+      status: { in: ["creating", "open", "pending", "authorized"] },
+      createdAt: { gte: new Date(Date.now() - 5 * 60 * 1000) },
+    },
+    select: { id: true, staffName: true },
+  });
+  for (const b of busy) {
+    const now = await syncPosPayment(b.id).catch(() => null);
+    if (!now || ["creating", "open", "pending", "authorized"].includes(now.status)) {
+      return NextResponse.json(
+        {
+          ok: false,
+          status: "busy",
+          error: `De terminal is nog bezig met een betaling van ${b.staffName}. Wacht tot die klaar is en probeer het opnieuw.`,
+        },
+        { status: 409 },
+      );
+    }
+  }
 
   const pos = await prisma.stallPosPayment.create({
     data: {

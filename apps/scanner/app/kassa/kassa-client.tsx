@@ -306,7 +306,8 @@ export function KassaClient({
       const data = (await res.json().catch(() => ({}))) as Partial<PosState> & { error?: string };
       setPos({
         clientId,
-        status: data.status ?? "error",
+        // Geweigerd (bv. terminal bezig met een betaling van een ander): als fout tonen, met "opnieuw".
+        status: !res.ok && !POS_FINAL.includes(data.status ?? "") ? "error" : (data.status ?? "error"),
         amountCents: data.amountCents ?? totalCents,
         registered: Boolean(data.registered),
         error: data.error ?? (res.ok ? null : "Versturen naar Tap to Pay lukte niet."),
