@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { prisma, logAudit, scopeEventsForActor, generateStaffToken, type AppUser } from "@lions/core";
 import { requireStaffRole } from "@/lib/require-role";
 import { eventDays } from "@/lib/event-days";
+import { loadDefaultTerminal, saveDefaultTerminal, TERMINAL_ID_PATTERN } from "@/lib/pos-default-terminal";
 
 async function editableEvent(actor: AppUser, eventId: string) {
   const event = await prisma.event.findFirst({ where: { id: eventId, organizationId: actor.organizationId } });
@@ -25,8 +26,10 @@ export async function addStaff(formData: FormData): Promise<void> {
     .map((n) => n.trim().slice(0, 80))
     .filter(Boolean);
   if (!(await editableEvent(actor, eventId)) || names.length === 0) return;
+  // Standaardterminal (bv. de Tap-terminal) alvast invullen; de pinkoppeling zelf blijft uit.
+  const posTerminalId = await loadDefaultTerminal(actor.organizationId, eventId);
   for (const name of names.slice(0, 50)) {
-    await prisma.stallStaff.create({ data: { eventId, name, token: generateStaffToken() } });
+    await prisma.stallStaff.create({ data: { eventId, name, token: generateStaffToken(), posTerminalId } });
   }
   await logAudit({
     organizationId: actor.organizationId,
@@ -116,4 +119,33 @@ export async function updateStaff(_prev: StaffSettingsState, formData: FormData)
   });
   revalidatePath("/verkopers");
   return { savedAt: Date.now() };
+}
+
+/** Standaardterminal van het evenement opslaan (voor nieuwe verkopers) en desgewenst invullen bij bestaande
+ * verkopers die nog geen terminal hebben. Zet de pinkoppeling (usePosTerminal) nooit aan of uit. */
+export async function saveDefaultTerminalAction(formData: FormData): Promise<void> {
+  const actor = await requireStaffRole(["ADMIN"]);
+  const eventId = String(formData.get("eventId") ?? "");
+  if (!(await editableEvent(actor, eventId))) return;
+  const raw = String(formData.get("terminalId") ?? "").trim();
+  const terminalId = TERMINAL_ID_PATTERN.test(raw) ? raw : null;
+  await saveDefaultTerminal(actor.organizationId, eventId, terminalId);
+  let filled = 0;
+  if (terminalId && formData.get("applyExisting") === "1") {
+    filled = (
+      await prisma.stallStaff.updateMany({
+        where: { eventId, posTerminalId: null },
+        data: { posTerminalId: terminalId },
+      })
+    ).count;
+  }
+  await logAudit({
+    organizationId: actor.organizationId,
+    actorUserId: actor.id,
+    action: "pos_default_terminal_updated",
+    entityType: "event",
+    entityId: eventId,
+    metadata: { terminalId, filledExisting: filled },
+  });
+  revalidatePath("/verkopers");
 }

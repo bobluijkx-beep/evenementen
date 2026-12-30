@@ -6,7 +6,8 @@ import { getSelectedEvent } from "@/lib/selected-event";
 import { EventTabs } from "@/lib/event-tabs";
 import { CopyButton } from "../campagnes/link-forms";
 import { eventDays } from "@/lib/event-days";
-import { addStaff } from "./actions";
+import { addStaff, saveDefaultTerminalAction } from "./actions";
+import { loadDefaultTerminal } from "@/lib/pos-default-terminal";
 import { StaffSettingsDialog } from "./staff-settings-dialog";
 
 /** Verkopers van een evenement: elk een persoonlijke QR-code waarmee de scanner-app (scannen +
@@ -30,6 +31,8 @@ export default async function SellersPage({ searchParams }: { searchParams: Prom
     return [];
   });
   // Een terminal mag door meer verkopers gedeeld worden (bv. de Tap-terminal); toon wie hem al gebruikt.
+  const defaultTerminal = await loadDefaultTerminal(event.organizationId, event.id);
+  const withoutTerminal = staff.filter((s) => !s.posTerminalId).length;
   const usedBy = new Map<string, string[]>();
   for (const s of staff)
     if (s.posTerminalId) usedBy.set(s.posTerminalId, [...(usedBy.get(s.posTerminalId) ?? []), s.name]);
@@ -146,6 +149,43 @@ export default async function SellersPage({ searchParams }: { searchParams: Prom
             );
           })}
           {staff.length === 0 && <p className="text-sm text-muted-foreground">Nog geen verkopers.</p>}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Standaard terminal (pinkoppeling)</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <form action={saveDefaultTerminalAction} className="flex max-w-xl flex-col gap-3 text-sm">
+            <input type="hidden" name="eventId" value={event.id} />
+            <p className="text-muted-foreground">
+              Nieuwe verkopers krijgen deze telefoon of Tap-terminal vast ingevuld. De pinkoppeling zelf blijft uit tot
+              je hem per verkoper aanzet bij Instellingen.
+            </p>
+            <select
+              name="terminalId"
+              defaultValue={defaultTerminal ?? ""}
+              className="h-9 rounded-md border border-input bg-background px-2"
+            >
+              <option value="">— geen —</option>
+              {terminals.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.label}
+                </option>
+              ))}
+            </select>
+            {withoutTerminal > 0 && (
+              <label className="flex items-center gap-2">
+                <input type="checkbox" name="applyExisting" value="1" />
+                Ook invullen bij de {withoutTerminal} bestaande verkoper{withoutTerminal === 1 ? "" : "s"} zonder
+                terminal
+              </label>
+            )}
+            <Button type="submit" size="sm" className="w-fit">
+              Opslaan
+            </Button>
+          </form>
         </CardContent>
       </Card>
 
