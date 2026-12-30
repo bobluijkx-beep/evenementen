@@ -58,6 +58,13 @@ describe("ZPL-etiketten", () => {
     expect(zpl).toMatch(/\^FDJohanna[^\n^]*\.\.\^FS/);
   });
 
+  it("ruime marge bovenaan (4 mm op 102 × 38 mm), alles past nog binnen het etiket", () => {
+    const zpl = zplLabel({ ...label, qr: null, box: "1/2" }, { widthMm: 102, heightMm: 38 });
+    expect(zpl).toContain("^FO16,32^A0N,58,58");
+    const ys = [...zpl.matchAll(/\^FO\d+,(\d+)\^A0N,(\d+)/g)].map((r) => Number(r[1]) + Number(r[2]));
+    expect(Math.max(...ys)).toBeLessThanOrEqual(304 - 16);
+  });
+
   it("doosnummer groot rechtsboven, naam ernaast", () => {
     const zpl = zplLabel({ ...label, qr: null, box: "2/3" }, { widthMm: 102, heightMm: 38 });
     expect(zpl).toMatch(/\^FB\d+,1,0,R\^FD2\/3\^FS/);

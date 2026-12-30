@@ -60,7 +60,8 @@ export function zplLabel(label: ZplLabel, size: { widthMm: number; heightMm: num
   const kindFont = tiny ? 26 : compact ? 36 : 36;
   const lineFont = tiny ? 24 : compact ? 32 : 32;
   const out: string[] = ["^XA", "^CI28", `^PW${W}`, `^LL${H}`, "^LH0,0"];
-  let y = m;
+  // Bovenaan 2 mm extra: de printer begint een etiket vaak net iets te hoog, waardoor de naam tegen de rand kwam.
+  let y = m + 2 * DOTS_PER_MM;
   const name = field(label.name);
   // Doosnummer rechtsboven, even groot als de naam; de naam krijgt dan minder breedte.
   const boxText = label.box ? field(label.box) : "";
