@@ -15,6 +15,8 @@ export * from "./pages/event-pages";
 export * from "./stall/staff";
 export * from "./stall/cash";
 export * from "./stall/cash-summary";
+export * from "./stall/pos-reconcile";
+export * from "./stall/pos-mollie";
 export * from "./pricing/cart";
 export * from "./tickets/ics";
 export * from "./tickets/manual-checkin";

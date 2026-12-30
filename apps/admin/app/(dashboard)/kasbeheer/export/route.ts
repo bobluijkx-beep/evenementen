@@ -1,5 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { CASH_DENOMINATIONS_CENTS, denominationLabel, loadCashDay, prisma, scopeEventsForActor } from "@lions/core";
+import {
+  CASH_DENOMINATIONS_CENTS,
+  denominationLabel,
+  fetchPosTotalsByDay,
+  loadCashDay,
+  prisma,
+  scopeEventsForActor,
+} from "@lions/core";
 import { requireStaffRole } from "@/lib/require-role";
 import { eventDays } from "@/lib/event-days";
 
@@ -33,9 +40,25 @@ export async function GET(request: NextRequest) {
     ],
   ];
   const summary: string[][] = [
-    ["Dag", "Wisselgeld start", "Contant verkocht", "Afgeroomd", "Verwacht in de kas", "Eindtelling", "Verschil"],
+    [
+      "Dag",
+      "Wisselgeld start",
+      "Contant verkocht",
+      "Afgeroomd",
+      "Verwacht in de kas",
+      "Eindtelling",
+      "Verschil",
+      "Pin kassa",
+      "Pin Mollie",
+      "Verschil pin",
+    ],
   ];
-  for (const d of eventDays(event)) {
+  const days = eventDays(event);
+  const pos = await fetchPosTotalsByDay(
+    event.organizationId,
+    days.map((d) => d.value),
+  );
+  for (const d of days) {
     const c = await loadCashDay(event.id, d.value);
     const s = c.summary;
     summary.push([
@@ -46,6 +69,9 @@ export async function GET(request: NextRequest) {
       amount(s.expectedCents),
       amount(s.closingCents),
       amount(s.differenceCents),
+      amount(c.card.cents),
+      pos.ok ? amount(pos.days[d.value].paidCents) : "niet bereikbaar",
+      pos.ok ? amount(pos.days[d.value].paidCents - c.card.cents) : "",
     ]);
     for (const e of [...c.entries].reverse()) {
       rows.push([

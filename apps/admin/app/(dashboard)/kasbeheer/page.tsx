@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { describeDenominations, loadCashDay, prisma } from "@lions/core";
+import { describeDenominations, fetchPosTotalsByDay, loadCashDay, prisma } from "@lions/core";
 import { Badge, Card, CardContent, CardHeader, CardTitle, buttonVariants } from "@lions/ui";
 import { requireStaffRole } from "@/lib/require-role";
 import { getSelectedEvent } from "@/lib/selected-event";
@@ -25,13 +25,17 @@ export default async function KasbeheerPage({
   if (!event) return <p className="text-sm text-muted-foreground">Er is geen actief evenement.</p>;
 
   const days = eventDays(event);
-  const [cashDays, managers] = await Promise.all([
+  const [cashDays, managers, pos] = await Promise.all([
     Promise.all(days.map((d) => loadCashDay(event.id, d.value))),
     prisma.stallStaff.findMany({
       where: { eventId: event.id, canManageCash: true, isActive: true },
       orderBy: { name: "asc" },
       select: { name: true },
     }),
+    fetchPosTotalsByDay(
+      event.organizationId,
+      days.map((d) => d.value),
+    ),
   ]);
 
   const totalEntries = cashDays.reduce((n, c) => n + c.entries.length, 0);
@@ -43,7 +47,8 @@ export default async function KasbeheerPage({
         <p className="max-w-3xl text-sm text-muted-foreground">
           Wisselgeld, afromen en eindtelling worden in de kraam-app ingevuld (tegel <strong>Kas</strong>) door verkopers
           met het vinkje Kasbeheer:{" "}
-          {managers.length ? managers.map((m) => m.name).join(", ") : "nog niemand (zet het aan bij Verkopers)"}.
+          {managers.length ? managers.map((m) => m.name).join(", ") : "nog niemand (zet het aan bij Verkopers)"}. De
+          pincontrole haalt de Tap to Pay-betalingen elke keer opnieuw op bij Mollie.
         </p>
         <Link
           href={`/kasbeheer/export?eventId=${event.id}`}
@@ -97,6 +102,49 @@ export default async function KasbeheerPage({
                     {s.closingCents === null ? "—" : euro(s.skimCents + s.closingCents - (s.openingCents ?? 0))}
                   </dd>
                 </dl>
+                <div className="rounded-md border p-3">
+                  <p className="mb-1 text-sm font-semibold">Pincontrole (Tap to Pay)</p>
+                  {!pos.ok ? (
+                    <p className="text-sm text-red-700">Mollie is nu niet bereikbaar: {pos.error}</p>
+                  ) : (
+                    (() => {
+                      const m = pos.days[c.day];
+                      const pinDiff = m.paidCents - c.card.cents;
+                      return (
+                        <dl className="grid grid-cols-[1fr_auto] gap-y-1 text-sm tabular-nums">
+                          <dt>Pin volgens de kassa ({c.card.count}×)</dt>
+                          <dd className="text-right">{euro(c.card.cents)}</dd>
+                          <dt>Pin ontvangen volgens Mollie ({m.paidCount}×)</dt>
+                          <dd className="text-right">{euro(m.paidCents)}</dd>
+                          <dt className="font-semibold">Verschil</dt>
+                          <dd className="text-right">
+                            <Badge variant={pinDiff === 0 ? "secondary" : "destructive"}>
+                              {pinDiff === 0 ? "klopt" : `${pinDiff > 0 ? "+" : "−"} ${euro(Math.abs(pinDiff))}`}
+                            </Badge>
+                          </dd>
+                          {(m.failedCount > 0 || m.openCount > 0 || m.refundedCents > 0) && (
+                            <dd className="col-span-2 text-xs text-muted-foreground">
+                              {[
+                                m.failedCount ? `${m.failedCount} mislukt/afgebroken (telt niet mee)` : "",
+                                m.openCount ? `${m.openCount} nog bezig` : "",
+                                m.refundedCents ? `${euro(m.refundedCents)} terugbetaald (al afgetrokken)` : "",
+                              ]
+                                .filter(Boolean)
+                                .join(" · ")}
+                            </dd>
+                          )}
+                          {pinDiff !== 0 && (
+                            <dd className="col-span-2 text-xs text-muted-foreground">
+                              {pinDiff > 0
+                                ? "Mollie heeft meer ontvangen dan er in de kassa staat: vermoedelijk een pinverkoop niet in de kassa gezet."
+                                : "De kassa heeft meer pin dan Mollie: vermoedelijk een verkoop als pin geregistreerd die contant was, of een mislukte betaling als gelukt gemarkeerd."}
+                            </dd>
+                          )}
+                        </dl>
+                      );
+                    })()
+                  )}
+                </div>
                 {c.entries.length > 0 ? (
                   <table className="w-full text-sm">
                     <thead className="text-left text-xs text-muted-foreground">

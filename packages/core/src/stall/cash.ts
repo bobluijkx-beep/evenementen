@@ -29,6 +29,8 @@ export function eventCashDays(event: { startsAt: Date; endsAt: Date | null }): s
 export interface CashDay {
   day: string;
   summary: CashSummary;
+  /** Pinverkopen in de kassa-app (alle verkopers, niet ongedaan, niet inactief). */
+  card: { cents: number; count: number };
   entries: {
     id: string;
     kind: CashEntryKind;
@@ -47,7 +49,7 @@ export interface CashDay {
 export async function loadCashDay(eventId: string, day: string): Promise<CashDay> {
   const from = parseAmsterdamDatetimeLocal(`${day}T00:00`);
   const to = parseAmsterdamDatetimeLocal(`${addDays(day, 1)}T00:00`);
-  const [entries, cash] = await Promise.all([
+  const [entries, cash, card] = await Promise.all([
     prisma.cashEntry.findMany({
       where: { eventId, day },
       orderBy: { createdAt: "desc" },
@@ -68,9 +70,19 @@ export async function loadCashDay(eventId: string, day: string): Promise<CashDay
       where: { eventId, isVisible: true, voidedAt: null, paymentMethod: "CASH", soldAt: { gte: from, lt: to } },
       _sum: { totalCents: true },
     }),
+    prisma.stallSale.aggregate({
+      where: { eventId, isVisible: true, voidedAt: null, paymentMethod: "CARD", soldAt: { gte: from, lt: to } },
+      _sum: { totalCents: true },
+      _count: { _all: true },
+    }),
   ]);
   const rows = entries.map((e) => ({ ...e, denominations: (e.denominations as DenominationCounts | null) ?? null }));
-  return { day, entries: rows, summary: summarizeCashDay(rows, cash._sum.totalCents ?? 0) };
+  return {
+    day,
+    entries: rows,
+    summary: summarizeCashDay(rows, cash._sum.totalCents ?? 0),
+    card: { cents: card._sum.totalCents ?? 0, count: card._count._all },
+  };
 }
 
 export async function addCashEntry(input: {
