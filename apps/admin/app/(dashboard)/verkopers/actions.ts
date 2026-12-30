@@ -98,14 +98,21 @@ export async function updateStaff(_prev: StaffSettingsState, formData: FormData)
   const days = [...new Set(formData.getAll("days").map(String))].filter((d) => allowed.has(d)).sort();
   const isActive = formData.get("isActive") === "1";
   const canManageCash = formData.get("canManageCash") === "1";
-  await prisma.stallStaff.update({ where: { id: staff.id }, data: { name, days, isActive, canManageCash } });
+  const terminalRaw = String(formData.get("posTerminalId") ?? "").trim();
+  const posTerminalId = /^term_[A-Za-z0-9]{4,64}$/.test(terminalRaw) ? terminalRaw : null;
+  const usePosTerminal = formData.get("usePosTerminal") === "1";
+  if (usePosTerminal && !posTerminalId) return { error: "Kies de telefoon (Tap to Pay) van deze verkoper." };
+  await prisma.stallStaff.update({
+    where: { id: staff.id },
+    data: { name, days, isActive, canManageCash, usePosTerminal, posTerminalId },
+  });
   await logAudit({
     organizationId: actor.organizationId,
     actorUserId: actor.id,
     action: "stall_staff_updated",
     entityType: "stall_staff",
     entityId: staff.id,
-    metadata: { name, previousName: staff.name, days, isActive, canManageCash },
+    metadata: { name, previousName: staff.name, days, isActive, canManageCash, usePosTerminal, posTerminalId },
   });
   revalidatePath("/verkopers");
   return { savedAt: Date.now() };

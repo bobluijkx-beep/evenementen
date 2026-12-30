@@ -51,6 +51,16 @@ interface RecentSale {
 /** Kleinste donatie in de kraam (gelijk aan MIN_STALL_DONATION_CENTS in api/stall/sales). */
 const MIN_STALL_DONATION_CENTS = 50;
 
+/** Lopende pinbetaling via de Mollie-koppeling (zie api/stall/pos). */
+interface PosState {
+  clientId: string;
+  status: string;
+  amountCents: number;
+  registered: boolean;
+  error: string | null;
+}
+const POS_FINAL = ["paid", "mismatch", "failed", "canceled", "expired", "error"];
+
 const euro = (c: number) => `€ ${(c / 100).toFixed(2).replace(".", ",")}`;
 
 let dbPromise: Promise<IDBPDatabase> | null = null;
@@ -116,6 +126,7 @@ export function KassaClient({
   products,
   tierGroups,
   donation = null,
+  posLinked = false,
 }: {
   staffName: string;
   eventName: string;
@@ -123,6 +134,8 @@ export function KassaClient({
   tierGroups: TierGroupConfig[];
   /** Donatieproduct van het evenement (kraam aan); null = geen donatieknop. */
   donation?: KassaDonation | null;
+  /** Pin gaat via de Mollie-koppeling: het bedrag wordt naar Tap to Pay op de telefoon gestuurd. */
+  posLinked?: boolean;
 }) {
   const [screen, setScreen] = useState<Screen>("products");
   const [basket, setBasket] = useState<Record<string, number>>({});
@@ -142,6 +155,11 @@ export function KassaClient({
   const [methodFilter, setMethodFilter] = useState<MethodFilter>("ALL");
   const [totals, setTotals] = useState<DayTotals | null>(null);
   const [truncated, setTruncated] = useState(false);
+  // Pinkoppeling (Mollie / Tap to Pay)
+  const [pos, setPos] = useState<PosState | null>(null);
+  const [posBusy, setPosBusy] = useState(false);
+  const [manualCard, setManualCard] = useState(false);
+  const posMode = posLinked && method === "CARD" && !manualCard;
 
   const items = useMemo(
     () =>
@@ -216,6 +234,8 @@ export function KassaClient({
   }
 
   function reset() {
+    setPos(null);
+    setManualCard(false);
     setBasket({});
     setDonationCents(0);
     setCustomDonation("");
@@ -265,6 +285,94 @@ export function KassaClient({
       setMessage("Geen internet: ongedaan maken lukt nu niet.");
     }
   }
+
+  async function startPos() {
+    if (!hasSale || posBusy) return;
+    setPosBusy(true);
+    setMessage(null);
+    const clientId = newId();
+    try {
+      const res = await fetch("/api/stall/pos/start", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          clientId,
+          items,
+          ...(donation && donationCents > 0
+            ? { donation: { productId: donation.id, amountCents: donationCents } }
+            : {}),
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as Partial<PosState> & { error?: string };
+      setPos({
+        clientId,
+        status: data.status ?? "error",
+        amountCents: data.amountCents ?? totalCents,
+        registered: Boolean(data.registered),
+        error: data.error ?? (res.ok ? null : "Versturen naar Tap to Pay lukte niet."),
+      });
+    } catch {
+      setPos({
+        clientId,
+        status: "error",
+        amountCents: totalCents,
+        registered: false,
+        error: "Geen internet: het bedrag is niet verstuurd.",
+      });
+    } finally {
+      setPosBusy(false);
+    }
+  }
+
+  async function cancelPos() {
+    if (!pos) return;
+    setPosBusy(true);
+    try {
+      const res = await fetch("/api/stall/pos/cancel", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ clientId: pos.clientId }),
+      });
+      const data = (await res.json().catch(() => ({}))) as Partial<PosState>;
+      if (data.status) setPos((p) => (p ? { ...p, status: data.status!, registered: Boolean(data.registered) } : p));
+    } catch {
+      setMessage("Geen internet: afbreken lukte niet. Breek de betaling af in Tap to Pay.");
+    } finally {
+      setPosBusy(false);
+    }
+  }
+
+  // Status van de lopende pinbetaling volgen (elke 2 seconden) tot Mollie een eindstand meldt.
+  useEffect(() => {
+    if (!pos || POS_FINAL.includes(pos.status)) return;
+    const timer = setInterval(async () => {
+      try {
+        const res = await fetch(`/api/stall/pos/status?clientId=${encodeURIComponent(pos.clientId)}`, {
+          cache: "no-store",
+        });
+        const data = (await res.json()) as Partial<PosState>;
+        if (data.status)
+          setPos((p) =>
+            p && p.clientId === pos.clientId
+              ? { ...p, status: data.status!, registered: Boolean(data.registered), error: data.error ?? null }
+              : p,
+          );
+      } catch {
+        // geen verbinding: volgende ronde opnieuw
+      }
+    }, 2000);
+    return () => clearInterval(timer);
+  }, [pos]);
+
+  // Betaald en vastgelegd: melden en door naar de volgende klant.
+  useEffect(() => {
+    if (pos?.status === "paid" && pos.registered) {
+      setMessage(`Pin betaald en geregistreerd: ${euro(pos.amountCents)}`);
+      setLastSale(null); // een betaalde pin maak je niet ongedaan in de kassa (terugbetalen gaat via Mollie)
+      reset();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pos?.status, pos?.registered]);
 
   const qty = current ? (basket[current] ?? 0) : 0;
   const setQty = (value: number) =>
@@ -552,7 +660,35 @@ export function KassaClient({
         </>
       )}
 
-      {screen === "confirm" && method && (
+      {screen === "confirm" && posMode && (
+        <PosConfirm
+          pos={pos}
+          busy={posBusy}
+          totalCents={totalCents}
+          summary={summary}
+          big={big}
+          onStart={startPos}
+          onCancelPayment={cancelPos}
+          onRetry={() => {
+            setPos(null);
+            void startPos();
+          }}
+          onManual={() => {
+            setPos(null);
+            setManualCard(true);
+          }}
+          onOtherMethod={() => {
+            setPos(null);
+            setScreen("pay");
+          }}
+          onAbort={() => {
+            if (window.confirm("Verkoop annuleren? Er wordt niets geregistreerd.")) reset();
+          }}
+          onDone={reset}
+        />
+      )}
+
+      {screen === "confirm" && method && !posMode && (
         <>
           {/* Opvallende opdracht in hetzelfde formaat als de knoppen eronder, geel met zwarte letters. */}
           <div className={`${big} min-h-16 shrink-0 bg-yellow-400 px-4 text-center text-2xl text-black shadow-md`}>
@@ -757,5 +893,128 @@ export function KassaClient({
           );
         })()}
     </main>
+  );
+}
+
+/** Pinscherm bij de Mollie-koppeling: bedrag naar Tap to Pay sturen, wachten op de klant, uitkomst tonen. */
+function PosConfirm({
+  pos,
+  busy,
+  totalCents,
+  summary,
+  big,
+  onStart,
+  onCancelPayment,
+  onRetry,
+  onManual,
+  onOtherMethod,
+  onAbort,
+  onDone,
+}: {
+  pos: PosState | null;
+  busy: boolean;
+  totalCents: number;
+  summary: string;
+  big: string;
+  onStart: () => void;
+  onCancelPayment: () => void;
+  onRetry: () => void;
+  onManual: () => void;
+  onOtherMethod: () => void;
+  onAbort: () => void;
+  onDone: () => void;
+}) {
+  const waiting = pos !== null && !POS_FINAL.includes(pos.status);
+  // Er is wel geld ontvangen maar de verkoop staat (nog) niet goed: nooit opnieuw laten betalen.
+  const paidProblem = pos !== null && (pos.status === "mismatch" || (pos.status === "paid" && !pos.registered));
+  const failed = pos !== null && POS_FINAL.includes(pos.status) && pos.status !== "paid" && !paidProblem;
+  const failText: Record<string, string> = {
+    failed: "Betaling mislukt",
+    canceled: "Betaling afgebroken",
+    expired: "Betaling verlopen (te lang gewacht)",
+    error: "Versturen naar Tap to Pay lukte niet",
+    paid: "Betaald, maar nog niet vastgelegd",
+    mismatch: "Betaald, maar het bedrag klopt niet",
+  };
+  return (
+    <>
+      <div
+        className={`${big} min-h-16 shrink-0 px-4 text-center text-2xl shadow-md ${
+          failed || paidProblem ? "bg-red-600 text-white" : "bg-yellow-400 text-black"
+        }`}
+      >
+        {!pos
+          ? "Pin via Tap to Pay"
+          : waiting
+            ? "Laat de klant betalen in Tap to Pay"
+            : (failText[pos.status] ?? pos.status)}
+      </div>
+      <div className="shrink-0 rounded-2xl border border-border bg-card p-3 text-center">
+        <p className="my-1 text-5xl font-bold tabular-nums">{euro(pos?.amountCents ?? totalCents)}</p>
+        <p className="text-sm text-muted-foreground">{summary}</p>
+        {waiting && (
+          <p className="mt-2 text-sm">
+            Het bedrag staat klaar in de app <strong>Mollie Tap to Pay</strong> op deze telefoon. Open die app als hij
+            niet vanzelf verschijnt. Deze kassa ziet vanzelf wanneer er betaald is.
+          </p>
+        )}
+        {(failed || paidProblem) && pos?.error && <p className="mt-2 text-sm text-red-800">{pos.error}</p>}
+        {paidProblem && (
+          <p className="mt-2 text-sm font-semibold text-red-800">
+            De klant heeft betaald: laat niet opnieuw betalen. Geef de bestelling mee en meld dit bij de beheerder.
+          </p>
+        )}
+      </div>
+
+      {!pos && (
+        <button
+          type="button"
+          onClick={onStart}
+          disabled={busy}
+          className={`${big} min-h-20 flex-1 bg-green-600 text-3xl text-white disabled:opacity-60`}
+        >
+          {busy ? "Versturen…" : "Stuur naar Tap to Pay"}
+        </button>
+      )}
+      {waiting && (
+        <button
+          type="button"
+          onClick={onCancelPayment}
+          disabled={busy}
+          className={`${big} min-h-16 shrink-0 bg-red-600 text-xl text-white disabled:opacity-60`}
+        >
+          {busy ? "Afbreken…" : "Betaling afbreken"}
+        </button>
+      )}
+      {failed && (
+        <button type="button" onClick={onRetry} className={`${big} min-h-20 flex-1 bg-green-600 text-2xl text-white`}>
+          Opnieuw naar Tap to Pay
+        </button>
+      )}
+      {paidProblem && (
+        <button
+          type="button"
+          onClick={onDone}
+          className={`${big} min-h-16 shrink-0 bg-primary text-xl text-primary-foreground`}
+        >
+          Volgende klant
+        </button>
+      )}
+      {!waiting && !paidProblem && (
+        <>
+          <button type="button" onClick={onAbort} className={`${big} min-h-14 shrink-0 bg-red-600 text-xl text-white`}>
+            Annuleren
+          </button>
+          <div className="flex justify-center gap-4 text-sm text-muted-foreground">
+            <button type="button" onClick={onOtherMethod} className="underline">
+              Andere betaalmethode
+            </button>
+            <button type="button" onClick={onManual} className="underline">
+              Kaart zonder koppeling
+            </button>
+          </div>
+        </>
+      )}
+    </>
   );
 }

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { prisma, staffLoginUrl } from "@lions/core";
+import { listMollieTerminals, prisma, staffLoginUrl } from "@lions/core";
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Textarea, buttonVariants } from "@lions/ui";
 import { requireStaffRole } from "@/lib/require-role";
 import { getSelectedEvent } from "@/lib/selected-event";
@@ -23,6 +23,22 @@ export default async function SellersPage({ searchParams }: { searchParams: Prom
     include: { _count: { select: { sales: { where: { voidedAt: null } } } } },
   });
   const days = eventDays(event);
+  // Gekoppelde Tap to Pay-telefoons bij Mollie (voor de pinkoppeling per verkoper).
+  let terminalsError: string | null = null;
+  const mollieTerminals = await listMollieTerminals(event.organizationId).catch((e: unknown) => {
+    terminalsError = e instanceof Error ? e.message.slice(0, 160) : "onbekende fout";
+    return [];
+  });
+  const usedBy = new Map(staff.filter((s) => s.posTerminalId).map((s) => [s.posTerminalId!, s.name]));
+  const terminals = mollieTerminals
+    .filter((t) => t.status === "active")
+    .map((t) => ({
+      id: t.id,
+      label: `${t.description || "Zonder naam"} (${t.id.slice(0, 9)}…, ${t.createdAt.slice(0, 10)})${
+        usedBy.has(t.id) ? ` — nu bij ${usedBy.get(t.id)}` : ""
+      }`,
+    }))
+    .sort((a, b) => a.label.localeCompare(b.label, "nl"));
   const active = staff.filter((s) => s.isActive);
   const unplanned = active.filter((s) => !s.days.some((d) => days.some((x) => x.value === d))).length;
   const qrBase = `/verkopers-qr/${event.id}`;
@@ -82,6 +98,7 @@ export default async function SellersPage({ searchParams }: { searchParams: Prom
                     <span className="font-medium">{s.name}</span>
                     {!s.isActive && <Badge variant="secondary">Uitgezet</Badge>}
                     {s.canManageCash && <Badge>Kasbeheer</Badge>}
+                    {s.usePosTerminal && s.posTerminalId && <Badge variant="secondary">Pin gekoppeld</Badge>}
                     {s.days
                       .filter((d) => days.some((x) => x.value === d))
                       .map((d) => (
@@ -115,8 +132,12 @@ export default async function SellersPage({ searchParams }: { searchParams: Prom
                     days: s.days,
                     sales: s._count.sales,
                     canManageCash: s.canManageCash,
+                    usePosTerminal: s.usePosTerminal,
+                    posTerminalId: s.posTerminalId,
                   }}
                   days={days}
+                  terminals={terminals}
+                  terminalsError={terminalsError}
                 />
               </div>
             );

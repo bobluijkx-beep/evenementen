@@ -47,6 +47,7 @@ export default async function KassaPage() {
         tierGroupId: p.priceTierGroupId,
       }))}
       tierGroups={tierGroups}
+      posLinked={Boolean(actor.staff.usePosTerminal && actor.staff.posTerminalId)}
       donation={donation ? { id: donation.id, name: donation.name, presetsCents: donation.donationPresetsCents } : null}
     />
   );

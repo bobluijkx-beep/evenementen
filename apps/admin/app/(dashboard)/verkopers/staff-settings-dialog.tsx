@@ -12,10 +12,28 @@ interface Staff {
   days: string[];
   sales: number;
   canManageCash: boolean;
+  usePosTerminal: boolean;
+  posTerminalId: string | null;
+}
+
+/** Gekoppelde Tap to Pay-telefoon (terminal) bij Mollie, voor de keuzelijst. */
+export interface TerminalOption {
+  id: string;
+  label: string;
 }
 
 /** Instellingen van één verkoper in een venster: naam, aan/uit, dagen in de kraam, nieuwe QR-code, verwijderen. */
-export function StaffSettingsDialog({ staff, days }: { staff: Staff; days: EventDay[] }) {
+export function StaffSettingsDialog({
+  staff,
+  days,
+  terminals,
+  terminalsError,
+}: {
+  staff: Staff;
+  days: EventDay[];
+  terminals: TerminalOption[];
+  terminalsError: string | null;
+}) {
   const [open, setOpen] = useState(false);
   const [state, action, pending] = useActionState<StaffSettingsState, FormData>(updateStaff, {});
   useEffect(() => {
@@ -65,6 +83,45 @@ export function StaffSettingsDialog({ staff, days }: { staff: Staff; days: Event
               </span>
             </span>
           </label>
+          <fieldset className="flex flex-col gap-2 rounded-md border p-3 text-sm">
+            <label className="flex items-start gap-2">
+              <input
+                type="checkbox"
+                name="usePosTerminal"
+                value="1"
+                defaultChecked={staff.usePosTerminal}
+                className="mt-1"
+              />
+              <span>
+                Pinnen via Tap to Pay-koppeling
+                <span className="block text-xs text-muted-foreground">
+                  Bij Pin stuurt de kassa het bedrag zelf naar de telefoon hieronder; de verkoop wordt vastgelegd zodra
+                  Mollie de betaling meldt. Uit = pinnen zoals nu (bedrag zelf intypen).
+                </span>
+              </span>
+            </label>
+            <label className="flex flex-col gap-1">
+              Telefoon (gekoppeld in Mollie)
+              <select
+                name="posTerminalId"
+                defaultValue={staff.posTerminalId ?? ""}
+                className="h-9 rounded-md border border-input bg-background px-2"
+              >
+                <option value="">— geen —</option>
+                {staff.posTerminalId && !terminals.some((t) => t.id === staff.posTerminalId) && (
+                  <option value={staff.posTerminalId}>{staff.posTerminalId} (niet meer gevonden bij Mollie)</option>
+                )}
+                {terminals.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {terminalsError && (
+              <p className="text-xs text-destructive">Telefoons ophalen bij Mollie lukte niet: {terminalsError}</p>
+            )}
+          </fieldset>
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" name="isActive" value="1" defaultChecked={staff.isActive} />
             Actief (uitgezet = de QR-code werkt niet meer)

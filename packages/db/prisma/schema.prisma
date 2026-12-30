@@ -221,6 +221,7 @@ model Event {
   stallStaff                StallStaff[]
   stallSales                StallSale[]
   cashEntries               CashEntry[]
+  stallPosPayments          StallPosPayment[]
   campaignLinks             CampaignLink[]
   forecastConfig            ForecastConfig?
   forecastOrderMoments      ForecastOrderMoment[]
@@ -821,22 +822,54 @@ model AuditLog {
 // kraamverkoop) via een persoonlijke QR-code met `token` (apps/scanner/app/m/[token]). Uitzetten
 // (isActive) of een nieuwe code maken trekt de oude code direct in.
 model StallStaff {
-  id            String      @id @default(cuid())
-  eventId       String
-  event         Event       @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  name          String
-  token         String      @unique
-  isActive      Boolean     @default(true)
+  id             String            @id @default(cuid())
+  eventId        String
+  event          Event             @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  name           String
+  token          String            @unique
+  isActive       Boolean           @default(true)
   /// Dagen in de kraam, als "YYYY-MM-DD" (admin → Verkopers); leeg = nog niet ingedeeld.
-  days          String[]    @default([])
+  days           String[]          @default([])
   /// Mag in de kraam-app de kas bijhouden (wisselgeld, afromen, eindtelling); alleen admin zet dit aan.
-  canManageCash Boolean     @default(false)
-  sales         StallSale[]
-  cashEntries   CashEntry[]
-  createdAt     DateTime    @default(now())
+  canManageCash  Boolean           @default(false)
+  /// Pinnen via de Mollie-koppeling: de kassa stuurt het bedrag naar deze terminal (Tap to Pay-telefoon).
+  usePosTerminal Boolean           @default(false)
+  /// Mollie terminal-id (term_…) van de telefoon van deze verkoper.
+  posTerminalId  String?
+  sales          StallSale[]
+  cashEntries    CashEntry[]
+  posPayments    StallPosPayment[]
+  createdAt      DateTime          @default(now())
 
   @@index([eventId])
   @@map("stall_staff")
+}
+
+// Pinbetaling die de kassa via de Mollie-API naar de telefoon (Tap to Pay) van de verkoper stuurt. Pas als
+// Mollie "paid" meldt, wordt er een StallSale aangemaakt (zelfde clientId); de regel blijft als spoor bewaard.
+model StallPosPayment {
+  id              String      @id @default(cuid())
+  /// Zelfde id als de StallSale die bij een geslaagde betaling ontstaat.
+  clientId        String      @unique
+  eventId         String
+  event           Event       @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  staffId         String?
+  staff           StallStaff? @relation(fields: [staffId], references: [id], onDelete: SetNull)
+  staffName       String
+  terminalId      String
+  molliePaymentId String?     @unique
+  amountCents     Int
+  /// creating | open | pending | authorized | paid | mismatch | failed | canceled | expired | error
+  status          String      @default("creating")
+  /// Verkoopregels zoals de server ze heeft berekend: [{ productId, quantity, lineCents }]
+  lines           Json
+  error           String?
+  saleId          String?
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  @@index([eventId, createdAt])
+  @@map("stall_pos_payments")
 }
 
 enum CashEntryKind {

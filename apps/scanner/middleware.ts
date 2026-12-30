@@ -43,7 +43,9 @@ export async function middleware(request: NextRequest) {
     request.nextUrl.pathname.startsWith("/wachtwoord-resetten") ||
     request.nextUrl.pathname.startsWith("/auth/reset-callback") ||
     // Persoonlijke QR-code van een verkoper (zet de verkoperscookie).
-    request.nextUrl.pathname.startsWith("/m/");
+    request.nextUrl.pathname.startsWith("/m/") ||
+    // Mollie-webhook van de pinkoppeling (zonder cookie; controleert zelf bij Mollie).
+    request.nextUrl.pathname === "/api/stall/pos/webhook";
   // Verkoper via QR-code: de pagina's/API's controleren de code zelf (getScannerActor); hier alleen
   // niet naar /login sturen.
   const hasStaffCode = request.cookies.has("lions_staff");
