@@ -257,7 +257,7 @@ export function OrderDetailDialog({ orderId }: { orderId: string }) {
                   </p>
                   <p className="text-muted-foreground">
                     {detail.pickedUpAt
-                      ? `${detail.isDelivery ? "Bezorgd" : "Afgehaald"} op ${fmtDateTime(detail.pickedUpAt)}${detail.pickedUpBy ? ` (${detail.pickedUpBy})` : ""}`
+                      ? `${detail.isDelivery ? "Bezorgd" : "Afgehaald"} op ${fmtDateTime(detail.pickedUpAt)}${detail.pickedUpBy ? ` ${detail.isDelivery ? "door" : "bij"} ${detail.pickedUpBy}` : ""}`
                       : detail.isDelivery
                         ? "Nog niet bezorgd"
                         : "Nog niet afgehaald"}

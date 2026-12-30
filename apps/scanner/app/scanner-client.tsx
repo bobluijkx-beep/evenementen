@@ -76,7 +76,7 @@ function describeResult(result: CheckinResult): Feedback {
               result.pickup.pickedUpAt
                 ? new Date(result.pickup.pickedUpAt).toLocaleString("nl-NL", { dateStyle: "short", timeStyle: "short" })
                 : ""
-            }`
+            }${result.pickup.pickedUpBy ? ` door ${result.pickup.pickedUpBy}` : ""}`
           : undefined,
         items: result.pickup?.items,
       };

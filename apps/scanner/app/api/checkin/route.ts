@@ -113,12 +113,14 @@ async function handlePickup(actor: ScannerActor, qrToken: string) {
   }
 
   const result = await prisma.$transaction(async (tx) => {
-    const locked = await tx.$queryRaw<{ id: string; status: string; pickedUpAt: Date | null }[]>`
-      SELECT id, status, "pickedUpAt" FROM "orders" WHERE id = ${verified.orderId} FOR UPDATE`;
+    const locked = await tx.$queryRaw<
+      { id: string; status: string; pickedUpAt: Date | null; pickedUpBy: string | null }[]
+    >`SELECT id, status, "pickedUpAt", "pickedUpBy" FROM "orders" WHERE id = ${verified.orderId} FOR UPDATE`;
     const order = locked[0];
     if (!order) return { status: "invalid" as const };
     if (order.status !== "PAID") return { status: "not_paid" as const };
-    if (order.pickedUpAt) return { status: "already_picked_up" as const, pickedUpAt: order.pickedUpAt };
+    if (order.pickedUpAt)
+      return { status: "already_picked_up" as const, pickedUpAt: order.pickedUpAt, pickedUpBy: order.pickedUpBy };
     await tx.order.update({ where: { id: order.id }, data: { pickedUpAt: new Date(), pickedUpBy: actor.label } });
     return { status: "picked_up" as const };
   });
@@ -156,6 +158,7 @@ async function handlePickup(actor: ScannerActor, qrToken: string) {
             : null,
           items: [...items].map(([productName, quantity]) => ({ productName, quantity })),
           pickedUpAt: "pickedUpAt" in result && result.pickedUpAt ? result.pickedUpAt.toISOString() : null,
+          pickedUpBy: "pickedUpBy" in result ? (result.pickedUpBy ?? null) : null,
           slot,
         }
       : null,

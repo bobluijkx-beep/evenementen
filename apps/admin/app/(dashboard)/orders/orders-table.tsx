@@ -49,6 +49,8 @@ export interface OrderRow {
   items: { quantity: number; product: { name: string; kind: string } }[];
   tickets: { checkIns: { scannedAt: Date }[] }[];
   pickedUpAt: Date | null;
+  /** Wie de bestelling heeft meegegeven/bezorgd: naam van de scannende verkoper of e-mail van de beheerder. */
+  pickedUpBy?: string | null;
   buyerPhone?: string | null;
   isDelivery?: boolean;
   /** Afhaal-tijdslot, bv. "10:30–11:00" (admin → Tijdslots). */
@@ -190,6 +192,7 @@ export function OrdersTable({
                   {order.pickedUpAt && (
                     <Badge variant="secondary" className="ml-2">
                       {order.isDelivery ? "Bezorgd" : "Afgehaald"}
+                      {order.pickedUpBy ? ` ${order.isDelivery ? "door" : "bij"} ${order.pickedUpBy}` : ""}
                     </Badge>
                   )}
                 </TableCell>
