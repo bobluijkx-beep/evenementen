@@ -226,15 +226,21 @@ export function OrderDetailDialog({ orderId }: { orderId: string }) {
                 Producten in deze bestelling
               </h3>
               <ul className="flex flex-col gap-1 text-sm">
-                {detail.items.map((item) => (
-                  <li key={item.id} className="flex items-center justify-between">
+                {detail.lines.map((item) => (
+                  <li key={item.key} className="flex items-center justify-between">
                     <span>
                       {item.quantity}x {item.productName}
                       {item.bundleName && (
                         <span className="text-muted-foreground"> (uit combi: {item.bundleName})</span>
                       )}
                     </span>
-                    <span className="text-muted-foreground">{fmtEuro(item.unitPriceCents * item.quantity)}</span>
+                    <span className="text-muted-foreground">{fmtEuro(item.cents)}</span>
+                  </li>
+                ))}
+                {detail.discounts.map((d) => (
+                  <li key={d.label} className="flex items-center justify-between">
+                    <span>{d.label}</span>
+                    <span className="text-muted-foreground">−{fmtEuro(d.cents)}</span>
                   </li>
                 ))}
                 {detail.isDelivery && (

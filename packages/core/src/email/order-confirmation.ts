@@ -17,6 +17,7 @@ import { generateIcsInvite } from "../tickets/ics";
 import { readEventThemeAssets } from "../utils/event-theme";
 import { readEventSite } from "../utils/event-site";
 import { generatePickupPdf, shortOrderNumber } from "../orders/pickup";
+import { summarizeOrderLines } from "../orders/line-summary";
 import { formatAddressLines } from "../utils/address";
 import { pickupSlotForOrder, loadPickupSlotConfig } from "../pickup-slots/service";
 import { slotLabel } from "../pickup-slots/slots";
@@ -52,7 +53,15 @@ export type OrderWithRelations = {
     productId: string;
     quantity: number;
     unitPriceCents: number;
-    product: { name: string; kind: string; imageUrl: string | null };
+    bundleId?: string | null;
+    product: {
+      name: string;
+      kind: string;
+      imageUrl: string | null;
+      priceCents?: number;
+      priceTierGroupId?: string | null;
+      priceTierGroup?: { name: string } | null;
+    };
   }[];
 };
 
@@ -84,36 +93,39 @@ const escapeHtml = (text: string) =>
  * per product een mini-foto (48 px), "3x Oliebol met krenten" en het regelbedrag. Producten zonder
  * foto krijgen een leeg vakje zodat de kolommen netjes onder elkaar blijven. Donaties: naam en bedrag. */
 function orderLinesTableHtml(order: OrderWithRelations): string {
-  const byProduct = new Map<
-    string,
-    { name: string; quantity: number; cents: number; donation: boolean; imageUrl: string | null }
-  >();
-  for (const item of order.items) {
-    const entry = byProduct.get(item.productId) ?? {
-      name: item.product.name,
-      quantity: 0,
-      cents: 0,
-      donation: item.product.kind === "DONATION",
-      imageUrl: item.product.imageUrl,
-    };
-    entry.quantity += item.quantity;
-    entry.cents += item.quantity * item.unitPriceCents;
-    byProduct.set(item.productId, entry);
-  }
+  // Staffelkorting: per product aantal × normale prijs, de korting als aparte regel (zie orders/line-summary.ts).
+  const summary = summarizeOrderLines(order.items);
   const euro = (cents: number) => `€${(cents / 100).toFixed(2).replace(".", ",")}`;
-  const rows = [...byProduct.values()].map((e) => {
-    const image = e.imageUrl
-      ? `<img src="${escapeHtml(e.imageUrl)}" width="48" height="48" alt="" style="display:block;width:48px;height:48px;object-fit:cover;border-radius:6px;border:0;" />`
-      : `<div style="width:48px;height:48px;"></div>`;
-    const label = e.donation ? `Donatie: ${escapeHtml(e.name)}` : `${e.quantity}x ${escapeHtml(e.name)}`;
-    return (
-      `<tr>` +
-      `<td style="padding:4px 12px 4px 0;vertical-align:middle;width:48px;">${image}</td>` +
-      `<td style="padding:4px 12px 4px 0;vertical-align:middle;">${label}</td>` +
-      `<td style="padding:4px 0;vertical-align:middle;text-align:right;white-space:nowrap;">${euro(e.cents)}</td>` +
-      `</tr>`
+  const emptyCell = `<td style="padding:4px 12px 4px 0;vertical-align:middle;width:48px;"><div style="width:48px;height:1px;"></div></td>`;
+  const rows = summary.rows
+    .map((r) => ({
+      name: r.name,
+      quantity: r.quantity,
+      cents: r.displayCents,
+      donation: r.kind === "DONATION",
+      imageUrl: r.imageUrl,
+    }))
+    .map((e) => {
+      const image = e.imageUrl
+        ? `<img src="${escapeHtml(e.imageUrl)}" width="48" height="48" alt="" style="display:block;width:48px;height:48px;object-fit:cover;border-radius:6px;border:0;" />`
+        : `<div style="width:48px;height:48px;"></div>`;
+      const label = e.donation ? `Donatie: ${escapeHtml(e.name)}` : `${e.quantity}x ${escapeHtml(e.name)}`;
+      return (
+        `<tr>` +
+        `<td style="padding:4px 12px 4px 0;vertical-align:middle;width:48px;">${image}</td>` +
+        `<td style="padding:4px 12px 4px 0;vertical-align:middle;">${label}</td>` +
+        `<td style="padding:4px 0;vertical-align:middle;text-align:right;white-space:nowrap;">${euro(e.cents)}</td>` +
+        `</tr>`
+      );
+    });
+  for (const d of summary.discounts) {
+    rows.push(
+      `<tr>${emptyCell}` +
+        `<td style="padding:4px 12px 4px 0;vertical-align:middle;">${escapeHtml(d.label)}</td>` +
+        `<td style="padding:4px 0;vertical-align:middle;text-align:right;white-space:nowrap;">−${euro(d.cents)}</td>` +
+        `</tr>`,
     );
-  });
+  }
   if (order.isDelivery) {
     rows.push(
       `<tr>` +
@@ -313,7 +325,7 @@ export async function sendOrderConfirmationEmail(orderId: string): Promise<void>
     include: {
       event: true,
       tickets: { include: { order: false } },
-      items: { include: { product: true } },
+      items: { include: { product: { include: { priceTierGroup: { select: { name: true } } } } } },
     },
   });
 
@@ -370,21 +382,18 @@ export async function sendOrderConfirmationEmail(orderId: string): Promise<void>
   const merchandiseItems = order.items.filter((item) => item.product.kind === "MERCHANDISE");
   if (order.tickets.length === 0 && merchandiseItems.length > 0) {
     try {
-      const byProduct = new Map<string, { name: string; quantity: number; cents: number }>();
-      for (const item of order.items) {
-        if (item.product.kind === "DONATION") continue;
-        const row = byProduct.get(item.productId) ?? { name: item.product.name, quantity: 0, cents: 0 };
-        row.quantity += item.quantity;
-        row.cents += item.quantity * item.unitPriceCents;
-        byProduct.set(item.productId, row);
-      }
+      // Zelfde weergave als in de mail: normale prijs per regel, staffelkorting apart.
+      const summary = summarizeOrderLines(order.items);
       const pdfBytes = await generatePickupPdf({
         eventName: order.event.name,
         logoUrl,
         orderId: order.id,
         buyerName: order.buyerName,
         orderedAt: order.createdAt,
-        lines: [...byProduct.values()],
+        lines: summary.rows
+          .filter((r) => r.kind !== "DONATION")
+          .map((r) => ({ name: r.name, quantity: r.quantity, cents: r.displayCents })),
+        discountLines: summary.discounts,
         totalCents: order.totalCents,
         pickupInfo: readEventSite(order.event.site).pickupInfo,
         deliveryAddressLines: order.isDelivery ? deliveryLines(order) : undefined,
@@ -416,7 +425,11 @@ export async function sendOrderConfirmationEmail(orderId: string): Promise<void>
 export async function sendPaymentFailedEmail(orderId: string): Promise<void> {
   const order = await prisma.order.findUniqueOrThrow({
     where: { id: orderId },
-    include: { event: true, tickets: true, items: { include: { product: true } } },
+    include: {
+      event: true,
+      tickets: true,
+      items: { include: { product: { include: { priceTierGroup: { select: { name: true } } } } } },
+    },
   });
 
   const { subject, bodyHtml } = await renderOrderEmail(order, "PAYMENT_FAILED");
@@ -434,7 +447,11 @@ export async function sendPaymentFailedEmail(orderId: string): Promise<void> {
 export async function sendCancelledEmail(orderId: string): Promise<void> {
   const order = await prisma.order.findUniqueOrThrow({
     where: { id: orderId },
-    include: { event: true, tickets: true, items: { include: { product: true } } },
+    include: {
+      event: true,
+      tickets: true,
+      items: { include: { product: { include: { priceTierGroup: { select: { name: true } } } } } },
+    },
   });
 
   const { subject, bodyHtml } = await renderOrderEmail(order, "CANCELLED");

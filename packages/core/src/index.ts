@@ -11,6 +11,7 @@ export * from "./mollie/client";
 export * from "./tickets/qr";
 export * from "./tickets/pdf";
 export * from "./orders/pickup";
+export * from "./orders/line-summary";
 export * from "./pages/event-pages";
 export * from "./stall/staff";
 export * from "./stall/cash";

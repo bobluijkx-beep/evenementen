@@ -107,6 +107,8 @@ export async function generatePickupPdf(params: {
   buyerName: string;
   orderedAt: Date;
   lines: { name: string; quantity: number; cents: number }[];
+  /** Staffelkorting als aparte regels (positief bedrag, getoond als −€…). */
+  discountLines?: { label: string; cents: number }[];
   totalCents: number;
   pickupInfo?: string;
   /** Bezorgen aan huis: het adres staat dan op het bewijs i.p.v. de afhaalinformatie. */
@@ -135,7 +137,7 @@ export async function generatePickupPdf(params: {
     BRAND_BAND_HEIGHT +
     MARGIN +
     110 + // titel, status, gegevens
-    (params.lines.length + (isDelivery ? 1 : 0)) * 20 +
+    (params.lines.length + (params.discountLines?.length ?? 0) + (isDelivery ? 1 : 0)) * 20 +
     60 + // totaal
     (pickupLines.length > 0 ? 30 + pickupLines.length * 15 : 0) +
     QR_SIZE +
@@ -176,6 +178,18 @@ export async function generatePickupPdf(params: {
     const left = safe(`${line.quantity}x  ${line.name}`);
     page.drawText(left, { x: MARGIN, y, size: 11, font, color: TEXT, maxWidth: contentWidth - 80 });
     const amount = euro(line.cents);
+    page.drawText(amount, {
+      x: PAGE_WIDTH - MARGIN - font.widthOfTextAtSize(amount, 11),
+      y,
+      size: 11,
+      font,
+      color: TEXT,
+    });
+    y -= 20;
+  }
+  for (const d of params.discountLines ?? []) {
+    page.drawText(safe(d.label), { x: MARGIN, y, size: 11, font, color: TEXT, maxWidth: contentWidth - 80 });
+    const amount = `- ${euro(d.cents)}`;
     page.drawText(amount, {
       x: PAGE_WIDTH - MARGIN - font.widthOfTextAtSize(amount, 11),
       y,

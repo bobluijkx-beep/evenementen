@@ -15,6 +15,7 @@ import {
   formatAddressLines,
   loadPickupSlotConfig,
   slotLabel,
+  summarizeOrderLines,
 } from "@lions/core";
 import type { EmailTemplateType, OrderStatus } from "@lions/db";
 import { requireStaffRole } from "@/lib/require-role";
@@ -369,6 +370,9 @@ export interface OrderDetail {
     // voor weergave ("1x Glowstick (uit combi: Ticket + Glowstick)").
     bundleName: string | null;
   }[];
+  /** Weergave voor de klant: per product aantal × normale prijs, staffelkorting apart (orders/line-summary.ts). */
+  lines: { key: string; productName: string; quantity: number; cents: number; bundleName: string | null }[];
+  discounts: { label: string; cents: number }[];
   tickets: { id: string; qrToken: string; status: string; checkedInAt: string | null }[];
   pickedUpAt: string | null;
   pickedUpBy: string | null;
@@ -394,7 +398,7 @@ export async function getOrderDetail(orderId: string): Promise<OrderDetail | nul
     where: { id: orderId },
     include: {
       event: true,
-      items: { include: { product: true, bundle: true } },
+      items: { include: { product: { include: { priceTierGroup: { select: { name: true } } } }, bundle: true } },
       tickets: { include: { checkIns: true } },
       pickupSlot: true,
     },
@@ -458,6 +462,20 @@ export async function getOrderDetail(orderId: string): Promise<OrderDetail | nul
       unitPriceCents: item.unitPriceCents,
       bundleName: item.bundle?.name ?? null,
     })),
+    ...(() => {
+      const summary = summarizeOrderLines(order.items);
+      const bundleNames = new Map(order.items.filter((i) => i.bundle).map((i) => [i.bundleId!, i.bundle!.name]));
+      return {
+        lines: summary.rows.map((r) => ({
+          key: `${r.productId}|${r.bundleId ?? ""}`,
+          productName: r.name,
+          quantity: r.quantity,
+          cents: r.displayCents,
+          bundleName: r.bundleId ? (bundleNames.get(r.bundleId) ?? null) : null,
+        })),
+        discounts: summary.discounts,
+      };
+    })(),
     tickets: order.tickets.map((ticket) => ({
       id: ticket.id,
       qrToken: ticket.qrToken,
