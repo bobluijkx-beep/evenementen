@@ -31,6 +31,8 @@ export default async function SellersPage({ searchParams }: { searchParams: Prom
     return [];
   });
   // Een terminal mag door meer verkopers gedeeld worden (bv. de Tap-terminal); toon wie hem al gebruikt.
+  // Soort terminal per id: de Tap-terminal (merk Tap) of een eigen telefoon met de app Tap to Pay.
+  const terminalKind = new Map(mollieTerminals.map((t) => [t.id, t.brand === "Tap" ? "tap" : "phone"] as const));
   const defaultTerminal = await loadDefaultTerminal(event.organizationId, event.id);
   const withoutTerminal = staff.filter((s) => !s.posTerminalId).length;
   const usedBy = new Map<string, string[]>();
@@ -41,7 +43,9 @@ export default async function SellersPage({ searchParams }: { searchParams: Prom
     .map((t) => ({
       id: t.id,
       label: `${t.description || "Zonder naam"} (${t.id.slice(0, 9)}…, ${t.createdAt.slice(0, 10)})${
-        usedBy.has(t.id) ? ` — ook gekozen door ${usedBy.get(t.id)!.join(", ")}` : ""
+        usedBy.has(t.id)
+          ? ` — ook gekozen door ${usedBy.get(t.id)!.length <= 3 ? usedBy.get(t.id)!.join(", ") : `${usedBy.get(t.id)!.length} verkopers`}`
+          : ""
       }`,
     }))
     .sort((a, b) => a.label.localeCompare(b.label, "nl"));
@@ -104,6 +108,14 @@ export default async function SellersPage({ searchParams }: { searchParams: Prom
                     <span className="font-medium">{s.name}</span>
                     {!s.isActive && <Badge variant="secondary">Uitgezet</Badge>}
                     {s.canManageCash && <Badge>Kasbeheer</Badge>}
+                    {s.posTerminalId &&
+                      (terminalKind.get(s.posTerminalId) === "tap" ? (
+                        <Badge className="border-transparent bg-sky-600 text-white">Tap-terminal</Badge>
+                      ) : terminalKind.get(s.posTerminalId) === "phone" ? (
+                        <Badge className="border-transparent bg-violet-600 text-white">Eigen telefoon</Badge>
+                      ) : (
+                        <Badge variant="outline">Terminal onbekend</Badge>
+                      ))}
                     {s.usePosTerminal && s.posTerminalId && <Badge variant="secondary">Pin gekoppeld</Badge>}
                     {s.days
                       .filter((d) => days.some((x) => x.value === d))
