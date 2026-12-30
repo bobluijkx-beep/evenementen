@@ -30,8 +30,8 @@ import { requireStaffRole } from "@/lib/require-role";
 import { getSelectedEvent } from "@/lib/selected-event";
 import { EventTabs } from "@/lib/event-tabs";
 import { SalesAnalysis, type AnalysisRow } from "./sales-analysis";
-import { PieChart } from "./pie-charts";
-import { foldSlices } from "./pie-data";
+import { PieChart, PieChartViews } from "./pie-charts";
+import { foldSlices, foldSlicesLike } from "./pie-data";
 import { YearChart } from "./year-chart";
 
 function StatTile({ label, value, sub }: { label: string; value: string; sub?: string }) {
@@ -388,6 +388,17 @@ async function SalesDashboard({ actor, eventIdParam }: { actor: AppUser; eventId
     (v) => `${v} st.`,
   );
   const pieProductsTotal = pieProducts.reduce((sum, s) => sum + s.value, 0);
+  // Zelfde cirkel per verkoopkanaal: online (webshop) of kraam.
+  const pieUnits = (v: number) => `${v} st.`;
+  const qtyBy = (source: Map<string, { quantity: number }>) =>
+    new Map(
+      products
+        .filter((p) => p.kind !== "DONATION" && (source.get(p.id)?.quantity ?? 0) > 0)
+        .map((p) => [p.name, source.get(p.id)!.quantity] as const),
+    );
+  const pieProductsOnline = foldSlicesLike(pieProducts, qtyBy(perProduct), pieUnits);
+  const pieProductsStall = foldSlicesLike(pieProducts, qtyBy(perStall), pieUnits);
+  const sumSlices = (slices: { value: number }[]) => String(slices.reduce((sum, s) => sum + s.value, 0));
   const soldWithoutCost = products.filter(
     (p) => p.kind !== "DONATION" && p.costPriceCents === null && (perProduct.has(p.id) || perStall.has(p.id)),
   );
@@ -512,7 +523,20 @@ async function SalesDashboard({ actor, eventIdParam }: { actor: AppUser; eventId
       {(pieProducts.length > 0 || !hasTickets) && (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {pieProducts.length > 0 && (
-            <PieChart title="Verkochte producten (stuks)" slices={pieProducts} centerLabel={String(pieProductsTotal)} />
+            <PieChartViews
+              title="Verkochte producten (stuks)"
+              initial="total"
+              views={[
+                {
+                  key: "online",
+                  label: "Online",
+                  slices: pieProductsOnline,
+                  centerLabel: sumSlices(pieProductsOnline),
+                },
+                { key: "stall", label: "Kraam", slices: pieProductsStall, centerLabel: sumSlices(pieProductsStall) },
+                { key: "total", label: "Totaal", slices: pieProducts, centerLabel: String(pieProductsTotal) },
+              ]}
+            />
           )}
           {!hasTickets && (
             <PieChart

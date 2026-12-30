@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { PieSlice } from "./pie-data";
 
 /* Cirkeldiagrammen (donut) voor het dashboard. Kleuren: vaste volgorde uit het gevalideerde palet (eerste drie
@@ -36,7 +36,18 @@ function arcPath(cx: number, cy: number, r: number, inner: number, start: number
 const pct = (value: number, total: number) =>
   total > 0 ? `${String(Math.round((value / total) * 1000) / 10).replace(".", ",")}%` : "0%";
 
-export function PieChart({ title, slices, centerLabel }: { title: string; slices: PieSlice[]; centerLabel?: string }) {
+export function PieChart({
+  title,
+  slices,
+  centerLabel,
+  toolbar,
+}: {
+  title: string;
+  slices: PieSlice[];
+  centerLabel?: string;
+  /** Optioneel: knoppen naast de titel (bv. een filter). */
+  toolbar?: ReactNode;
+}) {
   const [active, setActive] = useState<number | null>(null);
   // Kleur hoort bij het punt (vaste plek in de lijst), ook als een punt (nog) nul is; de legenda toont ook de nullen.
   const shown = slices.map((s, i) => ({ ...s, i })).filter((s) => s.value > 0);
@@ -56,7 +67,10 @@ export function PieChart({ title, slices, centerLabel }: { title: string; slices
 
   return (
     <div className="pie-root flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 text-card-foreground">
-      <h3 className="text-sm font-semibold">{title}</h3>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold">{title}</h3>
+        {toolbar}
+      </div>
       {total === 0 ? (
         <p className="text-sm text-muted-foreground">Nog geen verkopen.</p>
       ) : (
@@ -120,5 +134,44 @@ export function PieChart({ title, slices, centerLabel }: { title: string; slices
         </div>
       )}
     </div>
+  );
+}
+
+export interface PieView {
+  key: string;
+  label: string;
+  slices: PieSlice[];
+  centerLabel?: string;
+}
+
+/** Cirkel met een keuze tussen weergaven (bv. online / kraam / totaal). De punten staan in elke weergave in
+ * dezelfde volgorde, zodat een product zijn kleur houdt als je wisselt. */
+export function PieChartViews({ title, views, initial }: { title: string; views: PieView[]; initial?: string }) {
+  const [key, setKey] = useState(initial ?? views[0]?.key);
+  const view = views.find((v) => v.key === key) ?? views[0];
+  if (!view) return null;
+  return (
+    <PieChart
+      title={title}
+      slices={view.slices}
+      centerLabel={view.centerLabel}
+      toolbar={
+        <div role="group" aria-label="Weergave" className="flex rounded-md border border-border p-0.5 text-xs">
+          {views.map((v) => (
+            <button
+              key={v.key}
+              type="button"
+              aria-pressed={v.key === view.key}
+              onClick={() => setKey(v.key)}
+              className={`rounded px-2 py-0.5 ${
+                v.key === view.key ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted"
+              }`}
+            >
+              {v.label}
+            </button>
+          ))}
+        </div>
+      }
+    />
   );
 }
