@@ -58,6 +58,7 @@ export default async function KassaPage() {
       tierGroups={tierGroups}
       posLinked={posLinked}
       posDevice={terminal?.brand === "Tap" ? "terminal" : "phone"}
+      posTerminalName={terminal?.description ?? null}
       donation={donation ? { id: donation.id, name: donation.name, presetsCents: donation.donationPresetsCents } : null}
     />
   );

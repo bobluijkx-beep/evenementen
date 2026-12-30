@@ -19,6 +19,7 @@ export * from "./stall/cash-summary";
 export * from "./stall/pos-reconcile";
 export * from "./stall/pos-mollie";
 export * from "./stall/pos-sale";
+export * from "./stall/pos-queue";
 export * from "./mollie/pos";
 export * from "./pricing/cart";
 export * from "./tickets/ics";

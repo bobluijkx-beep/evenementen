@@ -31,6 +31,11 @@ export function useBulkSelection(ids: string[]) {
     setRawSelected(new Set());
   }
 
+  /** Precies deze rijen selecteren (bv. een snelkeuze "alle uitgezette"). */
+  function selectOnly(only: string[]) {
+    setRawSelected(new Set(only));
+  }
+
   const selectedIds = useMemo(() => [...selected], [selected]);
 
   return {
@@ -39,6 +44,7 @@ export function useBulkSelection(ids: string[]) {
     toggle,
     toggleAll,
     clear,
+    selectOnly,
     allSelected: ids.length > 0 && selected.size === ids.length,
     count: selected.size,
   };

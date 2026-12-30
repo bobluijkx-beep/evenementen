@@ -19,6 +19,14 @@ export async function POST(request: Request) {
   });
   if (!pos || pos.staffId !== actor.staff.id)
     return NextResponse.json({ ok: false, error: "Niet gevonden." }, { status: 404 });
+  // Nog in de wachtrij (niet bij Mollie): gewoon uit de wachtrij halen.
+  if (pos.status === "queued") {
+    const left = await prisma.stallPosPayment.updateMany({
+      where: { id: pos.id, status: "queued" },
+      data: { status: "canceled", error: null },
+    });
+    if (left.count === 1) return NextResponse.json(posView({ ...pos, status: "canceled", error: null }));
+  }
   if (pos.molliePaymentId && !pos.saleId) await cancelPosPayment(pos.event.organizationId, pos.molliePaymentId);
   try {
     return NextResponse.json(posView((await syncPosPayment(pos.id)) ?? pos));

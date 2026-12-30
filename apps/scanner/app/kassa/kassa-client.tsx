@@ -61,6 +61,8 @@ interface PosState {
   amountCents: number;
   registered: boolean;
   error: string | null;
+  /** Alleen bij status "queued": wie er nu afrekent op de terminal en wie er nog vóór je wacht. */
+  queue?: { busyWith: string | null; ahead: string[]; position: number } | null;
 }
 const POS_FINAL = ["paid", "mismatch", "failed", "canceled", "expired", "error"];
 
@@ -141,6 +143,7 @@ export function KassaClient({
   donation = null,
   posLinked = false,
   posDevice = "phone",
+  posTerminalName = null,
 }: {
   staffName: string;
   eventName: string;
@@ -152,6 +155,8 @@ export function KassaClient({
   posLinked?: boolean;
   /** Waar de klant betaalt bij de koppeling: de Tap-terminal of een telefoon met de app Tap to Pay. */
   posDevice?: "terminal" | "phone";
+  /** Naam van de gekoppelde terminal (zoals in Mollie), voor in de kop; null = geen pinkoppeling. */
+  posTerminalName?: string | null;
 }) {
   const [screen, setScreen] = useState<Screen>("products");
   const [basket, setBasket] = useState<Record<string, number>>({});
@@ -393,6 +398,7 @@ export function KassaClient({
         amountCents: data.amountCents ?? totalCents,
         registered: Boolean(data.registered),
         error: data.error ?? (res.ok ? null : "Versturen naar Tap to Pay lukte niet."),
+        queue: data.queue ?? null,
       });
     } catch {
       setPos({
@@ -437,7 +443,13 @@ export function KassaClient({
         if (data.status)
           setPos((p) =>
             p && p.clientId === pos.clientId
-              ? { ...p, status: data.status!, registered: Boolean(data.registered), error: data.error ?? null }
+              ? {
+                  ...p,
+                  status: data.status!,
+                  registered: Boolean(data.registered),
+                  error: data.error ?? null,
+                  queue: data.queue ?? null,
+                }
               : p,
           );
       } catch {
@@ -509,6 +521,11 @@ export function KassaClient({
         )}
         <div className="text-right">
           <p className="font-semibold">{staffName}</p>
+          <p className="text-xs text-muted-foreground">
+            {posLinked
+              ? `Pin via ${posTerminalName ?? (posDevice === "terminal" ? "Tap-terminal" : "telefoon")}`
+              : "Pin zonder koppeling"}
+          </p>
           <p className="text-xs text-muted-foreground">{eventName}</p>
         </div>
       </div>
@@ -775,6 +792,7 @@ export function KassaClient({
       {screen === "confirm" && posMode && (
         <PosConfirm
           device={posDevice}
+          terminalName={posTerminalName}
           pos={pos}
           busy={posBusy}
           totalCents={totalCents}
@@ -1025,6 +1043,7 @@ export function KassaClient({
 /** Pinscherm bij de Mollie-koppeling: bedrag naar Tap to Pay sturen, wachten op de klant, uitkomst tonen. */
 function PosConfirm({
   device,
+  terminalName,
   pos,
   busy,
   totalCents,
@@ -1039,6 +1058,7 @@ function PosConfirm({
   onDone,
 }: {
   device: "terminal" | "phone";
+  terminalName: string | null;
   pos: PosState | null;
   busy: boolean;
   totalCents: number;
@@ -1053,20 +1073,23 @@ function PosConfirm({
   onDone: () => void;
 }) {
   const waiting = pos !== null && !POS_FINAL.includes(pos.status);
+  // In de wachtrij: een andere verkoper rekent nu af op dezelfde terminal; het bedrag gaat er vanzelf heen.
+  const queued = pos?.status === "queued";
+  const paying = waiting && !queued;
   // Er is wel geld ontvangen maar de verkoop staat (nog) niet goed: nooit opnieuw laten betalen.
   const paidProblem = pos !== null && (pos.status === "mismatch" || (pos.status === "paid" && !pos.registered));
   const failed = pos !== null && POS_FINAL.includes(pos.status) && pos.status !== "paid" && !paidProblem;
   // Hoe lang er al gewacht wordt (na ~45 s zonder uitkomst een hulptekst; Mollie laat het bedrag ~3 min staan).
   const [waitedS, setWaitedS] = useState(0);
   useEffect(() => {
-    if (!waiting) {
+    if (!paying) {
       setWaitedS(0);
       return;
     }
     const startedAt = Date.now();
     const t = setInterval(() => setWaitedS(Math.floor((Date.now() - startedAt) / 1000)), 1000);
     return () => clearInterval(t);
-  }, [waiting, pos?.clientId]);
+  }, [paying, pos?.clientId]);
   // Na afbreken/mislukken heeft Tap to Pay een paar seconden nodig; direct opnieuw sturen mislukt dan meteen.
   const [cooldown, setCooldown] = useState(0);
   useEffect(() => {
@@ -1075,7 +1098,13 @@ function PosConfirm({
     const t = setInterval(() => setCooldown((c) => (c <= 1 ? (clearInterval(t), 0) : c - 1)), 1000);
     return () => clearInterval(t);
   }, [failed, pos?.clientId]);
-  const where = device === "terminal" ? "de Tap-terminal" : "de app Mollie Tap to Pay op deze telefoon";
+  const where =
+    device === "terminal"
+      ? `de Tap-terminal${terminalName ? ` (${terminalName})` : ""}`
+      : "de app Mollie Tap to Pay op deze telefoon";
+  const q = queued ? pos?.queue : null;
+  // In de wachtrij gaat het om het gedeelde apparaat, niet per se om deze telefoon.
+  const queueWhere = device === "terminal" ? where : `de gedeelde telefoon${terminalName ? ` (${terminalName})` : ""}`;
   const failText: Record<string, string> = {
     failed: "Betaling mislukt",
     canceled: "Betaling afgebroken",
@@ -1088,21 +1117,50 @@ function PosConfirm({
     <>
       <div
         className={`${big} min-h-16 shrink-0 px-4 text-center text-2xl shadow-md ${
-          failed || paidProblem ? "bg-red-600 text-white" : "bg-yellow-400 text-black"
+          failed || paidProblem
+            ? "bg-red-600 text-white"
+            : queued
+              ? "bg-sky-600 text-white"
+              : "bg-yellow-400 text-black"
         }`}
       >
         {!pos
-          ? "Pin via Tap to Pay"
-          : waiting
-            ? device === "terminal"
-              ? "Laat de klant betalen op de Tap-terminal"
-              : "Laat de klant betalen in Tap to Pay"
-            : (failText[pos.status] ?? pos.status)}
+          ? `Pin via ${terminalName ?? (device === "terminal" ? "de Tap-terminal" : "Tap to Pay")}`
+          : queued
+            ? "Even geduld a.u.b."
+            : waiting
+              ? device === "terminal"
+                ? "Laat de klant betalen op de Tap-terminal"
+                : "Laat de klant betalen in Tap to Pay"
+              : (failText[pos.status] ?? pos.status)}
       </div>
       <div className="shrink-0 rounded-2xl border border-border bg-card p-3 text-center">
         <p className="my-1 text-5xl font-bold tabular-nums">{euro(pos?.amountCents ?? totalCents)}</p>
         <p className="text-sm text-muted-foreground">{summary}</p>
-        {waiting && (
+        {queued && (
+          <div className="mt-2 text-left text-sm">
+            <p>
+              {q?.busyWith ? (
+                <>
+                  <strong>{q.busyWith}</strong> is nu aan het afrekenen op {queueWhere}.
+                </>
+              ) : (
+                <>Er wordt nu afgerekend op {queueWhere}.</>
+              )}{" "}
+              Zodra die betaling klaar is, gaat jouw bedrag vanzelf naar de terminal. Je hoeft niets te doen.
+            </p>
+            {q && (q.ahead.length > 0 || q.busyWith) && (
+              <ol className="mt-2 list-decimal rounded-lg bg-sky-50 py-2 pr-2 pl-7 text-sky-950">
+                {q.busyWith && <li>{q.busyWith} — nu bezig</li>}
+                {q.ahead.map((name, i) => (
+                  <li key={`${name}-${i}`}>{name} — wacht</li>
+                ))}
+                <li className="font-semibold">Jij</li>
+              </ol>
+            )}
+          </div>
+        )}
+        {paying && (
           <p className="mt-2 text-sm">
             Het bedrag staat klaar op <strong>{where}</strong>.{" "}
             {device === "terminal"
@@ -1111,7 +1169,7 @@ function PosConfirm({
             Deze kassa ziet vanzelf wanneer er betaald is ({waitedS} s).
           </p>
         )}
-        {waiting && waitedS >= 45 && (
+        {paying && waitedS >= 45 && (
           <p className="mt-2 rounded-lg bg-amber-100 p-2 text-sm text-amber-900">
             Duurt het lang? Staat het bedrag niet op {where}, tik dan op <strong>Betaling afbreken</strong> en stuur het
             opnieuw.{" "}
@@ -1151,7 +1209,7 @@ function PosConfirm({
           disabled={busy}
           className={`${big} min-h-16 shrink-0 bg-red-600 text-xl text-white disabled:opacity-60`}
         >
-          {busy ? "Afbreken…" : "Betaling afbreken"}
+          {busy ? "Afbreken…" : queued ? "Uit de wachtrij (niet pinnen)" : "Betaling afbreken"}
         </button>
       )}
       {failed && (

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { prisma, syncPosPayment } from "@lions/core";
+import { claimTerminal, prisma, syncPosPayment, terminalQueueFor } from "@lions/core";
+import { sendPosToMollie } from "@/lib/pos-send";
 import { getScannerActor } from "@/lib/actor";
 import { posView } from "@/lib/pos-actor";
 
@@ -15,6 +16,21 @@ export async function GET(request: Request) {
   const pos = await prisma.stallPosPayment.findUnique({ where: { clientId } });
   if (!pos || pos.staffId !== actor.staff.id)
     return NextResponse.json({ ok: false, error: "Niet gevonden." }, { status: 404 });
+  // In de wachtrij: is de terminal nu vrij en zijn wij aan de beurt, dan alsnog naar Mollie sturen.
+  if (pos.status === "queued") {
+    if (await claimTerminal(pos.id)) {
+      const sent = await sendPosToMollie(pos.id, {
+        organizationId: actor.staff.event.organizationId,
+        eventName: actor.staff.event.name,
+        staffName: actor.staff.name,
+        origin: new URL(request.url).origin,
+      });
+      return NextResponse.json(posView(sent));
+    }
+    const queue = await terminalQueueFor(pos.id);
+    const now = queue ? pos : ((await prisma.stallPosPayment.findUnique({ where: { id: pos.id } })) ?? pos);
+    return NextResponse.json(posView(now, queue));
+  }
   try {
     const synced = (await syncPosPayment(pos.id)) ?? pos;
     return NextResponse.json(posView(synced));

@@ -11,13 +11,16 @@ export async function getPosActor() {
 }
 
 /** Wat de kassa van een pinbetaling te zien krijgt. */
-export function posView(p: {
-  clientId: string;
-  status: string;
-  amountCents: number;
-  saleId: string | null;
-  error: string | null;
-}) {
+export function posView(
+  p: {
+    clientId: string;
+    status: string;
+    amountCents: number;
+    saleId: string | null;
+    error: string | null;
+  },
+  queue: { busyWith: string | null; ahead: string[]; position: number } | null = null,
+) {
   return {
     ok: true,
     clientId: p.clientId,
@@ -25,5 +28,6 @@ export function posView(p: {
     amountCents: p.amountCents,
     registered: Boolean(p.saleId),
     error: p.error,
+    queue,
   };
 }

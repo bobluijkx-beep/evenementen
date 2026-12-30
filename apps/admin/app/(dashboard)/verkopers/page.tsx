@@ -1,14 +1,13 @@
 import Link from "next/link";
 import { listMollieTerminals, prisma, staffLoginUrl } from "@lions/core";
-import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Textarea, buttonVariants } from "@lions/ui";
+import { Button, Card, CardContent, CardHeader, CardTitle, Textarea, buttonVariants } from "@lions/ui";
 import { requireStaffRole } from "@/lib/require-role";
 import { getSelectedEvent } from "@/lib/selected-event";
 import { EventTabs } from "@/lib/event-tabs";
-import { CopyButton } from "../campagnes/link-forms";
 import { eventDays } from "@/lib/event-days";
 import { addStaff, saveDefaultTerminalAction } from "./actions";
 import { loadDefaultTerminal } from "@/lib/pos-default-terminal";
-import { StaffSettingsDialog } from "./staff-settings-dialog";
+import { StaffList } from "./staff-list";
 
 /** Verkopers van een evenement: elk een persoonlijke QR-code waarmee de scanner-app (scannen +
  * kraamverkoop) op hun naam opent, zonder account. */
@@ -94,73 +93,27 @@ export default async function SellersPage({ searchParams }: { searchParams: Prom
       </Card>
 
       <Card>
-        <CardContent className="flex flex-col gap-2 p-4">
-          {staff.map((s) => {
-            // Zelfde link als in de QR-code: opent de scanner-app op naam van deze verkoper.
-            const loginUrl = staffLoginUrl(s.token);
-            return (
-              <div
-                key={s.id}
-                className="flex flex-wrap items-center justify-between gap-3 border-b border-border py-2 last:border-0"
-              >
-                <div className="flex min-w-0 flex-col gap-1">
-                  <div className="flex items-center gap-2">
-                    <span className="font-medium">{s.name}</span>
-                    {!s.isActive && <Badge variant="secondary">Uitgezet</Badge>}
-                    {s.canManageCash && <Badge>Kasbeheer</Badge>}
-                    {s.posTerminalId &&
-                      (terminalKind.get(s.posTerminalId) === "tap" ? (
-                        <Badge className="border-transparent bg-sky-600 text-white">Tap-terminal</Badge>
-                      ) : terminalKind.get(s.posTerminalId) === "phone" ? (
-                        <Badge className="border-transparent bg-violet-600 text-white">Eigen telefoon</Badge>
-                      ) : (
-                        <Badge variant="outline">Terminal onbekend</Badge>
-                      ))}
-                    {s.usePosTerminal && s.posTerminalId && <Badge variant="secondary">Pin gekoppeld</Badge>}
-                    {s.days
-                      .filter((d) => days.some((x) => x.value === d))
-                      .map((d) => (
-                        <Badge key={d} variant="outline">
-                          {days.find((x) => x.value === d)!.short}
-                        </Badge>
-                      ))}
-                    {s.isActive && days.length > 0 && !s.days.some((d) => days.some((x) => x.value === d)) && (
-                      <span className="text-xs text-amber-700">nog geen dag</span>
-                    )}
-                    <span className="text-xs text-muted-foreground">{s._count.sales} kraamverkopen</span>
-                  </div>
-                  <div className="flex min-w-0 items-center gap-2">
-                    <a
-                      href={loginUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="truncate font-mono text-xs text-primary underline-offset-2 hover:underline"
-                      title="Link van de QR-code (persoonlijk: niet openbaar delen)"
-                    >
-                      {loginUrl}
-                    </a>
-                    <CopyButton text={loginUrl} />
-                  </div>
-                </div>
-                <StaffSettingsDialog
-                  staff={{
-                    id: s.id,
-                    name: s.name,
-                    isActive: s.isActive,
-                    days: s.days,
-                    sales: s._count.sales,
-                    canManageCash: s.canManageCash,
-                    usePosTerminal: s.usePosTerminal,
-                    posTerminalId: s.posTerminalId,
-                  }}
-                  days={days}
-                  terminals={terminals}
-                  terminalsError={terminalsError}
-                />
-              </div>
-            );
-          })}
-          {staff.length === 0 && <p className="text-sm text-muted-foreground">Nog geen verkopers.</p>}
+        <CardContent className="p-4">
+          <StaffList
+            eventId={event.id}
+            staff={staff.map((s) => ({
+              id: s.id,
+              name: s.name,
+              isActive: s.isActive,
+              days: s.days,
+              sales: s._count.sales,
+              canManageCash: s.canManageCash,
+              usePosTerminal: s.usePosTerminal,
+              posTerminalId: s.posTerminalId,
+              terminalKind: s.posTerminalId ? (terminalKind.get(s.posTerminalId) ?? "unknown") : null,
+              // Zelfde link als in de QR-code: opent de scanner-app op naam van deze verkoper.
+              loginUrl: staffLoginUrl(s.token),
+            }))}
+            days={days}
+            terminals={terminals}
+            terminalsError={terminalsError}
+            qrBase={qrBase}
+          />
         </CardContent>
       </Card>
 

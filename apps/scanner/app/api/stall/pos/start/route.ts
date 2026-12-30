@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { createPosPayment, prisma, syncPosPayment } from "@lions/core";
+import { claimTerminal, prisma, terminalQueueFor } from "@lions/core";
+import { sendPosToMollie } from "@/lib/pos-send";
 import { getPosActor, posView } from "@/lib/pos-actor";
 import { priceStallSale } from "@/lib/stall-cart";
 
@@ -18,30 +19,8 @@ export async function POST(request: Request) {
   if (await prisma.stallSale.findUnique({ where: { clientId: priced.clientId }, select: { id: true } }))
     return NextResponse.json({ ok: false, error: "Deze verkoop is al vastgelegd." }, { status: 409 });
 
-  // Een terminal (telefoon of Tap-terminal) kan door meer verkopers gedeeld worden, maar doet één betaling
-  // tegelijk: loopt er nog een betaling van een ander (laatste 5 minuten), dan eerst die laten afronden.
-  const busy = await prisma.stallPosPayment.findMany({
-    where: {
-      terminalId: staff.posTerminalId,
-      status: { in: ["creating", "open", "pending", "authorized"] },
-      createdAt: { gte: new Date(Date.now() - 5 * 60 * 1000) },
-    },
-    select: { id: true, staffName: true },
-  });
-  for (const b of busy) {
-    const now = await syncPosPayment(b.id).catch(() => null);
-    if (!now || ["creating", "open", "pending", "authorized"].includes(now.status)) {
-      return NextResponse.json(
-        {
-          ok: false,
-          status: "busy",
-          error: `De terminal is nog bezig met een betaling van ${b.staffName}. Wacht tot die klaar is en probeer het opnieuw.`,
-        },
-        { status: 409 },
-      );
-    }
-  }
-
+  // Altijd eerst in de wachtrij van de terminal; is die vrij (meestal), dan gaat hij meteen door naar Mollie.
+  // Loopt er nog een betaling van een ander, dan blijft hij wachten en ziet de kassa wie er voor gaat.
   const pos = await prisma.stallPosPayment.create({
     data: {
       clientId: priced.clientId,
@@ -51,27 +30,20 @@ export async function POST(request: Request) {
       terminalId: staff.posTerminalId,
       amountCents: priced.totalCents,
       lines: priced.lines,
+      status: "queued",
     },
   });
-  const origin = new URL(request.url).origin;
-  const webhookUrl = /localhost|127\.0\.0\.1/.test(origin) ? null : `${origin}/api/stall/pos/webhook`;
-  try {
-    const payment = await createPosPayment({
+  if (await claimTerminal(pos.id)) {
+    const sent = await sendPosToMollie(pos.id, {
       organizationId: staff.event.organizationId,
-      terminalId: staff.posTerminalId,
-      amountCents: priced.totalCents,
-      description: `Kraam ${staff.event.name}`.slice(0, 255),
-      webhookUrl,
-      metadata: { stallPosPaymentId: pos.id, clientId: pos.clientId, staff: staff.name },
+      eventName: staff.event.name,
+      staffName: staff.name,
+      origin: new URL(request.url).origin,
     });
-    const updated = await prisma.stallPosPayment.update({
-      where: { id: pos.id },
-      data: { molliePaymentId: payment.id, status: payment.status },
-    });
-    return NextResponse.json(posView(updated));
-  } catch (e) {
-    const error = e instanceof Error ? e.message.slice(0, 300) : "Onbekende fout bij Mollie.";
-    const updated = await prisma.stallPosPayment.update({ where: { id: pos.id }, data: { status: "error", error } });
-    return NextResponse.json({ ...posView(updated), ok: false }, { status: 502 });
+    return NextResponse.json(
+      sent.status === "error" ? { ...posView(sent), ok: false } : posView(sent),
+      sent.status === "error" ? { status: 502 } : undefined,
+    );
   }
+  return NextResponse.json(posView(pos, await terminalQueueFor(pos.id)));
 }

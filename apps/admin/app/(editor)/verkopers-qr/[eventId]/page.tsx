@@ -7,24 +7,35 @@ import { PrintButton } from "./print-button";
 export const metadata = { title: "QR-codes verkopers" };
 
 /** Afdrukbare lijst: naam + persoonlijke QR-code per actieve verkoper (voor in de kraam); met ?day=YYYY-MM-DD
- * alleen de verkopers die op die dag zijn ingedeeld. */
+ * alleen de verkopers die op die dag zijn ingedeeld; met ?ids=… alleen de aangevinkte verkopers. */
 export default async function SellerQrSheet({
   params,
   searchParams,
 }: {
   params: Promise<{ eventId: string }>;
-  searchParams: Promise<{ day?: string }>;
+  searchParams: Promise<{ day?: string; ids?: string }>;
 }) {
   const actor = await requireStaffRole(["ADMIN"]);
   const { eventId } = await params;
   const found = await prisma.event.findFirst({ where: { id: eventId, organizationId: actor.organizationId } });
   const [event] = found ? await scopeEventsForActor(actor, [found]) : [];
   if (!event) notFound();
-  const { day: dayParam } = await searchParams;
+  const { day: dayParam, ids: idsParam } = await searchParams;
+  // ?ids=a,b,c: alleen deze (aangevinkte) verkopers, ook als ze op geen dag staan.
+  const ids = (idsParam ?? "")
+    .split(",")
+    .map((x) => x.trim())
+    .filter(Boolean)
+    .slice(0, 500);
   const day = eventDays(event).find((d) => d.value === dayParam) ?? null;
 
   const staff = await prisma.stallStaff.findMany({
-    where: { eventId, isActive: true, ...(day ? { days: { has: day.value } } : {}) },
+    where: {
+      eventId,
+      isActive: true,
+      ...(day ? { days: { has: day.value } } : {}),
+      ...(ids.length > 0 ? { id: { in: ids } } : {}),
+    },
     orderBy: { name: "asc" },
   });
   const cards = await Promise.all(

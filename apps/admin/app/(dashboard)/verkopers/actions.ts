@@ -149,3 +149,100 @@ export async function saveDefaultTerminalAction(formData: FormData): Promise<voi
   });
   revalidatePath("/verkopers");
 }
+
+export type BulkStaffOp =
+  "activate" | "deactivate" | "setTerminal" | "posOn" | "posOff" | "addDay" | "removeDay" | "cashOn" | "cashOff";
+
+/** Bulkopdracht voor de aangevinkte verkopers (Verkopers → selectie). Alleen verkopers van dit evenement. */
+export async function bulkUpdateStaff(
+  eventId: string,
+  ids: string[],
+  op: BulkStaffOp,
+  value?: string,
+): Promise<{ error?: string; message?: string }> {
+  const actor = await requireStaffRole(["ADMIN"]);
+  const event = await editableEvent(actor, eventId);
+  if (!event) return { error: "Evenement niet gevonden." };
+  const staff = await prisma.stallStaff.findMany({
+    where: { eventId, id: { in: ids.slice(0, 500) } },
+    select: { id: true, name: true, days: true, posTerminalId: true },
+  });
+  if (staff.length === 0) return { error: "Geen verkopers geselecteerd." };
+  const where = { id: { in: staff.map((s) => s.id) } };
+  let message = "";
+  switch (op) {
+    case "activate":
+    case "deactivate": {
+      const n = (await prisma.stallStaff.updateMany({ where, data: { isActive: op === "activate" } })).count;
+      message = `${n} verkoper${n === 1 ? "" : "s"} ${op === "activate" ? "aangezet" : "uitgezet"}.`;
+      break;
+    }
+    case "setTerminal": {
+      const terminalId = value && TERMINAL_ID_PATTERN.test(value) ? value : null;
+      // Zonder terminal kan de pinkoppeling niet aan staan.
+      const n = (
+        await prisma.stallStaff.updateMany({
+          where,
+          data: terminalId ? { posTerminalId: terminalId } : { posTerminalId: null, usePosTerminal: false },
+        })
+      ).count;
+      message = terminalId
+        ? `Terminal ingesteld bij ${n} verkoper${n === 1 ? "" : "s"}.`
+        : `Terminal weggehaald bij ${n}.`;
+      break;
+    }
+    case "posOn": {
+      const withTerminal = staff.filter((s) => s.posTerminalId).map((s) => s.id);
+      const n = (
+        await prisma.stallStaff.updateMany({ where: { id: { in: withTerminal } }, data: { usePosTerminal: true } })
+      ).count;
+      const skipped = staff.length - withTerminal.length;
+      message = `Pinkoppeling aan bij ${n}.${skipped > 0 ? ` ${skipped} overgeslagen: nog geen terminal gekozen.` : ""}`;
+      break;
+    }
+    case "posOff": {
+      const n = (await prisma.stallStaff.updateMany({ where, data: { usePosTerminal: false } })).count;
+      message = `Pinkoppeling uit bij ${n}.`;
+      break;
+    }
+    case "addDay":
+    case "removeDay": {
+      const day = eventDays(event).find((d) => d.value === value);
+      if (!day) return { error: "Kies een dag." };
+      let n = 0;
+      for (const s of staff) {
+        const has = s.days.includes(day.value);
+        if (op === "addDay" && !has) {
+          await prisma.stallStaff.update({ where: { id: s.id }, data: { days: [...s.days, day.value].sort() } });
+          n++;
+        } else if (op === "removeDay" && has) {
+          await prisma.stallStaff.update({
+            where: { id: s.id },
+            data: { days: s.days.filter((d) => d !== day.value) },
+          });
+          n++;
+        }
+      }
+      message = `${n} verkoper${n === 1 ? "" : "s"} ${op === "addDay" ? "ingedeeld op" : "gehaald van"} ${day.label}.`;
+      break;
+    }
+    case "cashOn":
+    case "cashOff": {
+      const n = (await prisma.stallStaff.updateMany({ where, data: { canManageCash: op === "cashOn" } })).count;
+      message = `Kasbeheer ${op === "cashOn" ? "aan" : "uit"} bij ${n}.`;
+      break;
+    }
+    default:
+      return { error: "Onbekende opdracht." };
+  }
+  await logAudit({
+    organizationId: actor.organizationId,
+    actorUserId: actor.id,
+    action: "stall_staff_bulk_updated",
+    entityType: "event",
+    entityId: eventId,
+    metadata: { op, value: value ?? null, names: staff.map((s) => s.name) },
+  });
+  revalidatePath("/verkopers");
+  return { message };
+}
