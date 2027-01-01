@@ -10,6 +10,7 @@ import { CheckInSummary } from "./checkin-summary";
 import { RefundButton } from "./refund-button";
 import { ReactivateOrderButton } from "./reactivate-order-button";
 import { DeleteOrderButton } from "./delete-order-button";
+import { formatPhone } from "@lions/core/utils/customer-format";
 
 const STATUS_VARIANT: Record<string, "default" | "secondary" | "destructive" | "outline"> = {
   PAID: "default",
@@ -163,7 +164,9 @@ export function OrdersTable({
                   <EmailOptOutDot optedOut={order.emailOptedOut} />
                   {order.buyerEmail}
                 </div>
-                {order.buyerPhone && <div className="text-xs text-muted-foreground">{order.buyerPhone}</div>}
+                {order.buyerPhone && (
+                  <div className="text-xs text-muted-foreground">{formatPhone(order.buyerPhone)}</div>
+                )}
               </TableCell>
               <TableCell>{order.event.name}</TableCell>
               <TableCell>

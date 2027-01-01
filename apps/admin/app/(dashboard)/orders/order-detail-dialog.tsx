@@ -14,6 +14,7 @@ import {
   type OrderActionState,
 } from "./actions";
 import { EmailOptOutDot } from "@/lib/email-optout-dot";
+import { formatPhone } from "@lions/core/utils/customer-format";
 
 const STATUS_VARIANT: Record<string, "default" | "secondary" | "destructive" | "outline"> = {
   PAID: "default",
@@ -183,7 +184,7 @@ export function OrderDetailDialog({ orderId }: { orderId: string }) {
                 <p className="text-sm text-muted-foreground">
                   Tel.{" "}
                   <a href={`tel:${detail.buyerPhone}`} className="underline underline-offset-2">
-                    {detail.buyerPhone}
+                    {formatPhone(detail.buyerPhone)}
                   </a>
                 </p>
               )}

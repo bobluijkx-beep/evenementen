@@ -22,6 +22,7 @@ import { formatAddressLines } from "../utils/address";
 import { pickupSlotForOrder, loadPickupSlotConfig } from "../pickup-slots/service";
 import { slotLabel } from "../pickup-slots/slots";
 import { POWDERED_SUGAR_LABEL } from "../checkout/powdered-sugar";
+import { formatPhone } from "../utils/customer-format";
 
 export type OrderWithRelations = {
   id: string;
@@ -291,7 +292,7 @@ export async function renderOrderEmail(
           ? systemTemplates.bezorg_instructie
           : systemTemplates.afhaal_instructie,
       afhaal_tijdslot: pickupSlotSection,
-      telefoon: escapeHtml(order.buyerPhone ?? ""),
+      telefoon: escapeHtml(formatPhone(order.buyerPhone)),
       totaalbedrag: `€${(order.totalCents / 100).toFixed(2).replace(".", ",")}`,
       aantal_tickets: String(order.tickets.length),
       ticketcode: order.tickets.map((t) => t.qrToken).join(", "),

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
-import { Button, Card, CardContent, Input, Label, Textarea } from "@lions/ui";
+import { Button, Card, CardContent, Label, Textarea } from "@lions/ui";
 import { submitContactForm } from "./actions";
+import { EmailInput, NameInput } from "../../customer-inputs";
 
 export const metadata: Metadata = { title: "Contact — Lionsclub Voorschoten" };
 
@@ -53,11 +54,11 @@ export default async function ContactPage({
               <h2 className="font-heading text-base font-medium">Jouw bericht</h2>
               <div className="flex flex-col gap-2">
                 <Label htmlFor="naam">Naam</Label>
-                <Input id="naam" name="naam" type="text" required />
+                <NameInput id="naam" name="naam" required />
               </div>
               <div className="flex flex-col gap-2">
                 <Label htmlFor="email">E-mailadres</Label>
-                <Input id="email" name="email" type="email" required />
+                <EmailInput id="email" name="email" required />
               </div>
               <div className="flex flex-col gap-2">
                 <Label htmlFor="bericht">Bericht</Label>

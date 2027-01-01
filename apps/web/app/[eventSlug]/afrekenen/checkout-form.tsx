@@ -3,11 +3,13 @@
 import { useEventHref } from "../event-path-context";
 import { Fragment, useState } from "react";
 import Link from "next/link";
-import { AddressFields, Button, Card, CardContent, Input, Label, buttonVariants } from "@lions/ui";
+import { AddressFields, Button, Card, CardContent, Label, buttonVariants } from "@lions/ui";
 import { useCart } from "../cart-context";
 import { deliveryFeeFor, isPostcodeInDeliveryArea, normalizePostcode } from "@lions/core/utils/address";
 import { lookupAddress, startCheckout } from "../actions";
 import { ClosedMessage } from "../closed-message";
+import { EmailInput, NameInput, PhoneInput } from "../../customer-inputs";
+import { formatDutchName } from "@lions/core/utils/customer-format";
 
 export interface CheckoutPowderedSugar {
   perUnits: number;
@@ -193,7 +195,12 @@ export function CheckoutForm({
                 {delivery && (
                   <div className="flex flex-col gap-2">
                     <h3 className="text-sm font-medium">Bezorgadres</h3>
-                    <AddressFields lookup={lookupAddress} required onPostcodeChange={setPostcode} />
+                    <AddressFields
+                      lookup={lookupAddress}
+                      required
+                      onPostcodeChange={setPostcode}
+                      formatName={formatDutchName}
+                    />
                     {outsideArea && (
                       <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
                         Op deze postcode bezorgen we helaas niet. Kies voor afhalen.
@@ -346,7 +353,12 @@ export function CheckoutForm({
           )}
           {error === "phone" && (
             <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
-              Vul een geldig telefoonnummer in.
+              Vul een geldig telefoonnummer in: 10 cijfers die beginnen met 0, bijvoorbeeld 0612345678.
+            </p>
+          )}
+          {error === "email" && (
+            <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
+              Vul een geldig e-mailadres in, bijvoorbeeld naam@voorbeeld.nl.
             </p>
           )}
           {error === "address" && (
@@ -390,25 +402,16 @@ export function CheckoutForm({
               <h2 className="font-heading text-base font-medium">Jouw gegevens</h2>
               <div className="flex flex-col gap-2">
                 <Label htmlFor="buyerName">Naam</Label>
-                <Input id="buyerName" name="buyerName" type="text" required />
+                <NameInput id="buyerName" name="buyerName" required />
               </div>
               <div className="flex flex-col gap-2">
                 <Label htmlFor="buyerEmail">E-mailadres</Label>
-                <Input id="buyerEmail" name="buyerEmail" type="email" autoComplete="email" required />
+                <EmailInput id="buyerEmail" name="buyerEmail" required />
               </div>
               <div className="flex flex-col gap-2">
                 {/* Bij alleen een donatie is er niets af te halen of te bezorgen: telefoonnummer optioneel. */}
                 <Label htmlFor="buyerPhone">Telefoonnummer{donationOnly ? " (optioneel)" : ""}</Label>
-                <Input
-                  id="buyerPhone"
-                  name="buyerPhone"
-                  type="tel"
-                  autoComplete="tel"
-                  inputMode="tel"
-                  placeholder="06 12345678"
-                  required={!donationOnly}
-                  maxLength={20}
-                />
+                <PhoneInput id="buyerPhone" name="buyerPhone" required={!donationOnly} />
               </div>
               <div className="flex items-start gap-2">
                 <input

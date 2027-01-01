@@ -16,6 +16,18 @@ export interface AddressFieldValues {
 }
 
 const PC_RE = /^[1-9][0-9]{3}\s?[A-Za-z]{2}$/;
+
+/** Tijdens het typen: "2251ab" → "2251 AB" (vier cijfers, spatie, twee hoofdletters). */
+function formatPostcodeInput(value: string): string {
+  const c = value.replace(/\s/g, "").toUpperCase().slice(0, 6);
+  return /^[0-9]{4}[A-Z]/.test(c) ? `${c.slice(0, 4)} ${c.slice(4)}` : c;
+}
+
+/** Toevoeging: een of twee letters als hoofdletter ("a" → "A"); "bis" en "2-hoog" blijven staan. */
+function formatAddition(value: string): string {
+  const v = value.trim();
+  return /^[a-z]{1,2}$/i.test(v) ? v.toUpperCase() : v;
+}
 const NR_RE = /^[1-9][0-9]{0,4}$/;
 
 /** Adresvelden (postcode, huisnummer, toevoeging, straat, plaats). Zodra postcode en huisnummer
@@ -28,6 +40,7 @@ export function AddressFields({
   required = false,
   namePrefix = "",
   onPostcodeChange,
+  formatName,
 }: {
   lookup: (postcode: string, houseNumber: string) => Promise<AddressLookupResponse>;
   defaults?: AddressFieldValues;
@@ -35,8 +48,10 @@ export function AddressFields({
   namePrefix?: string;
   /** Krijgt elke wijziging van het postcodeveld (bv. om het bezorggebied te controleren). */
   onPostcodeChange?: (postcode: string) => void;
+  /** Maakt straat en plaats netjes op bij het verlaten van het veld (bv. formatDutchName uit @lions/core). */
+  formatName?: (value: string) => string;
 }) {
-  const [postcode, setPostcode] = useState(defaults?.postcode ?? "");
+  const [postcode, setPostcode] = useState(formatPostcodeInput(defaults?.postcode ?? ""));
   const [houseNumber, setHouseNumber] = useState(defaults?.houseNumber ?? "");
   const [addition, setAddition] = useState(defaults?.houseNumberAddition ?? "");
   const [street, setStreet] = useState(defaults?.street ?? "");
@@ -91,8 +106,9 @@ export function AddressFields({
             name={n("postcode")}
             value={postcode}
             onChange={(e) => {
-              setPostcode(e.target.value);
-              onPostcodeChange?.(e.target.value);
+              const v = formatPostcodeInput(e.target.value);
+              setPostcode(v);
+              onPostcodeChange?.(v);
             }}
             placeholder="1234 AB"
             autoComplete="postal-code"
@@ -121,6 +137,7 @@ export function AddressFields({
             name={n("houseNumberAddition")}
             value={addition}
             onChange={(e) => setAddition(e.target.value)}
+            onBlur={() => setAddition(formatAddition(addition))}
             list={additions.length > 0 ? id("additions") : undefined}
             placeholder={additions.length > 0 ? additions.slice(0, 3).join(", ") : "bv. A"}
             maxLength={10}
@@ -154,6 +171,7 @@ export function AddressFields({
             name={n("street")}
             value={street}
             onChange={(e) => setStreet(e.target.value)}
+            onBlur={() => formatName && setStreet(formatName(street))}
             autoComplete="address-line1"
             required={required}
             maxLength={100}
@@ -166,6 +184,7 @@ export function AddressFields({
             name={n("city")}
             value={city}
             onChange={(e) => setCity(e.target.value)}
+            onBlur={() => formatName && setCity(formatName(city))}
             autoComplete="address-level2"
             required={required}
             maxLength={80}

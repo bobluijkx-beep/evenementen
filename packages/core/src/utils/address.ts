@@ -1,6 +1,8 @@
-/* Nederlandse adressen: postcode/huisnummer controleren en netjes opmaken. Zonder imports en zonder
+/* Nederlandse adressen: postcode/huisnummer controleren en netjes opmaken. Zonder server-imports en zonder
  * "server-only", zodat ook de afrekenpagina en de admin (client) dit gebruiken. Het opzoeken van
  * straat en plaats gebeurt server-side in address/lookup.ts. */
+
+import { normalizeDutchPhone } from "./customer-format";
 
 export interface AddressParts {
   street?: string | null;
@@ -28,23 +30,20 @@ export function normalizeHouseNumber(input: string): string | null {
   return /^[1-9][0-9]{0,4}$/.test(n) ? n : null;
 }
 
-/** Toevoeging zoals "A", "bis", "2-hoog": kort en zonder rare tekens. */
+/** Toevoeging zoals "A", "bis", "2-hoog": kort en zonder rare tekens; een of twee letters als hoofdletter. */
 export function normalizeHouseNumberAddition(input: string): string {
-  return input
+  const v = input
     .trim()
     .replace(/^[-\s]+/, "")
     .replace(/[^0-9A-Za-z\- ]/g, "")
     .slice(0, 10);
+  return /^[a-z]{1,2}$/i.test(v) ? v.toUpperCase() : v;
 }
 
-/** Nederlands telefoonnummer (mobiel of vast, ook +31/0031): alleen cijfers en een eventuele +;
- * null als het te kort of te lang is. */
+/** Nederlands telefoonnummer als 10 cijfers die met 0 beginnen ("0612345678"); +31/0031 wordt 0. Null als
+ * het geen geldig Nederlands nummer is. Tonen met streepje: formatPhone (customer-format.ts). */
 export function normalizePhone(input: string): string | null {
-  const trimmed = input.trim();
-  if (!trimmed) return null;
-  const digits = trimmed.replace(/[\s\-().]/g, "");
-  if (!/^\+?[0-9]{9,15}$/.test(digits)) return null;
-  return digits;
+  return normalizeDutchPhone(input);
 }
 
 /** ["Dorpsstraat 12A", "2252 AB Voorschoten"]; leeg als er geen adres is. */

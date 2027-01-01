@@ -9,6 +9,7 @@ import {
 } from "@lions/core";
 import { PrintBar } from "../../print-bar";
 import { ROUTE_LABEL, backHref, km, loadPrintEvent, printedAt, readOptions, type PrintSearch } from "../../shared";
+import { formatPhone } from "@lions/core/utils/customer-format";
 
 export const metadata = { title: "Bezorgroute" };
 export const dynamic = "force-dynamic";
@@ -87,8 +88,8 @@ export default async function DeliveryRoutePage({
           <ul className="mt-1 list-disc pl-5">
             {unlocated.map((o) => (
               <li key={o.id}>
-                {o.buyerName}, {o.addressLines.join(", ")} ({o.buyerPhone ?? "geen telefoon"}) —{" "}
-                {o.items.map((i) => `${i.quantity}× ${i.name}`).join(", ")}
+                {o.buyerName}, {o.addressLines.join(", ")} ({o.buyerPhone ? formatPhone(o.buyerPhone) : "geen telefoon"}
+                ) — {o.items.map((i) => `${i.quantity}× ${i.name}`).join(", ")}
               </li>
             ))}
           </ul>
@@ -165,7 +166,9 @@ function DriverSection({
                 ))}
                 <p className="text-xs text-neutral-500">Bestelnr. {s.item.number}</p>
               </td>
-              <td className="py-2 pr-2 whitespace-nowrap">{s.item.buyerPhone ?? "–"}</td>
+              <td className="py-2 pr-2 whitespace-nowrap">
+                {s.item.buyerPhone ? formatPhone(s.item.buyerPhone) : "–"}
+              </td>
               <td className="py-2 pr-2">
                 {s.item.items.map((i) => (
                   <p key={i.name}>

@@ -74,6 +74,7 @@ export * from "./marketing/campaign-report";
 export * from "./marketing/campaign-qr";
 export * from "./marketing/click-tracking";
 export * from "./utils/address";
+export * from "./utils/customer-format";
 export * from "./utils/online-orders";
 export * from "./address/lookup";
 export * from "./forecast/rational";

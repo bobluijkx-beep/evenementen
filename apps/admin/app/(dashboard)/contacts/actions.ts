@@ -11,6 +11,9 @@ import {
   normalizeHouseNumber,
   normalizeHouseNumberAddition,
   normalizePhone,
+  formatDutchName,
+  isValidEmail,
+  normalizeEmail,
   normalizePostcode,
 } from "@lions/core";
 import { requireStaffRole } from "@/lib/require-role";
@@ -92,26 +95,20 @@ export async function lookupContactAddress(
 export async function updateContact(_prevState: ContactActionState, formData: FormData): Promise<ContactActionState> {
   const actor = await requireStaffRole(["ADMIN", "EDITOR"]);
   const id = String(formData.get("id") ?? "");
-  const name = String(formData.get("name") ?? "").trim();
-  const email = String(formData.get("email") ?? "")
-    .trim()
-    .toLowerCase();
+  const name = formatDutchName(String(formData.get("name") ?? "")).slice(0, 100);
+  const email = normalizeEmail(String(formData.get("email") ?? ""));
 
   if (!name) return { error: "Vul een naam in." };
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "Vul een geldig e-mailadres in." };
+  if (!isValidEmail(email)) return { error: "Vul een geldig e-mailadres in, bijvoorbeeld naam@voorbeeld.nl." };
 
   // Telefoon en adres zijn optioneel; een adres is alles of niets.
   const phoneRaw = String(formData.get("phone") ?? "").trim();
   const phone = phoneRaw ? normalizePhone(phoneRaw) : null;
-  if (phoneRaw && !phone) return { error: "Ongeldig telefoonnummer." };
+  if (phoneRaw && !phone) return { error: "Telefoonnummer: 10 cijfers die beginnen met 0, bijvoorbeeld 0612345678." };
   const postcodeRaw = String(formData.get("postcode") ?? "").trim();
   const houseNumberRaw = String(formData.get("houseNumber") ?? "").trim();
-  const street = String(formData.get("street") ?? "")
-    .trim()
-    .slice(0, 100);
-  const city = String(formData.get("city") ?? "")
-    .trim()
-    .slice(0, 80);
+  const street = formatDutchName(String(formData.get("street") ?? "")).slice(0, 100);
+  const city = formatDutchName(String(formData.get("city") ?? "")).slice(0, 80);
   const anyAddress = !!(postcodeRaw || houseNumberRaw || street || city);
   const postcode = postcodeRaw ? normalizePostcode(postcodeRaw) : null;
   const houseNumber = houseNumberRaw ? normalizeHouseNumber(houseNumberRaw) : null;

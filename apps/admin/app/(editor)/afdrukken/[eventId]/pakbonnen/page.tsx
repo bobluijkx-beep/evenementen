@@ -16,6 +16,7 @@ import {
   sortForPacking,
   type PrintSearch,
 } from "../../shared";
+import { formatPhone } from "@lions/core/utils/customer-format";
 
 export const metadata = { title: "Pakbonnen" };
 export const dynamic = "force-dynamic";
@@ -63,7 +64,7 @@ export default async function PackingSlipsPage({
                 <p className="text-2xl font-bold">{o.buyerName}</p>
                 <p className="text-neutral-700">
                   Bestelnr. <span className="font-semibold">{o.number}</span>
-                  {o.buyerPhone ? ` · ${o.buyerPhone}` : ""}
+                  {o.buyerPhone ? ` · ${formatPhone(o.buyerPhone)}` : ""}
                 </p>
               </div>
               <div

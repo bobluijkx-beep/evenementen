@@ -1,7 +1,14 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { prisma, sendEmail, getContactFormRecipients } from "@lions/core";
+import {
+  prisma,
+  sendEmail,
+  getContactFormRecipients,
+  formatDutchName,
+  isValidEmail,
+  normalizeEmail,
+} from "@lions/core";
 import { HOME_EVENT_SLUG } from "@/lib/site-config";
 
 function escapeHtml(input: string): string {
@@ -24,15 +31,15 @@ function escapeHtml(input: string): string {
  * en verschijnt daar de bevestiging.
  */
 export async function submitContactForm(formData: FormData): Promise<void> {
-  const naam = String(formData.get("naam") ?? "").trim();
-  const email = String(formData.get("email") ?? "").trim();
+  const naam = formatDutchName(String(formData.get("naam") ?? "")).slice(0, 200);
+  const email = normalizeEmail(String(formData.get("email") ?? ""));
   const bericht = String(formData.get("bericht") ?? "").trim();
   // Honeypot: onzichtbaar voor mensen (zie page.tsx), bots die elk veld invullen tuinen
   // er vaak in. Doe alsof het gelukt is — geen signaal teruggeven dat dit gedetecteerd is.
   const honeypot = String(formData.get("website") ?? "").trim();
   if (honeypot) redirect("/contact?verzonden=1");
 
-  if (!naam || !email || !bericht) {
+  if (!naam || !email || !bericht || !isValidEmail(email)) {
     redirect("/contact?fout=ontbrekend");
   }
 

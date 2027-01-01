@@ -1,11 +1,6 @@
 import "server-only";
 import { prisma } from "../db";
-
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-function normalizeEmail(email: string): string {
-  return email.trim().toLowerCase();
-}
+import { formatDutchName, isValidEmail, normalizeDutchPhone, normalizeEmail } from "../utils/customer-format";
 
 /** Haalt alle e-mailadressen op die zich hebben afgemeld — nooit als contact in het
  * adresboek, ongeacht bron (zie ook segment.ts, dat dezelfde tabel nogmaals checkt vlak
@@ -41,9 +36,9 @@ export async function importContacts(organizationId: string, rawText: string): P
       skippedInvalid++;
       continue;
     }
-    const name = trimmed.slice(0, commaIndex).trim();
+    const name = formatDutchName(trimmed.slice(0, commaIndex));
     const email = normalizeEmail(trimmed.slice(commaIndex + 1));
-    if (!name || !EMAIL_RE.test(email)) {
+    if (!name || !isValidEmail(email)) {
       skippedInvalid++;
       continue;
     }
@@ -106,10 +101,11 @@ export async function syncOrderContactsIntoAddressBook(organizationId: string): 
   const byEmail = new Map<string, Row>();
   for (const order of orders) {
     const email = normalizeEmail(order.buyerEmail);
-    if (!EMAIL_RE.test(email) || optedOut.has(email)) continue;
-    const row: Row = byEmail.get(email) ?? { name: order.buyerName };
-    row.name = order.buyerName;
-    if (order.buyerPhone) row.phone = order.buyerPhone;
+    if (!isValidEmail(email) || optedOut.has(email)) continue;
+    const name = formatDutchName(order.buyerName);
+    const row: Row = byEmail.get(email) ?? { name };
+    row.name = name;
+    if (order.buyerPhone) row.phone = normalizeDutchPhone(order.buyerPhone) ?? order.buyerPhone;
     if (
       order.isDelivery &&
       order.deliveryStreet &&

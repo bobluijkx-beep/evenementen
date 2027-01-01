@@ -10,6 +10,9 @@ import {
   normalizeHouseNumberAddition,
   normalizePhone,
   normalizePostcode,
+  formatDutchName,
+  isValidEmail,
+  normalizeEmail,
   type DeliveryAddress,
   EventCancelledError,
   DeliveryAreaError,
@@ -43,8 +46,9 @@ export async function lookupAddress(
 export async function startCheckout(formData: FormData): Promise<void> {
   const eventId = String(formData.get("eventId") ?? "");
   const eventSlug = String(formData.get("eventSlug") ?? "");
-  const buyerName = String(formData.get("buyerName") ?? "").trim();
-  const buyerEmail = String(formData.get("buyerEmail") ?? "").trim();
+  // Netjes opgemaakt, ook als de browser het niet deed: "Jan van der Berg", kleine letters in het e-mailadres.
+  const buyerName = formatDutchName(String(formData.get("buyerName") ?? "")).slice(0, 100);
+  const buyerEmail = normalizeEmail(String(formData.get("buyerEmail") ?? ""));
   // Checkbox is standaard aangevinkt (opt-out i.p.v. opt-in): een aangevinkte box stuurt
   // "on" mee, een uitgevinkte helemaal niets.
   const marketingOptIn = formData.get("marketingOptIn") === "on";
@@ -97,6 +101,7 @@ export async function startCheckout(formData: FormData): Promise<void> {
     (await prisma.product.count({
       where: { id: { in: items.map((i) => i.productId) }, eventId, kind: "DONATION" },
     })) === new Set(items.map((i) => i.productId)).size;
+  if (buyerEmail && !isValidEmail(buyerEmail)) redirect(checkoutPage("email"));
   if (!buyerPhone && phoneRaw) redirect(checkoutPage("phone"));
   if (!buyerPhone && !donationOnly) redirect(checkoutPage("phone"));
 
@@ -105,12 +110,8 @@ export async function startCheckout(formData: FormData): Promise<void> {
   if (wantsDelivery) {
     const postcode = normalizePostcode(String(formData.get("postcode") ?? ""));
     const houseNumber = normalizeHouseNumber(String(formData.get("houseNumber") ?? ""));
-    const street = String(formData.get("street") ?? "")
-      .trim()
-      .slice(0, 100);
-    const city = String(formData.get("city") ?? "")
-      .trim()
-      .slice(0, 80);
+    const street = formatDutchName(String(formData.get("street") ?? "")).slice(0, 100);
+    const city = formatDutchName(String(formData.get("city") ?? "")).slice(0, 80);
     if (!postcode || !houseNumber || !street || !city) redirect(checkoutPage("address"));
     delivery = {
       postcode,

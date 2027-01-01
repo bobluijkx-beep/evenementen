@@ -17,6 +17,7 @@ import { requireStaffRole } from "@/lib/require-role";
 import { EmailOptOutDot } from "@/lib/email-optout-dot";
 import { SyncOrderContactsForm, ImportContactsForm } from "./contact-forms";
 import { ReactivateContactButton } from "./reactivate-contact-button";
+import { formatPhone } from "@lions/core/utils/customer-format";
 
 const SOURCE_LABEL: Record<string, string> = { ORDER: "Bestelling", IMPORT: "Import" };
 
@@ -96,7 +97,7 @@ export default async function ContactsPage() {
                       {c.email}
                     </div>
                   </TableCell>
-                  <TableCell className="text-sm">{c.phone ?? ""}</TableCell>
+                  <TableCell className="text-sm">{formatPhone(c.phone)}</TableCell>
                   <TableCell className="text-sm">{c.city ?? ""}</TableCell>
                   <TableCell>
                     <Badge variant="outline">{SOURCE_LABEL[c.source] ?? c.source}</Badge>

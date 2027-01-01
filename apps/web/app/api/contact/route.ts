@@ -1,5 +1,13 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { prisma, sendEmail, getContactFormRecipients, eventSender } from "@lions/core";
+import {
+  prisma,
+  sendEmail,
+  getContactFormRecipients,
+  eventSender,
+  formatDutchName,
+  isValidEmail,
+  normalizeEmail,
+} from "@lions/core";
 
 export const dynamic = "force-dynamic";
 
@@ -18,12 +26,8 @@ function escapeHtml(input: string): string {
  * formulier stond met ?verzonden=1 of ?fout=... */
 export async function POST(request: NextRequest) {
   const form = await request.formData();
-  const naam = String(form.get("naam") ?? "")
-    .trim()
-    .slice(0, 200);
-  const email = String(form.get("email") ?? "")
-    .trim()
-    .slice(0, 200);
+  const naam = formatDutchName(String(form.get("naam") ?? "")).slice(0, 200);
+  const email = normalizeEmail(String(form.get("email") ?? "")).slice(0, 200);
   const bericht = String(form.get("bericht") ?? "")
     .trim()
     .slice(0, 5000);
@@ -42,7 +46,7 @@ export async function POST(request: NextRequest) {
   };
 
   if (honeypot) return back("verzonden=1");
-  if (!naam || !email || !bericht || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return back("fout=ontbrekend");
+  if (!naam || !email || !bericht || !isValidEmail(email)) return back("fout=ontbrekend");
 
   const event = eventId
     ? await prisma.event.findUnique({

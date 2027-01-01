@@ -8,6 +8,7 @@ import {
 } from "@lions/core";
 import { PrintBar } from "../../print-bar";
 import { backHref, loadPrintEvent, printedAt, readOptions, type PrintSearch } from "../../shared";
+import { formatPhone } from "@lions/core/utils/customer-format";
 
 export const metadata = { title: "Afhaallijst per tijdslot" };
 export const dynamic = "force-dynamic";
@@ -127,7 +128,7 @@ export default async function SlotListPage({
                     <p className="font-semibold">{o.buyerName}</p>
                     <p className="text-xs text-neutral-500">
                       Bestelnr. {o.number}
-                      {o.buyerPhone ? ` · ${o.buyerPhone}` : ""}
+                      {o.buyerPhone ? ` · ${formatPhone(o.buyerPhone)}` : ""}
                     </p>
                   </td>
                   <td className="py-1.5 pr-2">
