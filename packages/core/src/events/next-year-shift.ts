@@ -16,17 +16,33 @@ export function shiftYear(date: Date | null): Date | null {
   return d;
 }
 
-/** In een tekst (JSON, HTML): elke datum als 2026-12-30 (ook in 2026-12-30T14:00:00.000Z) een jaar later, en de
- * id's uit `ids` vervangen door hun kopie. Losse jaartallen ("sinds 1926", "2026") blijven staan. */
-export function shiftText(text: string, ids: Map<string, string> = new Map()): string {
-  let out = text.replace(/(?<!\d)(19|20)(\d{2})-(\d{2})-(\d{2})(?!\d)/g, (_, c: string, y: string, m: string, d: string) => {
-    const year = Number(`${c}${y}`) + 1;
-    // 29 februari bestaat niet elk jaar.
-    if (m === "02" && d === "29") return `${year}-03-01`;
-    return `${year}-${m}-${d}`;
-  });
+/** Webadressen (foto's in de opslag staan onder het id van het oude evenement of product): blijven ongewijzigd. */
+const URL_PATTERN = /https?:\/\/[^\s"'<>)\\]+/g;
+
+function shiftPart(text: string, ids: Map<string, string>): string {
+  let out = text.replace(
+    /(?<!\d)(19|20)(\d{2})-(\d{2})-(\d{2})(?!\d)/g,
+    (_, c: string, y: string, m: string, d: string) => {
+      const year = Number(`${c}${y}`) + 1;
+      // 29 februari bestaat niet elk jaar.
+      if (m === "02" && d === "29") return `${year}-03-01`;
+      return `${year}-${m}-${d}`;
+    },
+  );
   for (const [from, to] of ids) out = out.split(from).join(to);
   return out;
+}
+
+/** In een tekst (JSON, HTML): elke datum als 2026-12-30 (ook in 2026-12-30T14:00:00.000Z) een jaar later, en de
+ * id's uit `ids` vervangen door hun kopie. Losse jaartallen ("sinds 1926", "2026") en webadressen blijven staan. */
+export function shiftText(text: string, ids: Map<string, string> = new Map()): string {
+  let out = "";
+  let last = 0;
+  for (const m of text.matchAll(URL_PATTERN)) {
+    out += shiftPart(text.slice(last, m.index), ids) + m[0];
+    last = m.index + m[0].length;
+  }
+  return out + shiftPart(text.slice(last), ids);
 }
 
 /** Zelfde als shiftText, voor een JSON-waarde (null blijft null). */

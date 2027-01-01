@@ -29,6 +29,16 @@ describe("Zet volgend jaar klaar: datums en id's", () => {
     expect(shiftJson(null)).toBeNull();
   });
 
+  it("webadressen (foto's) blijven ongewijzigd, ook met een id of datum erin", () => {
+    const ids = new Map([["cmoud111", "cmnieuw222"]]);
+    const url = "https://x.supabase.co/storage/v1/object/public/event-images/cmoud111/pagina-2026-12-30.jpg";
+    expect(shiftJson({ image: url, eventId: "cmoud111", html: `<img src="${url}">` }, ids)).toEqual({
+      image: url,
+      eventId: "cmnieuw222",
+      html: `<img src="${url}">`,
+    });
+  });
+
   it("slug en naam met het nieuwe jaar", () => {
     expect(nextSlug("oliebol", 2027)).toBe("oliebol-2027");
     expect(nextSlug("oliebol-2027", 2028)).toBe("oliebol-2028");
