@@ -4,7 +4,8 @@ import { prisma } from "../db";
 import { logAudit } from "../audit/log";
 import { getSetting, setSetting } from "../settings/settings";
 import { generateStaffToken } from "../stall/staff";
-import { saveForecastReference } from "../forecast/service";
+import { loadForecastSettings, saveForecastReference, saveForecastSettings } from "../forecast/service";
+import { applyReference, type ReferenceData } from "../forecast/reference";
 import { readEventSite } from "../utils/event-site";
 import { amsterdamYear, nextName, nextSlug, shiftJson, shiftText, shiftYear } from "./next-year-shift";
 
@@ -356,6 +357,9 @@ async function copyEvent(
     }
     await setSetting(full.organizationId, `${name}:${created.id}`, value);
   }
+  // "Vorig jaar" in voorspelling en dashboard = het jaar dat net gekopieerd is (niet de cijfers die in de
+  // oude instellingen stonden, want die gingen over het jaar daarvoor).
+  const previousYearLabel = await applyPreviousYearReference(created, actorUserId);
 
   await logAudit({
     organizationId: full.organizationId,
@@ -371,9 +375,33 @@ async function copyEvent(
       pages: full.pages.length,
       staff: full.stallStaff.length,
       domainMoved: full.domain,
+      previousYearReference: previousYearLabel,
     },
   });
   return created;
+}
+
+/** Neemt de referentie van het jaar vóór dit evenement over als "vorig jaar" in de voorspelling (aantallen per
+ * product, web/kraam dag 1/kraam dag 2, en het verloop van de webverkoop); die cijfers gebruikt ook het dashboard.
+ * Geeft de naam van de referentie terug, of null als er voor dat jaar geen referentie met producten is. */
+export async function applyPreviousYearReference(event: Event, actorUserId: string | null): Promise<string | null> {
+  const year = amsterdamYear(event.startsAt) - 1;
+  const refs = await prisma.forecastReference.findMany({
+    where: { organizationId: event.organizationId },
+    orderBy: { createdAt: "desc" },
+  });
+  const ref = refs.find((r) => {
+    const d = r.data as unknown as ReferenceData | null;
+    return d?.timeline?.year === year && Array.isArray(d.products) && d.products.length > 0;
+  });
+  if (!ref) return null;
+  const current = await loadForecastSettings(event);
+  await saveForecastSettings(
+    event.id,
+    applyReference(current, ref.data as unknown as ReferenceData, ref.label),
+    actorUserId,
+  );
+  return ref.label;
 }
 
 /** "Zet <jaar> klaar": kopieert de jaarlijks terugkerende evenementen en maakt het nieuwe jaar het werkjaar. */
