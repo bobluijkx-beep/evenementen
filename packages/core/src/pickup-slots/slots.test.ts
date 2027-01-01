@@ -74,6 +74,7 @@ describe("bookableSlots (klant kiest bij afrekenen)", () => {
   const config = {
     ...DEFAULT_PICKUP_SLOT_CONFIG,
     enabled: true,
+    mode: "customer" as const,
     date: "2027-12-31",
     start: "10:00",
     end: "12:00",
@@ -97,7 +98,8 @@ describe("bookableSlots (klant kiest bij afrekenen)", () => {
     expect(bookableSlots(config, taken, at("11:05")).map((s) => s.label)).toEqual(["11:00–11:30", "11:30–12:00"]);
   });
 
-  it("uit = niets te kiezen", () => {
+  it("uit, of slots in volgorde van bestellen = niets te kiezen", () => {
     expect(bookableSlots({ ...config, enabled: false }, new Map(), at("08:00"))).toEqual([]);
+    expect(bookableSlots({ ...config, mode: "order" }, new Map(), at("08:00"))).toEqual([]);
   });
 });

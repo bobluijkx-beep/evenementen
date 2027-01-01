@@ -5,8 +5,12 @@
  * beginslot (de capaciteit is een richtlijn, geen harde grens). Eenmaal toegewezen blijft een slot staan. */
 import { parseAmsterdamDatetimeLocal } from "../utils/datetime";
 
+/** "order": slots automatisch in volgorde van bestellen; "customer": de klant kiest bij het afrekenen. */
+export type PickupSlotMode = "order" | "customer";
+
 export interface PickupSlotConfig {
   enabled: boolean;
+  mode: PickupSlotMode;
   /** "2026-12-31" */
   date: string;
   /** "10:00" */
@@ -23,6 +27,7 @@ export interface PickupSlotConfig {
 
 export const DEFAULT_PICKUP_SLOT_CONFIG: PickupSlotConfig = {
   enabled: false,
+  mode: "order",
   date: "",
   start: "10:00",
   end: "14:00",
@@ -74,7 +79,8 @@ export function assignSlots(params: {
   for (const t of existing.values()) if (count.has(t)) count.set(t, (count.get(t) ?? 0) + 1);
 
   const laterIdx = (() => {
-    if (!isTime(config.laterFrom)) return 0;
+    // Kiest de klant zelf, dan krijgen bestellingen zonder keuze gewoon het eerste slot met plek.
+    if (config.mode === "customer" || !isTime(config.laterFrom)) return 0;
     const t = at(config.date, config.laterFrom).getTime();
     const i = slots.findIndex((s) => s.getTime() >= t);
     return i < 0 ? slots.length - 1 : i;
@@ -107,12 +113,15 @@ export interface SlotAvailability {
 }
 
 /** Slots die een klant bij het afrekenen nog kan kiezen: niet vol en nog niet afgelopen. `taken`: slotStart (ms) → aantal. */
+/** Kiest de klant zelf een tijdslot bij het afrekenen? */
+export const customerChoosesSlot = (config: PickupSlotConfig) => config.enabled && config.mode === "customer";
+
 export function bookableSlots(
   config: PickupSlotConfig,
   taken: Map<number, number>,
   now: Date = new Date(),
 ): SlotAvailability[] {
-  if (!config.enabled) return [];
+  if (!customerChoosesSlot(config)) return [];
   return slotStarts(config)
     .filter((s) => s.getTime() + config.minutes * 60_000 > now.getTime())
     .map((s) => ({

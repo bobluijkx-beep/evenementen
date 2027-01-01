@@ -13,7 +13,7 @@ import {
 import { countsForPowderedSugar, powderedSugarBagsFor } from "./powdered-sugar";
 import { loadPowderedSugarConfig } from "./powdered-sugar-settings";
 import { loadPickupSlotConfig, takenSlotCounts } from "../pickup-slots/service";
-import { bookableSlots } from "../pickup-slots/slots";
+import { bookableSlots, customerChoosesSlot } from "../pickup-slots/slots";
 import { isOnlineOrderingClosed } from "../utils/online-orders";
 import { readEventSite } from "../utils/event-site";
 import { deliveryFeeFor, isPostcodeInDeliveryArea } from "../utils/address";
@@ -350,7 +350,7 @@ export async function createOrder(params: {
     let pickupSlot: Date | null = null;
     // Alleen voor iets om op te halen (producten); tickets en donaties hebben geen afhaaltijd.
     const hasGoods = lockedProducts.some((p) => p.kind === "MERCHANDISE");
-    if (!delivery && hasGoods && slotConfig.enabled) {
+    if (!delivery && hasGoods && customerChoosesSlot(slotConfig)) {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"pickup-slot:" + params.eventId}))`;
       const wanted = params.pickupSlotStart ? new Date(params.pickupSlotStart).getTime() : NaN;
       const open = bookableSlots(slotConfig, await takenSlotCounts(tx, params.eventId));

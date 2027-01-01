@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { saveSlotConfigAction, type SlotActionState } from "./actions";
 
 const input = "h-9 rounded-md border bg-background px-2 tabular-nums";
@@ -12,6 +12,7 @@ export function SlotConfigForm({
   eventId: string;
   config: {
     enabled: boolean;
+    mode: "order" | "customer";
     date: string;
     start: string;
     end: string;
@@ -21,12 +22,48 @@ export function SlotConfigForm({
   };
 }) {
   const [state, action, pending] = useActionState<SlotActionState, FormData>(saveSlotConfigAction, {});
+  const [mode, setMode] = useState(config.mode);
   return (
     <form action={action} className="flex flex-col gap-3 text-sm">
       <input type="hidden" name="eventId" value={eventId} />
       <label className="flex items-center gap-2 font-medium">
         <input type="checkbox" name="enabled" value="1" defaultChecked={config.enabled} /> Tijdslots voor afhalen aan
       </label>
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-1 font-medium">Hoe krijgt een bestelling een tijdslot?</legend>
+        {(
+          [
+            [
+              "order",
+              "In volgorde van bestellen",
+              "Automatisch: wie het eerst bestelt, krijgt het eerste slot met plek.",
+            ],
+            [
+              "customer",
+              "Klant kiest bij afrekenen",
+              "De klant kiest zelf een afhaaltijd; volle en afgelopen slots worden niet aangeboden.",
+            ],
+          ] as const
+        ).map(([value, label, help]) => (
+          <label
+            key={value}
+            className={`flex cursor-pointer gap-2 rounded-md border p-2 ${mode === value ? "border-primary bg-primary/5" : ""}`}
+          >
+            <input
+              type="radio"
+              name="mode"
+              value={value}
+              checked={mode === value}
+              onChange={() => setMode(value)}
+              className="mt-0.5"
+            />
+            <span>
+              <span className="block font-medium">{label}</span>
+              <span className="block text-xs text-muted-foreground">{help}</span>
+            </span>
+          </label>
+        ))}
+      </fieldset>
       <div className="flex flex-wrap gap-3">
         <label className="flex flex-col gap-1">
           Afhaaldatum
@@ -62,7 +99,7 @@ export function SlotConfigForm({
             className={`${input} w-24`}
           />
         </label>
-        <label className="flex flex-col gap-1">
+        <label className={`flex flex-col gap-1 ${mode === "customer" ? "hidden" : ""}`}>
           Nieuwe bestellingen vanaf
           <input type="time" name="laterFrom" defaultValue={config.laterFrom} className={input} />
         </label>

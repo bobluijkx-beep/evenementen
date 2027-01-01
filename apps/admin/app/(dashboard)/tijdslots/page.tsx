@@ -48,12 +48,21 @@ export default async function PickupSlotsPage({ searchParams }: { searchParams: 
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           <p className="text-sm text-muted-foreground">
-            Staan de tijdslots aan, dan kiest de klant bij afrekenen zelf een afhaaltijd. Een slot dat vol is (de
-            capaciteit is bereikt, bestellingen die nog betaald worden tellen mee) en een slot dat al voorbij is, wordt
-            niet meer aangeboden. Bestellingen zonder eigen keuze (bv. handmatig ingevoerd of van vóór het aanzetten)
-            krijgen automatisch een slot in volgorde van bestellen; nieuwe bestellingen beginnen dan bij &quot;nieuwe
-            bestellingen vanaf&quot;. Het slot staat op de pakbon, het etiket en in de scanner. Een slot blijft staan,
-            ook als je later iets aanpast.
+            {config.mode === "customer" ? (
+              <>
+                De klant kiest bij het afrekenen zelf een afhaaltijd. Een slot dat vol is (bestellingen die nog betaald
+                worden tellen mee) of al voorbij is, wordt niet meer aangeboden. Bestellingen zonder eigen keuze (bv.
+                handmatig ingevoerd of van vóór deze instelling) krijgen automatisch het eerste slot met plek.
+              </>
+            ) : (
+              <>
+                Elke afhaalbestelling krijgt automatisch een tijdslot, in volgorde van bestellen: wie het eerst bestelde
+                komt het eerst. Bestellingen die binnenkomen nadat de tijdslots zijn aangezet, beginnen bij &quot;nieuwe
+                bestellingen vanaf&quot;. Is een slot vol, dan volgt het volgende; de capaciteit is een richtlijn.
+              </>
+            )}{" "}
+            Het slot staat op de pakbon, het etiket en in de scanner. Een slot blijft staan, ook als je later iets
+            aanpast.
           </p>
           <SlotConfigForm eventId={event.id} config={formConfig} />
           {config.laterSince && (

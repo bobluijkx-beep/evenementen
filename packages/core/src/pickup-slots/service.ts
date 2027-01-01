@@ -6,6 +6,7 @@ import {
   DEFAULT_PICKUP_SLOT_CONFIG,
   assignSlots,
   bookableSlots,
+  customerChoosesSlot,
   isDate,
   isTime,
   slotStarts,
@@ -29,6 +30,7 @@ export async function loadPickupSlotConfig(event: EventRef): Promise<PickupSlotC
   const int = (x: unknown, fallback: number) => (Number.isInteger(Number(x)) && Number(x) > 0 ? Number(x) : fallback);
   return {
     enabled: v.enabled === true,
+    mode: v.mode === "customer" ? "customer" : "order",
     date: typeof v.date === "string" && isDate(v.date) ? v.date : d.date,
     start: typeof v.start === "string" && isTime(v.start) ? v.start : d.start,
     end: typeof v.end === "string" && isTime(v.end) ? v.end : d.end,
@@ -131,7 +133,8 @@ export interface PickupSlotChoice {
 /** Voor de afrekenpagina: welke tijdslots nog te kiezen zijn. */
 export async function loadPickupSlotChoice(event: EventRef): Promise<PickupSlotChoice> {
   const config = await loadPickupSlotConfig(event);
-  if (!config.enabled || slotStarts(config).length === 0) return { enabled: false, dayLabel: "", slots: [] };
+  if (!customerChoosesSlot(config) || slotStarts(config).length === 0)
+    return { enabled: false, dayLabel: "", slots: [] };
   // Betaalde bestellingen zonder slot (bv. handmatig ingevoerd) krijgen er eerst een, zodat ze meetellen.
   await ensurePickupSlots(event).catch((err) => console.error("Tijdslots toewijzen mislukt", err));
   const dayLabel = slotStarts(config)[0].toLocaleDateString("nl-NL", {

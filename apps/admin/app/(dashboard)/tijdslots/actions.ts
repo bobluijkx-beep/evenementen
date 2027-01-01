@@ -32,6 +32,7 @@ export async function saveSlotConfigAction(_prev: SlotActionState, formData: For
   const current = await loadPickupSlotConfig(event);
   const str = (k: string) => String(formData.get(k) ?? "").trim();
   const enabled = formData.get("enabled") === "1";
+  const mode = formData.get("mode") === "customer" ? ("customer" as const) : ("order" as const);
   const date = str("date");
   const start = str("start");
   const end = str("end");
@@ -47,6 +48,7 @@ export async function saveSlotConfigAction(_prev: SlotActionState, formData: For
   if (!Number.isInteger(capacity) || capacity < 1 || capacity > 1000) return { error: "Capaciteit: 1 tot 1000." };
   const config = {
     enabled,
+    mode,
     date,
     start,
     end,
