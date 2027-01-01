@@ -348,7 +348,9 @@ export async function createOrder(params: {
     // Afhaaltijdslot: bij afhalen verplicht zodra de tijdslots aanstaan, en alleen als er nog plek is. Het
     // transactie-slot per evenement voorkomt dat twee gelijktijdige bestellingen samen over het quotum gaan.
     let pickupSlot: Date | null = null;
-    if (!delivery && !donationOnly && slotConfig.enabled) {
+    // Alleen voor iets om op te halen (producten); tickets en donaties hebben geen afhaaltijd.
+    const hasGoods = lockedProducts.some((p) => p.kind === "MERCHANDISE");
+    if (!delivery && hasGoods && slotConfig.enabled) {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"pickup-slot:" + params.eventId}))`;
       const wanted = params.pickupSlotStart ? new Date(params.pickupSlotStart).getTime() : NaN;
       const open = bookableSlots(slotConfig, await takenSlotCounts(tx, params.eventId));

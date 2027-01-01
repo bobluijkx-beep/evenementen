@@ -90,7 +90,8 @@ export function CheckoutForm({
   const sugarCents = wantsSugar ? sugarBags * (powderedSugar?.priceCents ?? 0) : 0;
 
   // Afhaaltijdslot: bij afhalen kiest de klant zelf; volle slots komen niet in de lijst.
-  const pickup = !donationOnly && !delivery;
+  // Alleen voor iets om op te halen (producten); tickets en donaties hebben geen afhaaltijd.
+  const pickup = !delivery && items.some((item) => item.kind === "MERCHANDISE" || item.kind === "BUNDLE");
   const slotsShown = pickup && !!pickupSlots;
   const [slot, setSlot] = useState("");
   const noSlotsLeft = slotsShown && pickupSlots!.slots.length === 0;
