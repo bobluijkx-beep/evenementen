@@ -13,7 +13,7 @@ import { buildSongRequestUrl } from "../song-requests/token";
 import { getEmailLayoutHtml } from "./get-layout";
 import { getDefaultEmailTemplate } from "./default-templates";
 import { generateTicketPdf } from "../tickets/pdf";
-import { generateIcsInvite } from "../tickets/ics";
+import { generateIcsInvite, generatePickupIcs } from "../tickets/ics";
 import { readEventThemeAssets } from "../utils/event-theme";
 import { readEventSite } from "../utils/event-site";
 import { generatePickupPdf, shortOrderNumber } from "../orders/pickup";
@@ -168,22 +168,29 @@ function deliveryLines(order: OrderWithRelations): string[] {
 /** "vrijdag 31 december, 10:00–10:30" voor een afhaalbestelling als de tijdslots aanstaan (wijst zo nodig nu een
  * slot toe); leeg bij bezorgen, zonder tijdslots of als het mislukt (best-effort: de bevestiging gaat dan zonder). */
 async function pickupSlotTextFor(order: OrderWithRelations): Promise<string> {
-  if (order.isDelivery) return "";
+  return (await pickupSlotFor(order))?.text ?? "";
+}
+
+/** Het afhaal-tijdslot van een bestelling (begin, lengte en tekst), of null (zie pickupSlotTextFor). */
+async function pickupSlotFor(
+  order: OrderWithRelations,
+): Promise<{ start: Date; minutes: number; text: string } | null> {
+  if (order.isDelivery) return null;
   const slotEvent = { id: order.eventId, organizationId: order.event.organizationId };
   try {
     const config = await loadPickupSlotConfig(slotEvent);
     const start = config.enabled ? await pickupSlotForOrder(slotEvent, order.id) : null;
-    if (!start) return "";
+    if (!start) return null;
     const day = start.toLocaleDateString("nl-NL", {
       timeZone: "Europe/Amsterdam",
       weekday: "long",
       day: "numeric",
       month: "long",
     });
-    return `${day}, ${slotLabel(start, config.minutes)}`;
+    return { start, minutes: config.minutes, text: `${day}, ${slotLabel(start, config.minutes)}` };
   } catch (err) {
     console.error("Afhaal-tijdslot voor de bevestiging mislukt", err);
-    return "";
+    return null;
   }
 }
 
@@ -402,6 +409,7 @@ export async function sendOrderConfirmationEmail(orderId: string): Promise<void>
   // Productverkoop zonder tickets (bv. oliebollen): afhaalbewijs met QR-code, te scannen bij het
   // ophalen (apps/scanner). Best-effort: lukt de pdf niet, dan gaat de bevestiging gewoon zonder.
   const merchandiseItems = order.items.filter((item) => item.product.kind === "MERCHANDISE");
+  const pickupSlot = order.tickets.length === 0 && merchandiseItems.length > 0 ? await pickupSlotFor(order) : null;
   if (order.tickets.length === 0 && merchandiseItems.length > 0) {
     try {
       // Zelfde weergave als in de mail: normale prijs per regel, staffelkorting apart.
@@ -430,7 +438,7 @@ export async function sendOrderConfirmationEmail(orderId: string): Promise<void>
         discountLines: summary.discounts,
         totalCents: order.totalCents,
         pickupInfo: readEventSite(order.event.site).pickupInfo,
-        pickupSlot: (await pickupSlotTextFor(order)) || undefined,
+        pickupSlot: pickupSlot?.text,
         deliveryAddressLines: order.isDelivery ? deliveryLines(order) : undefined,
         deliveryFeeCents: order.isDelivery ? order.deliveryFeeCents : undefined,
       });
@@ -440,6 +448,35 @@ export async function sendOrderConfirmationEmail(orderId: string): Promise<void>
       });
     } catch (err) {
       console.error("Afhaalbewijs maken mislukt", err);
+    }
+  }
+
+  // Afhalen met een tijdslot: agenda-afspraak erbij, zodat de koper het tijdslot met één tik in de agenda zet.
+  // Best-effort, net als het afhaalbewijs.
+  if (pickupSlot) {
+    try {
+      const site = readEventSite(order.event.site);
+      const number = shortOrderNumber(order.id);
+      const description = [
+        `Bestelnummer ${number} (op naam van ${order.buyerName}).`,
+        lines.some((l) => /^\d+x /.test(l)) ? `Op te halen: ${lines.filter((l) => /^\d+x /.test(l)).join(", ")}.` : "",
+        order.powderedSugarBags > 0 ? `Met ${order.powderedSugarBags}x ${POWDERED_SUGAR_LABEL.toLowerCase()}.` : "",
+        "Neem het afhaalbewijs (pdf in de bevestigingsmail) mee, op je telefoon of geprint.",
+        site.pickupInfo ?? "",
+      ]
+        .filter(Boolean)
+        .join("\n\n");
+      const ics = generatePickupIcs({
+        uid: `afhalen-${order.id}@lions-evenementen`,
+        title: `${order.event.name}: bestelling ${number} afhalen`,
+        location: order.event.venue,
+        description,
+        start: pickupSlot.start,
+        minutes: pickupSlot.minutes,
+      });
+      attachments.push({ filename: "afhaalafspraak.ics", content: Buffer.from(ics).toString("base64") });
+    } catch (err) {
+      console.error("Agenda-afspraak voor het afhalen maken mislukt", err);
     }
   }
 
