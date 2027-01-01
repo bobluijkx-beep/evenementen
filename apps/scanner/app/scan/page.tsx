@@ -17,7 +17,15 @@ export default async function ScanPage() {
         >
           ← Start
         </Link>
-        <span className="text-sm text-muted-foreground">{actor.label}</span>
+        <div className="flex items-center gap-2">
+          <Link
+            href="/scan/opgehaald"
+            className="rounded-lg border border-border px-3 py-1.5 text-sm font-semibold shadow-sm"
+          >
+            Opgehaald
+          </Link>
+          <span className="max-w-32 truncate text-sm text-muted-foreground">{actor.label}</span>
+        </div>
       </div>
       <ScannerClient />
     </main>

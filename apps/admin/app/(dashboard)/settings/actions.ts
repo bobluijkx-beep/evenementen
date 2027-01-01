@@ -15,6 +15,8 @@ import {
   prepareNextYear,
   loadEventYearInfo,
   savePowderedSugarConfig,
+  saveInvoiceSettings,
+  readInvoiceSettings,
   type MollieMode,
 } from "@lions/core";
 import { requireStaffRole } from "@/lib/require-role";
@@ -274,6 +276,43 @@ export async function updatePowderedSugar(_prev: SettingsFormState, formData: Fo
     entityType: "event",
     entityId: event.id,
     metadata: config,
+  });
+  revalidatePath("/settings");
+  return { success: true };
+}
+
+/** Gegevens van de club op facturen bij kraamverkopen (kraam-app → Factuur kraambetaling). */
+export async function updateInvoiceSettings(_prev: SettingsFormState, formData: FormData): Promise<SettingsFormState> {
+  const actor = await requireStaffRole(["ADMIN", "FINANCE"]);
+  const get = (k: string) => String(formData.get(k) ?? "");
+  const settings = readInvoiceSettings(
+    JSON.stringify({
+      name: get("name"),
+      address: get("address").replace(/\r\n/g, "\n"),
+      email: get("email").toLowerCase(),
+      kvk: get("kvk").replace(/\s/g, ""),
+      vatNumber: get("vatNumber").replace(/\s/g, "").toUpperCase(),
+      iban: get("iban").toUpperCase(),
+      prefix: get("prefix"),
+      vatMode: get("vatMode"),
+      vatRatePercent: Number(get("vatRatePercent")),
+      vatNote: get("vatNote"),
+      footer: get("footer"),
+    }),
+  );
+  if (!settings.address) return { error: "Vul het adres van de club in: dat is verplicht op een factuur." };
+  if (settings.kvk && !/^\d{8}$/.test(settings.kvk)) return { error: "KvK-nummer: 8 cijfers." };
+  if (settings.vatMode === "included" && !settings.vatNumber) {
+    return { error: "Met btw op de factuur is ook het btw-nummer van de club nodig." };
+  }
+  await saveInvoiceSettings(actor.organizationId, settings);
+  await logAudit({
+    organizationId: actor.organizationId,
+    actorUserId: actor.id,
+    action: "stall_invoice_settings_updated",
+    entityType: "settings",
+    entityId: actor.organizationId,
+    metadata: { ...settings },
   });
   revalidatePath("/settings");
   return { success: true };

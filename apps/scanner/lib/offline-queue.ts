@@ -29,6 +29,19 @@ export interface PickupInfo {
   pickedUpBy?: string | null;
   /** Afhaal-tijdslot, bv. "10:30–11:00" (admin → Tijdslots); afwezig = geen tijdslots. */
   slot?: string | null;
+  /** Andere bestellingen van dezelfde koper (zelfde e-mail of telefoon) bij dit evenement. */
+  linked?: LinkedPickup[];
+}
+
+export interface LinkedPickup {
+  orderNumber: string;
+  orderedAt: string;
+  items: { productName: string; quantity: number }[];
+  isDelivery: boolean;
+  /** Door deze scan meteen mee op "opgehaald" gezet. */
+  markedNow: boolean;
+  pickedUpAt: string | null;
+  pickedUpBy?: string | null;
 }
 
 export type CheckinResult =

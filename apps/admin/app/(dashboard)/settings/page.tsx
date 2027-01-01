@@ -10,6 +10,7 @@ import {
   loadEventYearInfo,
   loadPowderedSugarConfig,
   countsForPowderedSugar,
+  loadInvoiceSettings,
 } from "@lions/core";
 import { requireStaffRole } from "@/lib/require-role";
 import { MollieSettingsForm } from "./mollie-settings-form";
@@ -19,6 +20,7 @@ import { WhatsappShareForm } from "./whatsapp-share-form";
 import { DashboardCostsForm } from "./dashboard-costs-form";
 import { WorkingYearForm } from "./working-year-form";
 import { PowderedSugarForm } from "./powdered-sugar-form";
+import { InvoiceSettingsForm } from "./invoice-settings-form";
 
 export default async function SettingsPage() {
   const actor = await requireStaffRole(["ADMIN", "FINANCE"]);
@@ -33,6 +35,7 @@ export default async function SettingsPage() {
     dashboardCosts,
     events,
     yearInfo,
+    invoiceSettings,
   ] = await Promise.all([
     getMollieMode(actor.organizationId),
     hasMollieApiKey(actor.organizationId, "test"),
@@ -47,6 +50,7 @@ export default async function SettingsPage() {
       select: { id: true, name: true },
     }),
     loadEventYearInfo(actor.organizationId),
+    loadInvoiceSettings(actor.organizationId),
   ]);
   // Poedersuiker: de evenementen van het werkjaar die producten verkopen.
   const sugarEvents = await prisma.event.findMany({
@@ -86,6 +90,7 @@ export default async function SettingsPage() {
         canEdit={actor.role === "ADMIN"}
       />
       <PowderedSugarForm events={powderedSugarEvents} />
+      <InvoiceSettingsForm settings={invoiceSettings} />
       <MollieSettingsForm mode={mode} hasTestKey={hasTestKey} hasLiveKey={hasLiveKey} />
       <DashboardCostsForm
         online={dashboardCosts.online}

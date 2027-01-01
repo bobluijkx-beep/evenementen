@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { openDB, type IDBPDatabase } from "idb";
+import { Banknote, CreditCard, FileText } from "lucide-react";
 import { DonationIcon } from "@lions/ui";
 import { priceCart } from "@lions/core/pricing/cart";
 import type { TierGroupConfig } from "@lions/core/pricing/tiers";
@@ -164,6 +165,8 @@ export function KassaClient({
   const [method, setMethod] = useState<"CASH" | "CARD" | null>(null);
   const [pending, setPending] = useState(0);
   const [lastSale, setLastSale] = useState<{ clientId: string; totalCents: number; at: number } | null>(null);
+  // Laatst afgeronde verkoop (ook een betaalde pin), voor de knop "Factuur" in de melding.
+  const [invoiceSale, setInvoiceSale] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [donationCents, setDonationCents] = useState(0);
   const [customDonation, setCustomDonation] = useState("");
@@ -343,6 +346,7 @@ export function KassaClient({
     const d = await db();
     await d.put("sales", sale);
     setLastSale({ clientId: sale.clientId, totalCents, at: Date.now() });
+    setInvoiceSale(sale.clientId);
     setMessage(`Verkoop geregistreerd: ${euro(totalCents)} ${method === "CASH" ? "contant" : "per kaart"}`);
     reset();
     void flush();
@@ -463,6 +467,7 @@ export function KassaClient({
   useEffect(() => {
     if (pos?.status === "paid" && pos.registered) {
       setMessage(`Pin betaald en geregistreerd: ${euro(pos.amountCents)}`);
+      setInvoiceSale(pos.clientId);
       setLastSale(null); // een betaalde pin maak je niet ongedaan in de kassa (terugbetalen gaat via Mollie)
       reset();
     }
@@ -519,6 +524,15 @@ export function KassaClient({
             Laatste verkopen
           </button>
         )}
+        {screen !== "history" && screen !== "confirm" && !locked && (
+          <Link
+            href="/kassa/factuur"
+            className="flex items-center gap-1 rounded-lg border border-border bg-background px-3 py-1.5 font-semibold shadow-sm"
+          >
+            <FileText aria-hidden className="size-4" />
+            Factuur
+          </Link>
+        )}
         <div className="text-right">
           <p className="font-semibold">{staffName}</p>
           <p className="text-xs text-muted-foreground">
@@ -549,15 +563,25 @@ export function KassaClient({
           {message && (
             <div className="flex shrink-0 items-center justify-between gap-2 rounded-xl bg-green-100 px-3 py-2 text-sm text-green-900">
               <span>{message}</span>
-              {lastSale && Date.now() - lastSale.at < 15 * 60 * 1000 && (
-                <button
-                  type="button"
-                  onClick={undoLast}
-                  className="shrink-0 rounded-lg border border-green-700 px-2 py-1 font-medium"
-                >
-                  Ongedaan maken
-                </button>
-              )}
+              <span className="flex shrink-0 gap-2">
+                {invoiceSale && (
+                  <Link
+                    href={`/kassa/factuur?verkoop=${encodeURIComponent(invoiceSale)}`}
+                    className="rounded-lg border border-green-700 px-2 py-1 font-medium"
+                  >
+                    Factuur
+                  </Link>
+                )}
+                {lastSale && Date.now() - lastSale.at < 15 * 60 * 1000 && (
+                  <button
+                    type="button"
+                    onClick={undoLast}
+                    className="rounded-lg border border-green-700 px-2 py-1 font-medium"
+                  >
+                    Ongedaan maken
+                  </button>
+                )}
+              </span>
             </div>
           )}
           <div className="grid min-h-0 flex-1 auto-rows-[minmax(4rem,1fr)] grid-cols-1 gap-2">
@@ -755,22 +779,24 @@ export function KassaClient({
             <button
               type="button"
               onClick={() => {
-                setMethod("CASH");
+                setMethod("CARD");
                 setScreen("confirm");
               }}
-              className={`${big} min-h-28 bg-emerald-600 text-3xl text-white`}
+              className={`${big} min-h-28 gap-4 bg-sky-600 text-3xl text-white`}
             >
-              Contant
+              <CreditCard aria-hidden className="size-12" strokeWidth={1.75} />
+              Kaart
             </button>
             <button
               type="button"
               onClick={() => {
-                setMethod("CARD");
+                setMethod("CASH");
                 setScreen("confirm");
               }}
-              className={`${big} min-h-28 bg-sky-600 text-3xl text-white`}
+              className={`${big} min-h-28 gap-4 bg-emerald-600 text-3xl text-white`}
             >
-              Kaart
+              <Banknote aria-hidden className="size-12" strokeWidth={1.75} />
+              Contant
             </button>
           </div>
           <button
@@ -1013,6 +1039,15 @@ export function KassaClient({
                         .join(" · ")}
                       {s.voided ? " — ongedaan gemaakt" : ""}
                     </p>
+                    {!s.voided && (
+                      <Link
+                        href={`/kassa/factuur?verkoop=${encodeURIComponent(s.clientId)}`}
+                        className="mt-1 inline-flex items-center gap-1 text-sm font-medium text-primary underline underline-offset-2"
+                      >
+                        <FileText aria-hidden className="size-3.5" />
+                        Factuur
+                      </Link>
+                    )}
                   </li>
                 ))}
                 {shownRecent && shownRecent.length === 0 && shownQueued.length === 0 && (

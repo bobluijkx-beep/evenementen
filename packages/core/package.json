@@ -20,6 +20,7 @@
     "./utils/online-orders": "./src/utils/online-orders.ts",
     "./utils/address": "./src/utils/address.ts",
     "./utils/customer-format": "./src/utils/customer-format.ts",
+    "./invoices/invoice-core": "./src/invoices/invoice-core.ts",
     "./checkout/powdered-sugar": "./src/checkout/powdered-sugar.ts",
     "./pages/event-pages": "./src/pages/event-pages.ts",
     "./pricing/cart": "./src/pricing/cart.ts",

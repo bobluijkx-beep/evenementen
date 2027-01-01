@@ -225,6 +225,7 @@ model Event {
   pages                     EventPage[]
   stallStaff                StallStaff[]
   stallSales                StallSale[]
+  stallInvoices             StallInvoice[]
   cashEntries               CashEntry[]
   stallPosPayments          StallPosPayment[]
   campaignLinks             CampaignLink[]
@@ -937,11 +938,48 @@ model StallSale {
   // kunnen definitief verwijderd worden (bv. testverkopen). Zelfde patroon als Order.isVisible.
   isVisible     Boolean            @default(true)
   items         StallSaleItem[]
+  invoice       StallInvoice?
   createdAt     DateTime           @default(now())
 
   @@index([eventId, soldAt])
   @@index([isVisible])
   @@map("stall_sales")
+}
+
+// Factuur bij een kraamverkoop (kraam-app → Factuur kraambetaling), bv. voor een zakelijke koper. Eén factuur per
+// verkoop, doorlopend genummerd per organisatie en jaar ("F-2027-0001"). De regels en de gegevens van de club worden
+// bij het maken vastgelegd (snapshot), zodat een factuur achteraf nooit verandert.
+model StallInvoice {
+  id              String    @id @default(cuid())
+  organizationId  String
+  eventId         String
+  event           Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  saleId          String    @unique
+  sale            StallSale @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  number          String
+  year            Int
+  seq             Int
+  customerName    String
+  contactName     String?
+  customerAddress String?
+  vatNumber       String?
+  reference       String?
+  email           String?
+  // [{ label, quantity, lineCents, vatRatePercent }]
+  lines           Json
+  totalCents      Int
+  vatCents        Int
+  // Gegevens van de club op het moment van maken (naam, adres, KvK, btw, IBAN, ...).
+  seller          Json
+  issuedAt        DateTime  @default(now())
+  createdBy       String
+  emailedTo       String?
+  emailedAt       DateTime?
+
+  @@unique([organizationId, number])
+  @@unique([organizationId, year, seq])
+  @@index([eventId])
+  @@map("stall_invoices")
 }
 
 model StallSaleItem {
