@@ -23,6 +23,7 @@ export function StorefrontHeader({
   phone,
   ctaLabel,
   ctaLink,
+  offSeason = false,
 }: {
   eventSlug: string;
   eventName: string;
@@ -31,6 +32,8 @@ export function StorefrontHeader({
   phone?: string;
   ctaLabel?: string;
   ctaLink?: string;
+  /** Rustmodus: alleen het logo, geen menu, winkelwagen of knop. */
+  offSeason?: boolean;
 }) {
   const { totalCount } = useCart();
   const href = useEventHref(eventSlug);
@@ -60,79 +63,83 @@ export function StorefrontHeader({
           <span className={logoUrl ? "hidden truncate sm:inline" : "truncate"}>{eventName}</span>
         </Link>
 
-        <nav className="hidden items-center gap-6 text-sm font-medium md:flex">
-          {items.map((item) => (
-            <Link key={`${item.label}-${item.link}`} href={resolve(item.link)} className="hover:text-primary">
-              {item.label}
-            </Link>
-          ))}
-        </nav>
+        {!offSeason && (
+          <nav className="hidden items-center gap-6 text-sm font-medium md:flex">
+            {items.map((item) => (
+              <Link key={`${item.label}-${item.link}`} href={resolve(item.link)} className="hover:text-primary">
+                {item.label}
+              </Link>
+            ))}
+          </nav>
+        )}
 
-        <div className="flex shrink-0 items-center gap-3 text-sm">
-          {phone && (
-            <a
-              href={`tel:${phone.replace(/[^+\d]/g, "")}`}
-              className="hidden items-center gap-2 font-semibold hover:text-primary lg:flex"
-            >
-              <Phone aria-hidden className="size-4" />
-              {phone}
-            </a>
-          )}
-          <Link
-            href={href("/winkelwagen")}
-            className="flex items-center gap-1.5 hover:text-primary"
-            aria-label="Winkelwagen"
-          >
-            <ShoppingBag aria-hidden className="size-5" />
-            <span className="hidden sm:inline">Winkelwagen</span>
-            {totalCount > 0 && (
-              <span className="rounded-full bg-primary px-1.5 text-xs font-semibold text-primary-foreground">
-                {totalCount}
-              </span>
+        {!offSeason && (
+          <div className="flex shrink-0 items-center gap-3 text-sm">
+            {phone && (
+              <a
+                href={`tel:${phone.replace(/[^+\d]/g, "")}`}
+                className="hidden items-center gap-2 font-semibold hover:text-primary lg:flex"
+              >
+                <Phone aria-hidden className="size-4" />
+                {phone}
+              </a>
             )}
-          </Link>
-          {ctaLabel && ctaLink && (
             <Link
-              href={resolve(ctaLink)}
-              className="hidden rounded-xl bg-primary px-4 py-2 font-semibold text-primary-foreground hover:bg-primary/90 sm:inline-flex"
+              href={href("/winkelwagen")}
+              className="flex items-center gap-1.5 hover:text-primary"
+              aria-label="Winkelwagen"
             >
-              {ctaLabel}
+              <ShoppingBag aria-hidden className="size-5" />
+              <span className="hidden sm:inline">Winkelwagen</span>
+              {totalCount > 0 && (
+                <span className="rounded-full bg-primary px-1.5 text-xs font-semibold text-primary-foreground">
+                  {totalCount}
+                </span>
+              )}
             </Link>
-          )}
-          {/* Mobiel menu zonder JavaScript: een uitklapper. */}
-          <details className="relative md:hidden">
-            <summary
-              className="flex cursor-pointer list-none items-center rounded-md p-1 [&::-webkit-details-marker]:hidden"
-              aria-label="Menu"
-            >
-              <Menu aria-hidden className="size-6" />
-            </summary>
-            <div className="absolute right-0 mt-2 flex min-w-48 flex-col gap-1 rounded-xl border border-border bg-popover p-2 text-popover-foreground shadow-xl">
-              {items.map((item) => (
-                <Link
-                  key={`m-${item.label}-${item.link}`}
-                  href={resolve(item.link)}
-                  className="rounded-md px-3 py-2 hover:bg-muted"
-                >
-                  {item.label}
-                </Link>
-              ))}
-              {ctaLabel && ctaLink && (
-                <Link
-                  href={resolve(ctaLink)}
-                  className="rounded-md bg-primary px-3 py-2 font-semibold text-primary-foreground"
-                >
-                  {ctaLabel}
-                </Link>
-              )}
-              {phone && (
-                <a href={`tel:${phone.replace(/[^+\d]/g, "")}`} className="rounded-md px-3 py-2 hover:bg-muted">
-                  {phone}
-                </a>
-              )}
-            </div>
-          </details>
-        </div>
+            {ctaLabel && ctaLink && (
+              <Link
+                href={resolve(ctaLink)}
+                className="hidden rounded-xl bg-primary px-4 py-2 font-semibold text-primary-foreground hover:bg-primary/90 sm:inline-flex"
+              >
+                {ctaLabel}
+              </Link>
+            )}
+            {/* Mobiel menu zonder JavaScript: een uitklapper. */}
+            <details className="relative md:hidden">
+              <summary
+                className="flex cursor-pointer list-none items-center rounded-md p-1 [&::-webkit-details-marker]:hidden"
+                aria-label="Menu"
+              >
+                <Menu aria-hidden className="size-6" />
+              </summary>
+              <div className="absolute right-0 mt-2 flex min-w-48 flex-col gap-1 rounded-xl border border-border bg-popover p-2 text-popover-foreground shadow-xl">
+                {items.map((item) => (
+                  <Link
+                    key={`m-${item.label}-${item.link}`}
+                    href={resolve(item.link)}
+                    className="rounded-md px-3 py-2 hover:bg-muted"
+                  >
+                    {item.label}
+                  </Link>
+                ))}
+                {ctaLabel && ctaLink && (
+                  <Link
+                    href={resolve(ctaLink)}
+                    className="rounded-md bg-primary px-3 py-2 font-semibold text-primary-foreground"
+                  >
+                    {ctaLabel}
+                  </Link>
+                )}
+                {phone && (
+                  <a href={`tel:${phone.replace(/[^+\d]/g, "")}`} className="rounded-md px-3 py-2 hover:bg-muted">
+                    {phone}
+                  </a>
+                )}
+              </div>
+            </details>
+          </div>
+        )}
       </div>
     </header>
   );

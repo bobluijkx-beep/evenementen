@@ -95,6 +95,8 @@ export async function saveSite(_prev: SiteActionState, formData: FormData): Prom
     seoDescription: formData.get("seoDescription"),
     shareDescription: formData.get("shareDescription"),
     seoImageUrl,
+    // Rustmodus heeft een eigen formulier (saveOffSeason): hier ongewijzigd laten.
+    offSeason: readEventSite(event.site).offSeason,
     partner: {
       name: formData.get("partnerName"),
       wordmarkUrl,
@@ -120,6 +122,43 @@ export async function saveSite(_prev: SiteActionState, formData: FormData): Prom
     entityType: "event",
     entityId: eventId,
     metadata: { menu: site.menu.length, usps: site.usps.length, partner: site.partner?.name ?? null },
+  });
+  revalidatePath("/website");
+  return { success: true };
+}
+
+/** Rustmodus (buiten het seizoen) aan/uit en de mededeling op de startpagina. */
+export async function saveOffSeason(_prev: SiteActionState, formData: FormData): Promise<SiteActionState> {
+  const actor = await requireStaffRole(["ADMIN", "EDITOR"]);
+  const eventId = String(formData.get("eventId") ?? "");
+  const found = await prisma.event.findFirst({ where: { id: eventId, organizationId: actor.organizationId } });
+  const [event] = found ? await scopeEventsForActor(actor, [found]) : [];
+  if (!event) return { error: "Evenement niet gevonden." };
+  const current = readEventSite(event.site);
+  const raw = {
+    enabled: formData.get("offSeasonEnabled") === "on",
+    title: formData.get("offSeasonTitle"),
+    text: formData.get("offSeasonText"),
+    linkLabel: formData.get("offSeasonLinkLabel"),
+    linkUrl: formData.get("offSeasonLinkUrl"),
+  };
+  const site = readEventSite({ ...(event.site as object | null), offSeason: raw });
+  const linkUrl = String(raw.linkUrl ?? "").trim();
+  if (linkUrl && !site.offSeason.linkUrl) return { error: "De link moet met https:// beginnen." };
+  if (site.offSeason.linkLabel && !site.offSeason.linkUrl) return { error: "Vul bij de knop ook een link in." };
+  if (site.offSeason.enabled && !site.offSeason.text) return { error: "Vul een mededeling in voor de startpagina." };
+
+  await prisma.event.update({
+    where: { id: eventId },
+    data: { site: { ...(event.site as object | null), offSeason: site.offSeason } as unknown as Prisma.InputJsonValue },
+  });
+  await logAudit({
+    organizationId: actor.organizationId,
+    actorUserId: actor.id,
+    action: "event_off_season_updated",
+    entityType: "event",
+    entityId: eventId,
+    metadata: { enabled: site.offSeason.enabled, was: current.offSeason.enabled },
   });
   revalidatePath("/website");
   return { success: true };

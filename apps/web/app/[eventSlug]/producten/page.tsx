@@ -1,3 +1,4 @@
+import { redirectIfOffSeason } from "@/lib/off-season";
 import { notFound } from "next/navigation";
 import { prisma, listActiveBundlesForEvent, describeTierGroup } from "@lions/core";
 import { getPublicEvent } from "@/lib/get-event";
@@ -17,6 +18,7 @@ export default async function ProductsPage({ params }: { params: Promise<{ event
   const { eventSlug } = await params;
   const event = await getPublicEvent(eventSlug);
   if (!event) notFound();
+  await redirectIfOffSeason(event);
   const basePath = await getEventBasePath(event);
 
   if (event.isCancelled) {

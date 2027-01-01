@@ -21,6 +21,7 @@ interface EventDefaults {
   endsAt: string;
   status: string;
   isVisible: boolean;
+  repeatsYearly: boolean;
   deliveryEnabled: boolean;
   deliveryFee: string;
   deliveryFreeFrom: string;
@@ -51,6 +52,7 @@ export function EditEventForm({ event }: { event: EventDefaults }) {
         <CardTitle>
           {event.name}
           {!event.isVisible && <span className="ml-2 text-sm font-normal text-muted-foreground">(inactief)</span>}
+          <span className="ml-2 text-sm font-normal text-muted-foreground">{event.startsAt.slice(0, 4)}</span>
         </CardTitle>
       </CardHeader>
       <CardContent>

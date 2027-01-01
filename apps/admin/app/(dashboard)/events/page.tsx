@@ -42,6 +42,7 @@ export default async function EventsPage() {
               endsAt: event.endsAt ? toAmsterdamDatetimeLocalValue(event.endsAt) : "",
               status: event.status,
               isVisible: event.isVisible,
+              repeatsYearly: event.repeatsYearly,
               deliveryEnabled: event.deliveryEnabled,
               deliveryFee: event.deliveryFeeCents ? (event.deliveryFeeCents / 100).toFixed(2).replace(".", ",") : "",
               deliveryPostcodes: event.deliveryPostcodes ?? "",

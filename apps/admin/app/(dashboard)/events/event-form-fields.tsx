@@ -21,6 +21,7 @@ export function EventFormFields({
     endsAt: string;
     status: string;
     isVisible: boolean;
+    repeatsYearly: boolean;
     deliveryEnabled: boolean;
     deliveryFee: string;
     deliveryFreeFrom: string;
@@ -55,6 +56,7 @@ export function EventFormFields({
     endsAt: "",
     status: "DRAFT",
     isVisible: true,
+    repeatsYearly: false,
     deliveryEnabled: false,
     deliveryFee: "",
     deliveryFreeFrom: "",
@@ -186,6 +188,17 @@ export function EventFormFields({
             className="h-4 w-4 rounded border-input"
           />
           Actief
+        </label>
+        <label htmlFor="repeatsYearly" className="flex items-center gap-2 text-sm">
+          <input
+            id="repeatsYearly"
+            type="checkbox"
+            name="repeatsYearly"
+            value="true"
+            defaultChecked={d.repeatsYearly}
+            className="h-4 w-4 rounded border-input"
+          />
+          Elk jaar terugkerend (gaat mee bij Instellingen → &quot;Zet volgend jaar klaar&quot;)
         </label>
       </div>
       <div className="flex w-full flex-col gap-1 rounded-lg border border-border p-3">

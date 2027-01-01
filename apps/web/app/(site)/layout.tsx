@@ -48,6 +48,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
               eventName={homeEvent.name}
               logoUrl={logoUrl}
               {...readEventSite(homeEvent.site)}
+              offSeason={readEventSite(homeEvent.site).offSeason.enabled}
             />
             {children}
           </CartProvider>

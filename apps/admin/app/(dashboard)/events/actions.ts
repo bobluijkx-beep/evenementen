@@ -37,6 +37,7 @@ interface ParsedEventForm {
   endsAt: Date | null;
   status: EventStatus;
   isVisible: boolean;
+  repeatsYearly: boolean;
   deliveryEnabled: boolean;
   deliveryFeeCents: number;
   deliveryFreeFromCents: number | null;
@@ -69,6 +70,7 @@ function parseEventForm(formData: FormData): ParsedEventForm | { error: string }
   const endsAtRaw = String(formData.get("endsAt") ?? "");
   const status = String(formData.get("status") ?? "DRAFT") as EventStatus;
   const isVisible = formData.get("isVisible") === "true";
+  const repeatsYearly = formData.get("repeatsYearly") === "true";
   const deliveryEnabled = formData.get("deliveryEnabled") === "true";
   const deliveryFeeCents = parseEuroToCents(String(formData.get("deliveryFee") ?? ""));
   const deliveryFreeFromRaw = String(formData.get("deliveryFreeFrom") ?? "").trim();
@@ -138,6 +140,7 @@ function parseEventForm(formData: FormData): ParsedEventForm | { error: string }
     endsAt: endsAtRaw ? parseAmsterdamDatetimeLocal(endsAtRaw) : null,
     status,
     isVisible,
+    repeatsYearly,
     deliveryEnabled,
     deliveryFeeCents,
     deliveryFreeFromCents,

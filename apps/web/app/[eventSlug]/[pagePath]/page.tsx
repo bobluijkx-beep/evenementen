@@ -1,3 +1,4 @@
+import { redirectIfOffSeason } from "@/lib/off-season";
 import { notFound } from "next/navigation";
 import { prisma, normalizePagePath } from "@lions/core";
 import { getPublicEvent } from "@/lib/get-event";
@@ -29,6 +30,7 @@ export default async function EventCustomPage({
   if (normalizePagePath(pagePath) !== pagePath) notFound();
   const event = await getPublicEvent(eventSlug);
   if (!event) notFound();
+  await redirectIfOffSeason(event);
   const basePath = await getEventBasePath(event);
 
   const built = await renderEventPage({

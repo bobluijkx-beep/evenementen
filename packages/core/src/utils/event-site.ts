@@ -26,6 +26,25 @@ export interface EventPartner {
   footerText: string;
 }
 
+/** Rustmodus (buiten het seizoen): de site toont alleen een startpagina met een mededeling; alle andere pagina's
+ * (producten, winkelwagen, contact, eigen pagina's) gaan naar die startpagina en online bestellen kan niet. */
+export interface EventOffSeason {
+  enabled: boolean;
+  title: string;
+  /** Lopende tekst; een lege regel begint een nieuwe alinea. */
+  text: string;
+  linkLabel: string;
+  linkUrl: string;
+}
+
+export const DEFAULT_OFF_SEASON: EventOffSeason = {
+  enabled: false,
+  title: "Tot december!",
+  text: "",
+  linkLabel: "",
+  linkUrl: "",
+};
+
 export interface EventSite {
   /** Menu in de kopbalk; leeg = standaard (Producten, Contact). De winkelwagen staat er altijd. */
   menu: SiteLink[];
@@ -48,6 +67,7 @@ export interface EventSite {
   shareDescription: string;
   /** Afbeelding bij gedeelde links en in Google (los van de sfeerfoto in e-mails/PDF's); leeg = sfeerfoto/logo. */
   seoImageUrl: string;
+  offSeason: EventOffSeason;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -82,6 +102,18 @@ function readPartner(value: unknown): EventPartner | null {
   };
 }
 
+function readOffSeason(value: unknown): EventOffSeason {
+  if (!isRecord(value)) return { ...DEFAULT_OFF_SEASON };
+  const linkUrl = str(value.linkUrl);
+  return {
+    enabled: value.enabled === true,
+    title: str(value.title).slice(0, 120) || DEFAULT_OFF_SEASON.title,
+    text: typeof value.text === "string" ? value.text.trim().slice(0, 4000) : "",
+    linkLabel: str(value.linkLabel).slice(0, 80),
+    linkUrl: /^(https?:\/\/|mailto:)/.test(linkUrl) ? linkUrl.slice(0, 500) : "",
+  };
+}
+
 export function readEventSite(site: unknown): EventSite {
   const raw = isRecord(site) ? site : {};
   return {
@@ -98,6 +130,7 @@ export function readEventSite(site: unknown): EventSite {
     seoDescription: str(raw.seoDescription).slice(0, 320),
     shareDescription: str(raw.shareDescription).slice(0, 200),
     seoImageUrl: /^https:\/\//.test(str(raw.seoImageUrl)) ? str(raw.seoImageUrl).slice(0, 500) : "",
+    offSeason: readOffSeason(raw.offSeason),
   };
 }
 

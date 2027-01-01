@@ -39,6 +39,7 @@ export default async function EventLayout({
   const tierGroups = await getTierGroupConfigs(event.id);
   const basePath = await getEventBasePath(event);
   const site = readEventSite(event.site);
+  const offSeason = site.offSeason.enabled;
 
   // Bij "donker thema" hergebruiken we bewust de bestaande .dark-klasse uit
   // packages/ui/src/theme.css i.p.v. losse tokens te overschrijven — die klasse geeft al
@@ -70,6 +71,7 @@ export default async function EventLayout({
               phone={site.phone}
               ctaLabel={site.ctaLabel}
               ctaLink={site.ctaLink}
+              offSeason={offSeason}
             />
             {/* Vaste destructive-rood (net als de badge-blok, page-block-view.tsx) i.p.v. de
               per event overschrijfbare primary/accent: moet op elk thema opvallen. */}
@@ -79,7 +81,7 @@ export default async function EventLayout({
               </div>
             )}
             {/* Online bestellen gesloten (bericht) of nog open met aftelklok — admin → Evenementen. */}
-            {!event.isCancelled && (
+            {!event.isCancelled && !offSeason && (
               <OnlineOrdersNotice
                 closeAt={event.onlineOrdersCloseAt?.toISOString() ?? null}
                 closed={isOnlineOrderingClosed(event)}

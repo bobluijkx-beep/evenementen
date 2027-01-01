@@ -11,6 +11,9 @@ import {
   setEventFixedCosts,
   prisma,
   logAudit,
+  setWorkingYear,
+  prepareNextYear,
+  loadEventYearInfo,
   type MollieMode,
 } from "@lions/core";
 import { requireStaffRole } from "@/lib/require-role";
@@ -206,5 +209,35 @@ export async function updateDashboardCosts(
   });
   revalidatePath("/settings");
   revalidatePath("/");
+  return { success: true };
+}
+
+/** Werkjaar kiezen: de evenementen van dat jaar actief in de admin, de andere jaren archief. */
+export async function changeWorkingYear(_prev: SettingsFormState, formData: FormData): Promise<SettingsFormState> {
+  const actor = await requireStaffRole(["ADMIN"]);
+  const year = Number(formData.get("year"));
+  if (!Number.isInteger(year)) return { error: "Kies een jaar." };
+  try {
+    await setWorkingYear(actor.organizationId, year, actor.id);
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "Wisselen van werkjaar mislukt." };
+  }
+  revalidatePath("/", "layout");
+  return { success: true };
+}
+
+/** "Zet <jaar> klaar": de jaarlijkse evenementen naar volgend jaar kopiëren; dat jaar wordt het werkjaar. */
+export async function prepareNextYearAction(_prev: SettingsFormState, formData: FormData): Promise<SettingsFormState> {
+  const actor = await requireStaffRole(["ADMIN"]);
+  const info = await loadEventYearInfo(actor.organizationId);
+  if (String(info.nextYear) !== String(formData.get("year"))) {
+    return { error: "De pagina is verouderd; laad hem opnieuw." };
+  }
+  try {
+    await prepareNextYear(actor.organizationId, actor.id);
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "Klaarzetten mislukt." };
+  }
+  revalidatePath("/", "layout");
   return { success: true };
 }

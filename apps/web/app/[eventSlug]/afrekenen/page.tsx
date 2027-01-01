@@ -1,3 +1,4 @@
+import { redirectIfOffSeason } from "@/lib/off-season";
 import { notFound } from "next/navigation";
 import { readEventSite } from "@lions/core/utils/event-site";
 import { isOnlineOrderingClosed, onlineOrdersClosedMessage } from "@lions/core/utils/online-orders";
@@ -21,6 +22,7 @@ export default async function CheckoutPage({
 
   const event = await getPublicEvent(eventSlug);
   if (!event) notFound();
+  await redirectIfOffSeason(event);
 
   // Aanvullende secties uit de paginabouwer ("Afrekenen — secties onderaan").
   const basePath = await getEventBasePath(event);

@@ -10,6 +10,7 @@ import {
   OnlineOrdersClosedError,
 } from "./errors";
 import { isOnlineOrderingClosed } from "../utils/online-orders";
+import { readEventSite } from "../utils/event-site";
 import { deliveryFeeFor, isPostcodeInDeliveryArea } from "../utils/address";
 import { isValidDonationAmountCents } from "./donation";
 import { scheduleOrderExpiry } from "./qstash";
@@ -98,6 +99,8 @@ export async function createOrder(params: {
 
   const event = await prisma.event.findUniqueOrThrow({ where: { id: params.eventId } });
   if (event.isCancelled) throw new EventCancelledError();
+  // Rustmodus (buiten het seizoen, admin → Website): helemaal niet online bestellen, ook niet doneren.
+  if (readEventSite(event.site).offSeason.enabled) throw new OnlineOrdersClosedError();
   // Na de sluitingstijd van online bestellen kan alleen nog gedoneerd worden (zie de controle op
   // productsoort in de transactie hieronder); combi's bevatten altijd producten.
   const ordersClosed = isOnlineOrderingClosed(event);

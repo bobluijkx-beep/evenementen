@@ -1,3 +1,4 @@
+import { redirectIfOffSeason } from "@/lib/off-season";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ContactFormSection, TextBlockSection } from "@lions/ui/page-builder";
@@ -24,6 +25,7 @@ export default async function EventContactPage({
   const { eventSlug } = await params;
   const event = await getPublicEvent(eventSlug);
   if (!event) notFound();
+  await redirectIfOffSeason(event);
   const basePath = await getEventBasePath(event);
   const currentPath = eventHref(basePath, "/contact");
   const contactStatus = contactStatusFrom(await searchParams);

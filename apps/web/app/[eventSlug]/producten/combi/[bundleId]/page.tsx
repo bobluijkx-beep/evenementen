@@ -1,3 +1,4 @@
+import { redirectIfOffSeason } from "@/lib/off-season";
 import { notFound } from "next/navigation";
 import { getActiveBundle, isOnlineOrderingClosed, onlineOrdersClosedMessage } from "@lions/core";
 import { Badge } from "@lions/ui";
@@ -13,6 +14,7 @@ export default async function BundleDetailPage({
   const { eventSlug, bundleId } = await params;
   const event = await getPublicEvent(eventSlug);
   if (!event) notFound();
+  await redirectIfOffSeason(event);
 
   const bundle = await getActiveBundle(bundleId, event.id);
   if (!bundle) notFound();

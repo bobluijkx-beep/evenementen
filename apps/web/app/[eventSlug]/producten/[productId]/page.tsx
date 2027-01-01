@@ -1,3 +1,4 @@
+import { redirectIfOffSeason } from "@/lib/off-season";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Check, Info } from "lucide-react";
@@ -29,6 +30,7 @@ export default async function ProductDetailPage({
   const { eventSlug, productId } = await params;
   const event = await getPublicEvent(eventSlug);
   if (!event) notFound();
+  await redirectIfOffSeason(event);
   const basePath = await getEventBasePath(event);
   const site = readEventSite(event.site);
 

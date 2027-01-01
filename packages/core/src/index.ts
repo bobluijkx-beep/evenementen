@@ -91,3 +91,5 @@ export * from "./delivery/boxes";
 export * from "./forecast/timeline";
 export * from "./pickup-slots/slots";
 export * from "./pickup-slots/service";
+export * from "./events/next-year";
+export * from "./events/next-year-shift";

@@ -204,6 +204,11 @@ model Event {
   showOrderCountdown        Boolean               @default(true)
   // Aftelklok pas tonen vanaf dit moment (null = meteen zodra er een sluitingstijd is).
   orderCountdownStartsAt    DateTime?
+  // Elk jaar terugkerend: admin → Instellingen → "Zet <jaar> klaar" kopieert dit evenement (producten,
+  // website, e-mails, verkopers, instellingen) naar het volgende jaar. Bv. de oliebollenverkoop, niet het feest.
+  repeatsYearly             Boolean               @default(false)
+  // Het evenement van vorig jaar waar dit evenement een kopie van is ("Zet <jaar> klaar"); null = zelf aangemaakt.
+  previousEventId           String?
   // Uiterste reactiedatum voor kopers van een geannuleerd event: alleen informatief (keuzepagina,
   // {{deadline}} in de keuzemail) — er wordt niets automatisch op uitgevoerd, de admin start
   // de terugbetaling van niet-reageerders zelf.
@@ -234,6 +239,7 @@ model Event {
   updatedAt                 DateTime              @updatedAt
 
   @@index([organizationId])
+  @@index([previousEventId])
   @@map("events")
 }
 

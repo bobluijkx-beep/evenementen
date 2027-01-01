@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
-import { prisma, getAvailableTicketCount } from "@lions/core";
+import { prisma, getAvailableTicketCount, readEventSite } from "@lions/core";
 import { PageBlocksList, HeroFrame, buttonVariants } from "@lions/ui";
 import { contactStatusFrom, renderEventPage } from "@/lib/event-page";
 import { getPublicEvent } from "@/lib/get-event";
@@ -10,6 +10,7 @@ import { eventHref, getEventBasePath } from "@/lib/event-path";
 import { UnsubscribeSuccessDialog } from "./unsubscribe-success-dialog";
 import { OrderConfirmationDialog } from "./order-confirmation-dialog";
 import { SongRequestSuccessDialog } from "./song-request-success-dialog";
+import { OffSeasonHome } from "./off-season-home";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
@@ -34,6 +35,9 @@ export default async function EventPage({
   const event = await getPublicEvent(eventSlug);
   if (!event) notFound();
   const basePath = await getEventBasePath(event);
+  // Rustmodus (admin → Website): alleen een mededeling, de paginabouwer-pagina blijft bewaard voor het seizoen.
+  const { offSeason } = readEventSite(event.site);
+  if (offSeason.enabled) return <OffSeasonHome offSeason={offSeason} />;
   // Gegevens voor Google (datum, plaats, organisator); "<" geëscaped zodat tekst de script-tag niet kan sluiten.
   const jsonLd = (
     <script

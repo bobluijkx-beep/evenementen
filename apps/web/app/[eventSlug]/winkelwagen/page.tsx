@@ -1,3 +1,4 @@
+import { redirectIfOffSeason } from "@/lib/off-season";
 import {
   prisma,
   getCartReminderText,
@@ -20,6 +21,7 @@ export default async function CartPage({ params }: { params: Promise<{ eventSlug
   // feestartikelen): heeft dit event überhaupt actieve feestartikelen om te tonen?
   // Geen notFound() hier — layout.tsx doet die check al voor de hele [eventSlug]-tak.
   const event = await getPublicEvent(eventSlug);
+  if (event) await redirectIfOffSeason(event);
   const [hasMerchandise, reminderText, donationProduct] = await Promise.all([
     event
       ? prisma.product.count({ where: { eventId: event.id, kind: "MERCHANDISE", isActive: true } }).then((n) => n > 0)
