@@ -8,7 +8,12 @@ import {
   InvalidDonationAmountError,
   MinimumOrderError,
   OnlineOrdersClosedError,
+  PickupSlotUnavailableError,
 } from "./errors";
+import { countsForPowderedSugar, powderedSugarBagsFor } from "./powdered-sugar";
+import { loadPowderedSugarConfig } from "./powdered-sugar-settings";
+import { loadPickupSlotConfig, takenSlotCounts } from "../pickup-slots/service";
+import { bookableSlots } from "../pickup-slots/slots";
 import { isOnlineOrderingClosed } from "../utils/online-orders";
 import { readEventSite } from "../utils/event-site";
 import { deliveryFeeFor, isPostcodeInDeliveryArea } from "../utils/address";
@@ -87,6 +92,10 @@ export async function createOrder(params: {
   campaignLinkId?: string;
   /** Website waar de koper vandaan kwam (lions_src-cookie, publieke input): alleen een geldige hostnaam. */
   referrerHost?: string;
+  /** Koper vinkte poedersuiker aan (admin → Instellingen → Poedersuiker); aantal en prijs bepaalt de server. */
+  powderedSugar?: boolean;
+  /** Gekozen afhaaltijdslot (ISO-begintijd); verplicht bij afhalen als de tijdslots aanstaan. */
+  pickupSlotStart?: string | null;
 }): Promise<{ orderId: string; checkoutUrl: string }> {
   const bundleItems = params.bundleItems ?? [];
   if (
@@ -109,6 +118,11 @@ export async function createOrder(params: {
   if (params.delivery && !isPostcodeInDeliveryArea(params.delivery.postcode, event.deliveryPostcodes)) {
     throw new DeliveryAreaError();
   }
+
+  const [sugarConfig, slotConfig] = await Promise.all([
+    params.powderedSugar ? loadPowderedSugarConfig(event) : null,
+    loadPickupSlotConfig(event),
+  ]);
 
   const mailingCampaignId = params.mailingCampaignId
     ? (await prisma.emailCampaign.findUnique({ where: { id: params.mailingCampaignId }, select: { id: true } }))?.id
@@ -187,8 +201,9 @@ export async function createOrder(params: {
         isActive: boolean;
         availableOnline: boolean;
         priceTierGroupId: string | null;
+        name: string;
       }[]
-    >`SELECT id, kind, "priceCents", currency, "totalStock", "reservedStock", "soldStock", "isActive", "availableOnline", "priceTierGroupId"
+    >`SELECT id, kind, name, "priceCents", currency, "totalStock", "reservedStock", "soldStock", "isActive", "availableOnline", "priceTierGroupId"
       FROM "products" WHERE id = ANY(${productIds}) ORDER BY id FOR UPDATE`;
 
     const byId = new Map(lockedProducts.map((product) => [product.id, product]));
@@ -317,6 +332,31 @@ export async function createOrder(params: {
     const deliveryFeeCents = delivery ? deliveryFeeFor(productsCents, event) : 0;
     totalCents += deliveryFeeCents;
 
+    // Poedersuiker: 1 zakje per x oliebollen (ook uit combi's), tegen de ingestelde prijs (0 = gratis).
+    const powderedSugarBags =
+      sugarConfig && !donationOnly
+        ? powderedSugarBagsFor(
+            sugarConfig,
+            resolvedLines
+              .filter((line) => countsForPowderedSugar(sugarConfig, byId.get(line.productId)!))
+              .reduce((sum, line) => sum + line.quantity, 0),
+          )
+        : 0;
+    const powderedSugarCents = powderedSugarBags * (sugarConfig?.priceCents ?? 0);
+    totalCents += powderedSugarCents;
+
+    // Afhaaltijdslot: bij afhalen verplicht zodra de tijdslots aanstaan, en alleen als er nog plek is. Het
+    // transactie-slot per evenement voorkomt dat twee gelijktijdige bestellingen samen over het quotum gaan.
+    let pickupSlot: Date | null = null;
+    if (!delivery && !donationOnly && slotConfig.enabled) {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"pickup-slot:" + params.eventId}))`;
+      const wanted = params.pickupSlotStart ? new Date(params.pickupSlotStart).getTime() : NaN;
+      const open = bookableSlots(slotConfig, await takenSlotCounts(tx, params.eventId));
+      const slot = open.find((s) => new Date(s.start).getTime() === wanted);
+      if (!slot) throw new PickupSlotUnavailableError();
+      pickupSlot = new Date(slot.start);
+    }
+
     for (const line of resolvedLines) {
       await tx.product.update({
         where: { id: line.productId },
@@ -337,6 +377,8 @@ export async function createOrder(params: {
         deliveryPostcode: delivery?.postcode ?? null,
         deliveryCity: delivery?.city ?? null,
         deliveryFeeCents,
+        powderedSugarBags,
+        powderedSugarCents,
         totalCents,
         currency,
         mailingCampaignId,
@@ -351,6 +393,9 @@ export async function createOrder(params: {
             bundleId: line.bundleId ?? null,
           })),
         },
+        ...(pickupSlot
+          ? { pickupSlot: { create: { eventId: params.eventId, slotStart: pickupSlot, source: "klant" } } }
+          : {}),
       },
     });
 

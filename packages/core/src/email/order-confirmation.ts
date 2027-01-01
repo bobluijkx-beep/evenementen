@@ -21,6 +21,7 @@ import { summarizeOrderLines } from "../orders/line-summary";
 import { formatAddressLines } from "../utils/address";
 import { pickupSlotForOrder, loadPickupSlotConfig } from "../pickup-slots/service";
 import { slotLabel } from "../pickup-slots/slots";
+import { POWDERED_SUGAR_LABEL } from "../checkout/powdered-sugar";
 
 export type OrderWithRelations = {
   id: string;
@@ -34,6 +35,8 @@ export type OrderWithRelations = {
   deliveryPostcode: string | null;
   deliveryCity: string | null;
   deliveryFeeCents: number;
+  powderedSugarBags: number;
+  powderedSugarCents: number;
   eventId: string;
   totalCents: number;
   event: {
@@ -123,6 +126,14 @@ function orderLinesTableHtml(order: OrderWithRelations): string {
       `<tr>${emptyCell}` +
         `<td style="padding:4px 12px 4px 0;vertical-align:middle;">${escapeHtml(d.label)}</td>` +
         `<td style="padding:4px 0;vertical-align:middle;text-align:right;white-space:nowrap;">−${euro(d.cents)}</td>` +
+        `</tr>`,
+    );
+  }
+  if (order.powderedSugarBags > 0) {
+    rows.push(
+      `<tr>${emptyCell}` +
+        `<td style="padding:4px 12px 4px 0;vertical-align:middle;">${order.powderedSugarBags}x ${POWDERED_SUGAR_LABEL}</td>` +
+        `<td style="padding:4px 0;vertical-align:middle;text-align:right;white-space:nowrap;">${order.powderedSugarCents > 0 ? euro(order.powderedSugarCents) : "gratis"}</td>` +
         `</tr>`,
     );
   }
@@ -390,9 +401,21 @@ export async function sendOrderConfirmationEmail(orderId: string): Promise<void>
         orderId: order.id,
         buyerName: order.buyerName,
         orderedAt: order.createdAt,
-        lines: summary.rows
-          .filter((r) => r.kind !== "DONATION")
-          .map((r) => ({ name: r.name, quantity: r.quantity, cents: r.displayCents })),
+        lines: [
+          ...summary.rows
+            .filter((r) => r.kind !== "DONATION")
+            .map((r) => ({ name: r.name, quantity: r.quantity, cents: r.displayCents })),
+          ...(order.powderedSugarBags > 0
+            ? [
+                {
+                  name: POWDERED_SUGAR_LABEL,
+                  quantity: order.powderedSugarBags,
+                  cents: order.powderedSugarCents,
+                  free: order.powderedSugarCents === 0,
+                },
+              ]
+            : []),
+        ],
         discountLines: summary.discounts,
         totalCents: order.totalCents,
         pickupInfo: readEventSite(order.event.site).pickupInfo,

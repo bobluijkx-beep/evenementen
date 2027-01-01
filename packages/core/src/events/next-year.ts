@@ -30,6 +30,7 @@ const COPIED_EVENT_SETTINGS = [
   "print_packing_options",
   "forecast_weather",
   "fixed_costs",
+  "powdered_sugar",
 ];
 
 const DEFAULT_OFF_SEASON_TEXT =

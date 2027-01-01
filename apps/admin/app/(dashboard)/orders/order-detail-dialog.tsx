@@ -243,6 +243,14 @@ export function OrderDetailDialog({ orderId }: { orderId: string }) {
                     <span className="text-muted-foreground">−{fmtEuro(d.cents)}</span>
                   </li>
                 ))}
+                {detail.powderedSugarBags > 0 && (
+                  <li className="flex items-center justify-between">
+                    <span>{detail.powderedSugarBags}x Zakje poedersuiker</span>
+                    <span className="text-muted-foreground">
+                      {detail.powderedSugarCents > 0 ? fmtEuro(detail.powderedSugarCents) : "gratis"}
+                    </span>
+                  </li>
+                )}
                 {detail.isDelivery && (
                   <li className="flex items-center justify-between">
                     <span>Bezorgkosten</span>

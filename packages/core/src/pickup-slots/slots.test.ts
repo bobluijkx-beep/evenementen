@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_PICKUP_SLOT_CONFIG, assignSlots, slotLabel, slotStarts, type PickupSlotConfig } from "./slots";
+import {
+  DEFAULT_PICKUP_SLOT_CONFIG,
+  assignSlots,
+  bookableSlots,
+  slotLabel,
+  slotStarts,
+  type PickupSlotConfig,
+} from "./slots";
 
 const config: PickupSlotConfig = { ...DEFAULT_PICKUP_SLOT_CONFIG, enabled: true, date: "2026-12-31", capacity: 3 };
 const order = (n: number, iso = `2026-12-2${Math.min(n, 8)}T08:00:0${n % 10}Z`) => ({
@@ -60,5 +67,37 @@ describe("afhaal-tijdslots", () => {
   it("geen geldige datum: geen slots", () => {
     expect(slotStarts({ ...config, date: "" })).toEqual([]);
     expect(assignSlots({ config: { ...config, date: "" }, orders: [order(1)], existing: new Map() }).size).toBe(0);
+  });
+});
+
+describe("bookableSlots (klant kiest bij afrekenen)", () => {
+  const config = {
+    ...DEFAULT_PICKUP_SLOT_CONFIG,
+    enabled: true,
+    date: "2027-12-31",
+    start: "10:00",
+    end: "12:00",
+    minutes: 30,
+    capacity: 2,
+  };
+  const at = (hm: string) => new Date(`2027-12-31T${hm}:00+01:00`);
+
+  it("volle slots en afgelopen slots worden niet aangeboden", () => {
+    const taken = new Map([
+      [at("10:00").getTime(), 2],
+      [at("10:30").getTime(), 1],
+    ]);
+    const open = bookableSlots(config, taken, at("08:00"));
+    expect(open.map((s) => [s.label, s.remaining])).toEqual([
+      ["10:30–11:00", 1],
+      ["11:00–11:30", 2],
+      ["11:30–12:00", 2],
+    ]);
+    // Om 11:05 is het slot van 10:30 voorbij; dat van 11:00 loopt nog.
+    expect(bookableSlots(config, taken, at("11:05")).map((s) => s.label)).toEqual(["11:00–11:30", "11:30–12:00"]);
+  });
+
+  it("uit = niets te kiezen", () => {
+    expect(bookableSlots({ ...config, enabled: false }, new Map(), at("08:00"))).toEqual([]);
   });
 });

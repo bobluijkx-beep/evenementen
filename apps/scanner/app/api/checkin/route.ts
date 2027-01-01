@@ -141,6 +141,8 @@ async function handlePickup(actor: ScannerActor, qrToken: string) {
     if (item.product.kind === "DONATION") continue;
     items.set(item.product.name, (items.get(item.product.name) ?? 0) + item.quantity);
   }
+  // Poedersuiker staat als gewone regel in de lijst, zodat het afhaalteam het niet vergeet.
+  if (order && order.powderedSugarBags > 0) items.set("Zakje poedersuiker", order.powderedSugarBags);
   return NextResponse.json({
     status: result.status,
     pickup: order

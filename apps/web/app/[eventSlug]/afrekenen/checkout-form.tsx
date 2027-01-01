@@ -9,6 +9,20 @@ import { deliveryFeeFor, isPostcodeInDeliveryArea, normalizePostcode } from "@li
 import { lookupAddress, startCheckout } from "../actions";
 import { ClosedMessage } from "../closed-message";
 
+export interface CheckoutPowderedSugar {
+  perUnits: number;
+  priceCents: number;
+  /** Winkelwagenregel (product-id of bundle-<id>) → meetellende stuks per 1 besteld. */
+  units: Record<string, number>;
+}
+
+export interface CheckoutPickupSlots {
+  /** "donderdag 31 december" */
+  dayLabel: string;
+  /** Alleen slots met nog plek. */
+  slots: { start: string; label: string; remaining: number }[];
+}
+
 const euro = (cents: number) => `€${(cents / 100).toFixed(2).replace(".", ",")}`;
 
 export function CheckoutForm({
@@ -22,6 +36,8 @@ export function CheckoutForm({
   deliveryPostcodes = "",
   closedMessage = null,
   minOrderCents = null,
+  powderedSugar = null,
+  pickupSlots = null,
 }: {
   eventId: string;
   eventSlug: string;
@@ -40,6 +56,10 @@ export function CheckoutForm({
   closedMessage?: string | null;
   /** Minimaal bestelbedrag (producten, zonder donaties en bezorgkosten); null = geen. */
   minOrderCents?: number | null;
+  /** Poedersuiker aanbieden (admin → Instellingen); null = uit. */
+  powderedSugar?: CheckoutPowderedSugar | null;
+  /** Tijdslots voor afhalen (admin → Tijdslots); null = uit. */
+  pickupSlots?: CheckoutPickupSlots | null;
 }) {
   const { items, totalCents, tierSummaries } = useCart();
   const href = useEventHref(eventSlug);
@@ -60,6 +80,21 @@ export function CheckoutForm({
   const feeCents = delivery ? deliveryFeeFor(productsCents, feeSettings) : 0;
   const freeFromApplies = deliveryFeeCents > 0 && deliveryFreeFromCents != null;
   const missingForFree = freeFromApplies ? Math.max(0, deliveryFreeFromCents! - productsCents) : 0;
+
+  // Poedersuiker: 1 zakje per x oliebollen (naar boven afgerond); de server rekent dit bij het bestellen na.
+  const [wantsSugar, setWantsSugar] = useState(false);
+  const sugarUnits = powderedSugar
+    ? items.reduce((sum, item) => sum + (powderedSugar.units[item.productId] ?? 0) * item.quantity, 0)
+    : 0;
+  const sugarBags = powderedSugar && sugarUnits > 0 ? Math.ceil(sugarUnits / powderedSugar.perUnits) : 0;
+  const sugarCents = wantsSugar ? sugarBags * (powderedSugar?.priceCents ?? 0) : 0;
+
+  // Afhaaltijdslot: bij afhalen kiest de klant zelf; volle slots komen niet in de lijst.
+  const pickup = !donationOnly && !delivery;
+  const slotsShown = pickup && !!pickupSlots;
+  const [slot, setSlot] = useState("");
+  const noSlotsLeft = slotsShown && pickupSlots!.slots.length === 0;
+  const slotMissing = slotsShown && !pickupSlots!.slots.some((s) => s.start === slot);
 
   if (items.length === 0) {
     return (
@@ -166,6 +201,78 @@ export function CheckoutForm({
             </Card>
           )}
 
+          {slotsShown && (
+            <Card>
+              <CardContent className="flex flex-col gap-3">
+                <h2 className="font-heading text-base font-medium">Kies een afhaaltijd</h2>
+                {noSlotsLeft ? (
+                  <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
+                    Alle afhaaltijden zijn vol.{deliveryEnabled ? " Kies voor thuisbezorgen." : ""}
+                  </p>
+                ) : (
+                  <>
+                    <p className="text-sm text-muted-foreground">
+                      Afhalen op <span className="font-medium text-foreground">{pickupSlots!.dayLabel}</span>. Kies het
+                      tijdvak waarin je de bestelling ophaalt.
+                    </p>
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                      {pickupSlots!.slots.map((s) => (
+                        <label
+                          key={s.start}
+                          className={`flex cursor-pointer flex-col items-center rounded-xl border px-2 py-2 text-sm transition ${
+                            slot === s.start ? "border-primary bg-primary/10" : "border-border"
+                          }`}
+                        >
+                          <input
+                            type="radio"
+                            name="pickupSlot"
+                            value={s.start}
+                            checked={slot === s.start}
+                            onChange={() => setSlot(s.start)}
+                            required
+                            className="sr-only"
+                          />
+                          <span className="font-medium tabular-nums">{s.label}</span>
+                          {s.remaining <= 3 && (
+                            <span className="text-xs text-muted-foreground">
+                              nog {s.remaining} {s.remaining === 1 ? "plek" : "plekken"}
+                            </span>
+                          )}
+                        </label>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </CardContent>
+            </Card>
+          )}
+
+          {powderedSugar && sugarBags > 0 && (
+            <Card>
+              <CardContent>
+                <label className="flex cursor-pointer items-start gap-3 text-sm">
+                  <input
+                    type="checkbox"
+                    name="powderedSugar"
+                    checked={wantsSugar}
+                    onChange={(e) => setWantsSugar(e.target.checked)}
+                    className="mt-0.5 size-4 shrink-0 accent-[var(--primary)]"
+                  />
+                  <span>
+                    <span className="block font-medium">
+                      Poedersuiker erbij ({sugarBags} {sugarBags === 1 ? "zakje" : "zakjes"},{" "}
+                      {powderedSugar.priceCents === 0 ? "gratis" : euro(sugarBags * powderedSugar.priceCents)})
+                    </span>
+                    <span className="block text-muted-foreground">
+                      1 zakje per {powderedSugar.perUnits} oliebollen
+                      {powderedSugar.priceCents > 0 ? `, ${euro(powderedSugar.priceCents)} per zakje` : ""}.
+                    </span>
+                  </span>
+                </label>
+              </CardContent>
+            </Card>
+          )}
+
           <Card>
             <CardContent className="flex flex-col gap-2">
               <h2 className="font-heading text-base font-medium">Overzicht</h2>
@@ -195,9 +302,23 @@ export function CheckoutForm({
                   Bestel nog voor {euro(missingForFree)} en we bezorgen gratis.
                 </p>
               )}
+              {wantsSugar && sugarBags > 0 && (
+                <div className="flex items-center justify-between text-sm">
+                  <span>{sugarBags}x Zakje poedersuiker</span>
+                  <span>{sugarCents > 0 ? `€${(sugarCents / 100).toFixed(2)}` : "gratis"}</span>
+                </div>
+              )}
+              {slotsShown && !slotMissing && (
+                <div className="flex items-center justify-between text-sm">
+                  <span>Afhalen</span>
+                  <span>
+                    {pickupSlots!.dayLabel}, {pickupSlots!.slots.find((s) => s.start === slot)?.label}
+                  </span>
+                </div>
+              )}
               <div className="mt-2 flex items-center justify-between border-t border-border pt-2 text-sm font-medium">
                 <span>Totaal</span>
-                <span>€{((totalCents + feeCents) / 100).toFixed(2)}</span>
+                <span>€{((totalCents + feeCents + sugarCents) / 100).toFixed(2)}</span>
               </div>
             </CardContent>
           </Card>
@@ -240,6 +361,11 @@ export function CheckoutForm({
                 Pas jouw winkelwagen aan
               </Link>
               .
+            </p>
+          )}
+          {error === "slot" && (
+            <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
+              Het gekozen afhaaltijdslot is inmiddels vol. Kies een ander tijdslot.
             </p>
           )}
           {error === "unknown" && (
@@ -295,7 +421,10 @@ export function CheckoutForm({
               leesbare lichte-op-lichte combinatie opleverde. primary/primary-foreground is
               wél altijd als bij elkaar passend paar ontworpen (zie de toelichting in
               layout.tsx over donkere thema's). */}
-          <Button type="submit" size="lg" disabled={outsideArea || belowMinimum}>
+          {slotsShown && slotMissing && !noSlotsLeft && (
+            <p className="text-center text-sm text-muted-foreground">Kies eerst een afhaaltijd.</p>
+          )}
+          <Button type="submit" size="lg" disabled={outsideArea || belowMinimum || (slotsShown && slotMissing)}>
             {donationOnly ? "Doneren met iDeal" : "Afrekenen met iDeal"}
           </Button>
           {/* eslint-disable-next-line @next/next/no-img-element */}

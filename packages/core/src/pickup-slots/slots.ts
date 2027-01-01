@@ -96,3 +96,29 @@ export function assignSlots(params: {
   }
   return result;
 }
+
+export interface SlotAvailability {
+  /** ISO-tijdstip van het begin van het slot. */
+  start: string;
+  /** "10:30–11:00" */
+  label: string;
+  /** Nog vrije plekken (0 = vol). */
+  remaining: number;
+}
+
+/** Slots die een klant bij het afrekenen nog kan kiezen: niet vol en nog niet afgelopen. `taken`: slotStart (ms) → aantal. */
+export function bookableSlots(
+  config: PickupSlotConfig,
+  taken: Map<number, number>,
+  now: Date = new Date(),
+): SlotAvailability[] {
+  if (!config.enabled) return [];
+  return slotStarts(config)
+    .filter((s) => s.getTime() + config.minutes * 60_000 > now.getTime())
+    .map((s) => ({
+      start: s.toISOString(),
+      label: slotLabel(s, config.minutes),
+      remaining: Math.max(0, config.capacity - (taken.get(s.getTime()) ?? 0)),
+    }))
+    .filter((s) => s.remaining > 0);
+}

@@ -101,6 +101,15 @@ export default async function PackingSlipsPage({
                     <td className="py-2">{i.name}</td>
                   </tr>
                 ))}
+                {o.powderedSugarBags > 0 && (
+                  <tr className="border-b">
+                    <td className="py-2">
+                      <span className="inline-block size-6 border-2 border-neutral-700" />
+                    </td>
+                    <td className="py-2 pr-4 text-right text-2xl font-bold tabular-nums">{o.powderedSugarBags}</td>
+                    <td className="py-2 text-lg">Zakje poedersuiker</td>
+                  </tr>
+                )}
                 <tr>
                   <td />
                   <td className="py-2 pr-4 text-right font-bold tabular-nums">{o.units}</td>

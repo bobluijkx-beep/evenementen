@@ -2,7 +2,17 @@ import "server-only";
 import type { Event } from "@lions/db";
 import { prisma } from "../db";
 import { getSetting, setSetting } from "../settings/settings";
-import { DEFAULT_PICKUP_SLOT_CONFIG, assignSlots, isDate, isTime, slotStarts, type PickupSlotConfig } from "./slots";
+import {
+  DEFAULT_PICKUP_SLOT_CONFIG,
+  assignSlots,
+  bookableSlots,
+  isDate,
+  isTime,
+  slotStarts,
+  type PickupSlotConfig,
+  type SlotAvailability,
+} from "./slots";
+import type { Prisma } from "@lions/db";
 
 type EventRef = Pick<Event, "id" | "organizationId">;
 const key = (eventId: string) => `pickup_slots:${eventId}`;
@@ -86,4 +96,49 @@ export async function ensurePickupSlots(event: EventRef): Promise<PickupSlotStat
 export async function pickupSlotForOrder(event: EventRef, orderId: string): Promise<Date | null> {
   const state = await ensurePickupSlots(event);
   return state.slotOf.get(orderId) ?? null;
+}
+
+/* Tijdslot kiezen bij het afrekenen. Een slot is bezet door betaalde afhaalbestellingen én door bestellingen die
+ * nog betaald worden (PENDING binnen de voorraadreservering van 15 minuten), zodat twee kopers die tegelijk
+ * afrekenen niet samen over het quotum gaan. Verlopen en mislukte bestellingen tellen niet mee. */
+type Db = Prisma.TransactionClient | typeof prisma;
+
+export async function takenSlotCounts(db: Db, eventId: string, now = new Date()): Promise<Map<number, number>> {
+  const rows = await db.pickupSlotAssignment.groupBy({
+    by: ["slotStart"],
+    where: {
+      eventId,
+      order: {
+        isDelivery: false,
+        isVisible: true,
+        OR: [{ status: "PAID" }, { status: "PENDING", stockHoldExpiresAt: { gt: now } }],
+      },
+    },
+    _count: { _all: true },
+  });
+  return new Map(rows.map((r) => [r.slotStart.getTime(), r._count._all]));
+}
+
+export interface PickupSlotChoice {
+  /** Tijdslots staan aan: de klant moet bij afhalen een slot kiezen. */
+  enabled: boolean;
+  /** "donderdag 31 december" */
+  dayLabel: string;
+  /** Alleen de slots die nog plek hebben. */
+  slots: SlotAvailability[];
+}
+
+/** Voor de afrekenpagina: welke tijdslots nog te kiezen zijn. */
+export async function loadPickupSlotChoice(event: EventRef): Promise<PickupSlotChoice> {
+  const config = await loadPickupSlotConfig(event);
+  if (!config.enabled || slotStarts(config).length === 0) return { enabled: false, dayLabel: "", slots: [] };
+  // Betaalde bestellingen zonder slot (bv. handmatig ingevoerd) krijgen er eerst een, zodat ze meetellen.
+  await ensurePickupSlots(event).catch((err) => console.error("Tijdslots toewijzen mislukt", err));
+  const dayLabel = slotStarts(config)[0].toLocaleDateString("nl-NL", {
+    timeZone: "Europe/Amsterdam",
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  });
+  return { enabled: true, dayLabel, slots: bookableSlots(config, await takenSlotCounts(prisma, event.id)) };
 }

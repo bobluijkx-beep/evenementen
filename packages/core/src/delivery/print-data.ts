@@ -38,6 +38,8 @@ export interface PrintOrder {
   houseNumberAddition: string | null;
   items: { productId: string; name: string; quantity: number }[];
   units: number;
+  /** Zakjes poedersuiker die erbij moeten (0 = geen). */
+  powderedSugarBags: number;
   /** Indeling in dozen (zie boxes.ts). */
   boxes: Box[];
   /** Afhaal-tijdslot (admin → Tijdslots), bv. "10:30–11:00"; null = geen tijdslots of bezorging. */
@@ -160,6 +162,7 @@ export async function loadPrintOrders(
       deliveryCity: true,
       pickedUpAt: true,
       createdAt: true,
+      powderedSugarBags: true,
       items: { select: { quantity: true, product: { select: { id: true, name: true, kind: true } } } },
     },
   });
@@ -192,6 +195,7 @@ export async function loadPrintOrders(
         houseNumberAddition: o.deliveryHouseNumberAddition,
         items,
         units: items.reduce((a, i) => a + i.quantity, 0),
+        powderedSugarBags: o.powderedSugarBags,
         boxes: packOrder(items, (i) => rules.get(i.productId) ?? defaultPackingRule(i.name), packingOptions),
         createdAt: o.createdAt,
         doneAt: o.pickedUpAt,

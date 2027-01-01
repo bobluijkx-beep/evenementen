@@ -8,6 +8,8 @@ import {
   getEventFixedCosts,
   prisma,
   loadEventYearInfo,
+  loadPowderedSugarConfig,
+  countsForPowderedSugar,
 } from "@lions/core";
 import { requireStaffRole } from "@/lib/require-role";
 import { MollieSettingsForm } from "./mollie-settings-form";
@@ -16,6 +18,7 @@ import { CartReminderForm } from "./cart-reminder-form";
 import { WhatsappShareForm } from "./whatsapp-share-form";
 import { DashboardCostsForm } from "./dashboard-costs-form";
 import { WorkingYearForm } from "./working-year-form";
+import { PowderedSugarForm } from "./powdered-sugar-form";
 
 export default async function SettingsPage() {
   const actor = await requireStaffRole(["ADMIN", "FINANCE"]);
@@ -45,6 +48,30 @@ export default async function SettingsPage() {
     }),
     loadEventYearInfo(actor.organizationId),
   ]);
+  // Poedersuiker: de evenementen van het werkjaar die producten verkopen.
+  const sugarEvents = await prisma.event.findMany({
+    where: { organizationId: actor.organizationId, isVisible: true, products: { some: { kind: "MERCHANDISE" } } },
+    orderBy: { startsAt: "desc" },
+    select: {
+      id: true,
+      organizationId: true,
+      name: true,
+      products: { where: { kind: "MERCHANDISE" }, orderBy: { name: "asc" }, select: { id: true, name: true } },
+    },
+  });
+  const powderedSugarEvents = await Promise.all(
+    sugarEvents.map(async (e) => {
+      const config = await loadPowderedSugarConfig(e);
+      return {
+        id: e.id,
+        name: e.name,
+        enabled: config.enabled,
+        perUnits: config.perUnits,
+        priceCents: config.priceCents,
+        products: e.products.map((p) => ({ ...p, counts: countsForPowderedSugar(config, p) })),
+      };
+    }),
+  );
   const eventsWithCosts = await Promise.all(
     events.map(async (e) => ({ ...e, fixedCents: await getEventFixedCosts(actor.organizationId, e.id) })),
   );
@@ -58,6 +85,7 @@ export default async function SettingsPage() {
         toCopy={yearInfo.toCopy}
         canEdit={actor.role === "ADMIN"}
       />
+      <PowderedSugarForm events={powderedSugarEvents} />
       <MollieSettingsForm mode={mode} hasTestKey={hasTestKey} hasLiveKey={hasLiveKey} />
       <DashboardCostsForm
         online={dashboardCosts.online}

@@ -415,6 +415,10 @@ model Order {
   deliveryCity                String?
   // Berekende bezorgkosten (Event.deliveryFeeCents op het moment van bestellen); zitten in totalCents.
   deliveryFeeCents            Int                   @default(0)
+  // Zakjes poedersuiker bij de oliebollen (admin → Instellingen → Poedersuiker) en wat dat kostte (0 = gratis);
+  // net als de bezorgkosten onderdeel van totalCents, geen aparte bestelregel.
+  powderedSugarBags           Int                   @default(0)
+  powderedSugarCents          Int                   @default(0)
   status                      OrderStatus           @default(PENDING)
   // Afhalen (productverkoop, bv. oliebollen): gezet bij het scannen van de QR-code op het
   // afhaalbewijs (apps/scanner) of handmatig in de admin. Null = nog niet afgehaald.

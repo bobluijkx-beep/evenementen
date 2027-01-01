@@ -16,6 +16,7 @@ import {
   OnlineOrdersClosedError,
   MinimumOrderError,
   InsufficientStockError,
+  PickupSlotUnavailableError,
   prisma,
   getEventPublicUrl,
   getWebBaseUrl,
@@ -50,6 +51,8 @@ export async function startCheckout(formData: FormData): Promise<void> {
   const phoneRaw = String(formData.get("buyerPhone") ?? "").trim();
   const buyerPhone = phoneRaw ? normalizePhone(phoneRaw) : null;
   const wantsDelivery = formData.get("deliveryMethod") === "delivery";
+  const powderedSugar = formData.get("powderedSugar") === "on";
+  const pickupSlotStart = wantsDelivery ? null : String(formData.get("pickupSlot") ?? "") || null;
 
   // Een combi-regel in de winkelwagen heeft als productId de synthetische sleutel
   // `bundle-<id>` (cart-context.tsx/producten/combi/[bundleId]/page.tsx) — hier weer
@@ -155,6 +158,8 @@ export async function startCheckout(formData: FormData): Promise<void> {
       mailingCampaignId,
       campaignLinkId,
       referrerHost,
+      powderedSugar,
+      pickupSlotStart,
     });
     checkoutUrl = result.checkoutUrl;
   } catch (err) {
@@ -163,6 +168,7 @@ export async function startCheckout(formData: FormData): Promise<void> {
     if (err instanceof DeliveryAreaError) redirect(checkoutPage("area"));
     if (err instanceof OnlineOrdersClosedError) redirect(checkoutPage("closed"));
     if (err instanceof MinimumOrderError) redirect(checkoutPage("minimum"));
+    if (err instanceof PickupSlotUnavailableError) redirect(checkoutPage("slot"));
     console.error("Checkout mislukt", err);
     redirect(checkoutPage("unknown"));
   }

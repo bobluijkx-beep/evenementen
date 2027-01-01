@@ -60,6 +60,8 @@ export * from "./checkout/set-order-visibility";
 export * from "./checkout/set-order-status";
 export * from "./checkout/availability";
 export * from "./checkout/delete-test-order";
+export * from "./checkout/powdered-sugar";
+export * from "./checkout/powdered-sugar-settings";
 export * from "./audit/log";
 export * from "./utils/datetime";
 export * from "./utils/event-theme";

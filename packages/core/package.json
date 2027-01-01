@@ -19,6 +19,7 @@
     "./brand/club-logo": "./src/brand/club-logo.ts",
     "./utils/online-orders": "./src/utils/online-orders.ts",
     "./utils/address": "./src/utils/address.ts",
+    "./checkout/powdered-sugar": "./src/checkout/powdered-sugar.ts",
     "./pages/event-pages": "./src/pages/event-pages.ts",
     "./pricing/cart": "./src/pricing/cart.ts",
     "./forecast/simulation": "./src/forecast/simulation.ts",

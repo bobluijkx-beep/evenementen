@@ -106,7 +106,8 @@ export async function generatePickupPdf(params: {
   orderId: string;
   buyerName: string;
   orderedAt: Date;
-  lines: { name: string; quantity: number; cents: number }[];
+  /** `free`: "gratis" i.p.v. €0,00 (bv. gratis poedersuiker). */
+  lines: { name: string; quantity: number; cents: number; free?: boolean }[];
   /** Staffelkorting als aparte regels (positief bedrag, getoond als −€…). */
   discountLines?: { label: string; cents: number }[];
   totalCents: number;
@@ -177,7 +178,7 @@ export async function generatePickupPdf(params: {
   for (const line of params.lines) {
     const left = safe(`${line.quantity}x  ${line.name}`);
     page.drawText(left, { x: MARGIN, y, size: 11, font, color: TEXT, maxWidth: contentWidth - 80 });
-    const amount = euro(line.cents);
+    const amount = line.free ? "gratis" : euro(line.cents);
     page.drawText(amount, {
       x: PAGE_WIDTH - MARGIN - font.widthOfTextAtSize(amount, 11),
       y,

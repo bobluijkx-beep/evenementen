@@ -356,6 +356,8 @@ export interface OrderDetail {
   isDelivery: boolean;
   deliveryAddressLines: string[];
   deliveryFeeCents: number;
+  powderedSugarBags: number;
+  powderedSugarCents: number;
   emailOptedOut: boolean;
   createdAt: string;
   updatedAt: string;
@@ -442,6 +444,8 @@ export async function getOrderDetail(orderId: string): Promise<OrderDetail | nul
         })
       : [],
     deliveryFeeCents: order.deliveryFeeCents,
+    powderedSugarBags: order.powderedSugarBags,
+    powderedSugarCents: order.powderedSugarCents,
     emailOptedOut: optOut !== null,
     createdAt: order.createdAt.toISOString(),
     updatedAt: order.updatedAt.toISOString(),

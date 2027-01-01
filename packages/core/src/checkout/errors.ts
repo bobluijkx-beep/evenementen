@@ -42,3 +42,11 @@ export class DeliveryAreaError extends Error {
     this.name = "DeliveryAreaError";
   }
 }
+
+/** Afhalen met tijdslots: geen (geldig) tijdslot gekozen, of het gekozen tijdslot is inmiddels vol. */
+export class PickupSlotUnavailableError extends Error {
+  constructor() {
+    super("Het gekozen afhaaltijdslot is niet (meer) beschikbaar.");
+    this.name = "PickupSlotUnavailableError";
+  }
+}

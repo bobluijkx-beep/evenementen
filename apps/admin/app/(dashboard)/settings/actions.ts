@@ -14,6 +14,7 @@ import {
   setWorkingYear,
   prepareNextYear,
   loadEventYearInfo,
+  savePowderedSugarConfig,
   type MollieMode,
 } from "@lions/core";
 import { requireStaffRole } from "@/lib/require-role";
@@ -239,5 +240,41 @@ export async function prepareNextYearAction(_prev: SettingsFormState, formData: 
     return { error: err instanceof Error ? err.message : "Klaarzetten mislukt." };
   }
   revalidatePath("/", "layout");
+  return { success: true };
+}
+
+/** Poedersuiker bij online bestellingen, per evenement: aan/uit, 1 zakje per x oliebollen, prijs (0 = gratis). */
+export async function updatePowderedSugar(_prev: SettingsFormState, formData: FormData): Promise<SettingsFormState> {
+  const actor = await requireStaffRole(["ADMIN", "FINANCE"]);
+  const event = await prisma.event.findFirst({
+    where: { id: String(formData.get("eventId") ?? ""), organizationId: actor.organizationId },
+    select: { id: true, organizationId: true, products: { select: { id: true } } },
+  });
+  if (!event) return { error: "Evenement niet gevonden." };
+  const perUnits = Number(formData.get("perUnits"));
+  if (!Number.isInteger(perUnits) || perUnits < 1 || perUnits > 1000) {
+    return { error: "Aantal oliebollen per zakje: een heel getal van 1 tot 1000." };
+  }
+  const priceCents = parseEuroCents(formData.get("price"));
+  if (priceCents === null || priceCents > 10_000) return { error: "Vul een prijs in als 0,00 of 0,50." };
+  const own = new Set(event.products.map((p) => p.id));
+  const productIds = formData
+    .getAll("productIds")
+    .map(String)
+    .filter((id) => own.has(id));
+  const enabled = formData.get("enabled") === "on";
+  if (enabled && productIds.length === 0) return { error: "Kies minstens één product dat meetelt." };
+
+  const config = { enabled, perUnits, priceCents, productIds };
+  await savePowderedSugarConfig(event, config);
+  await logAudit({
+    organizationId: actor.organizationId,
+    actorUserId: actor.id,
+    action: "powdered_sugar_updated",
+    entityType: "event",
+    entityId: event.id,
+    metadata: config,
+  });
+  revalidatePath("/settings");
   return { success: true };
 }
