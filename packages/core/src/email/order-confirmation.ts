@@ -163,6 +163,28 @@ function deliveryLines(order: OrderWithRelations): string[] {
  * fallback-default) mét placeholders, omlijst met de gekozen (of standaard-)
  * EmailLayout van de organisatie. */
 /** Ook los bruikbaar (bv. voorvertoning/tests): rendert zonder te versturen. */
+/** "vrijdag 31 december, 10:00–10:30" voor een afhaalbestelling als de tijdslots aanstaan (wijst zo nodig nu een
+ * slot toe); leeg bij bezorgen, zonder tijdslots of als het mislukt (best-effort: de bevestiging gaat dan zonder). */
+async function pickupSlotTextFor(order: OrderWithRelations): Promise<string> {
+  if (order.isDelivery) return "";
+  const slotEvent = { id: order.eventId, organizationId: order.event.organizationId };
+  try {
+    const config = await loadPickupSlotConfig(slotEvent);
+    const start = config.enabled ? await pickupSlotForOrder(slotEvent, order.id) : null;
+    if (!start) return "";
+    const day = start.toLocaleDateString("nl-NL", {
+      timeZone: "Europe/Amsterdam",
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+    });
+    return `${day}, ${slotLabel(start, config.minutes)}`;
+  } catch (err) {
+    console.error("Afhaal-tijdslot voor de bevestiging mislukt", err);
+    return "";
+  }
+}
+
 export async function renderOrderEmail(
   order: OrderWithRelations,
   type: EmailTemplateType,
@@ -222,27 +244,13 @@ export async function renderOrderEmail(
   // Afhaal-tijdslot (admin → Tijdslots afhalen): wijst zo nodig nu een slot toe. Best-effort: lukt het
   // niet, dan gaat de bevestiging gewoon zonder tijdslot.
   let pickupSlotSection = "";
-  let pickupSlotText = "";
-  if (type === "ORDER_CONFIRMATION" && !order.isDelivery && !donationOnly) {
-    const slotEvent = { id: order.eventId, organizationId: order.event.organizationId };
-    try {
-      const config = await loadPickupSlotConfig(slotEvent);
-      const start = config.enabled ? await pickupSlotForOrder(slotEvent, order.id) : null;
-      if (start) {
-        const day = start.toLocaleDateString("nl-NL", {
-          timeZone: "Europe/Amsterdam",
-          weekday: "long",
-          day: "numeric",
-          month: "long",
-        });
-        pickupSlotText = `${day}, ${slotLabel(start, config.minutes)}`;
-        // Zonder omringende <p>: de tekst staat in het template al binnen een alinea.
-        pickupSlotSection = renderSystemPlaceholder(systemTemplates.afhaal_tijdslot, pickupSlotText)
-          .trim()
-          .replace(/^<p[^>]*>([\s\S]*)<\/p>$/i, "$1");
-      }
-    } catch (err) {
-      console.error("Afhaal-tijdslot voor de bevestiging mislukt", err);
+  if (type === "ORDER_CONFIRMATION" && !donationOnly) {
+    const pickupSlotText = await pickupSlotTextFor(order);
+    if (pickupSlotText) {
+      // Zonder omringende <p>: de tekst staat in het template al binnen een alinea.
+      pickupSlotSection = renderSystemPlaceholder(systemTemplates.afhaal_tijdslot, pickupSlotText)
+        .trim()
+        .replace(/^<p[^>]*>([\s\S]*)<\/p>$/i, "$1");
     }
   }
   const templateHasSlot = `${template.subject}${template.bodyHtml}`.includes("{{afhaal_tijdslot}}");
@@ -418,7 +426,7 @@ export async function sendOrderConfirmationEmail(orderId: string): Promise<void>
         discountLines: summary.discounts,
         totalCents: order.totalCents,
         pickupInfo: readEventSite(order.event.site).pickupInfo,
-        pickupSlot: pickupSlotText || undefined,
+        pickupSlot: (await pickupSlotTextFor(order)) || undefined,
         deliveryAddressLines: order.isDelivery ? deliveryLines(order) : undefined,
         deliveryFeeCents: order.isDelivery ? order.deliveryFeeCents : undefined,
       });
