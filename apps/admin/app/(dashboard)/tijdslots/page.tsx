@@ -61,8 +61,9 @@ export default async function PickupSlotsPage({ searchParams }: { searchParams: 
                 bestellingen vanaf&quot;. Is een slot vol, dan volgt het volgende; de capaciteit is een richtlijn.
               </>
             )}{" "}
-            Het slot staat op de pakbon, het etiket en in de scanner. Een slot blijft staan, ook als je later iets
-            aanpast.
+            Een extra bestelling van dezelfde koper (zelfde e-mailadres of telefoonnummer) komt in hetzelfde slot als de
+            eerdere bestelling, ook als dat slot vol is. Het slot staat op de pakbon, het etiket en in de scanner. Een
+            slot blijft staan, ook als je later iets aanpast.
           </p>
           <SlotConfigForm eventId={event.id} config={formConfig} />
           {config.laterSince && (

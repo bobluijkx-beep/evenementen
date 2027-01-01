@@ -12,7 +12,7 @@ import {
 } from "./errors";
 import { clampPowderedSugarBags, countsForPowderedSugar } from "./powdered-sugar";
 import { loadPowderedSugarConfig } from "./powdered-sugar-settings";
-import { loadPickupSlotConfig, takenSlotCounts } from "../pickup-slots/service";
+import { loadPickupSlotConfig, previousSlotForBuyer, takenSlotCounts } from "../pickup-slots/service";
 import { bookableSlots, customerChoosesSlot } from "../pickup-slots/slots";
 import { isOnlineOrderingClosed } from "../utils/online-orders";
 import { readEventSite } from "../utils/event-site";
@@ -355,11 +355,18 @@ export async function createOrder(params: {
     const hasGoods = lockedProducts.some((p) => p.kind === "MERCHANDISE");
     if (!delivery && hasGoods && customerChoosesSlot(slotConfig)) {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"pickup-slot:" + params.eventId}))`;
-      const wanted = params.pickupSlotStart ? new Date(params.pickupSlotStart).getTime() : NaN;
-      const open = bookableSlots(slotConfig, await takenSlotCounts(tx, params.eventId));
-      const slot = open.find((s) => new Date(s.start).getTime() === wanted);
-      if (!slot) throw new PickupSlotUnavailableError();
-      pickupSlot = new Date(slot.start);
+      // Extra bestelling van iemand die al besteld heeft (zelfde e-mail of telefoon): hetzelfde slot als de eerdere
+      // bestelling, ook als dat slot inmiddels vol is. Alleen als dat slot nog niet voorbij is.
+      const earlier = await previousSlotForBuyer(tx, params.eventId, params);
+      if (earlier && earlier.getTime() + slotConfig.minutes * 60_000 > Date.now()) {
+        pickupSlot = earlier;
+      } else {
+        const wanted = params.pickupSlotStart ? new Date(params.pickupSlotStart).getTime() : NaN;
+        const open = bookableSlots(slotConfig, await takenSlotCounts(tx, params.eventId));
+        const slot = open.find((s) => new Date(s.start).getTime() === wanted);
+        if (!slot) throw new PickupSlotUnavailableError();
+        pickupSlot = new Date(slot.start);
+      }
     }
 
     for (const line of resolvedLines) {

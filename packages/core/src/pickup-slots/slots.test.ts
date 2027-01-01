@@ -3,6 +3,7 @@ import {
   DEFAULT_PICKUP_SLOT_CONFIG,
   assignSlots,
   bookableSlots,
+  buyerKeys,
   slotLabel,
   slotStarts,
   type PickupSlotConfig,
@@ -101,5 +102,53 @@ describe("bookableSlots (klant kiest bij afrekenen)", () => {
   it("uit, of slots in volgorde van bestellen = niets te kiezen", () => {
     expect(bookableSlots({ ...config, enabled: false }, new Map(), at("08:00"))).toEqual([]);
     expect(bookableSlots({ ...config, mode: "order" }, new Map(), at("08:00"))).toEqual([]);
+  });
+});
+
+describe("extra bestelling van dezelfde koper", () => {
+  const cfg: PickupSlotConfig = {
+    ...DEFAULT_PICKUP_SLOT_CONFIG,
+    enabled: true,
+    date: "2026-12-31",
+    capacity: 1,
+    laterFrom: "",
+  };
+  const o = (id: string, iso: string, buyerEmail: string, buyerPhone: string | null = null) => ({
+    id,
+    createdAt: new Date(iso),
+    buyerEmail,
+    buyerPhone,
+  });
+
+  it("komt in hetzelfde slot, ook als dat vol is; herkend aan e-mail of telefoon", () => {
+    const slots = slotStarts(cfg);
+    const orders = [
+      o("a", "2026-12-20T10:00:00Z", "Jan@Example.nl", "06 12345678"),
+      o("b", "2026-12-21T10:00:00Z", "piet@example.nl"),
+      o("c", "2026-12-22T10:00:00Z", "jan@example.nl"),
+      o("d", "2026-12-23T10:00:00Z", "ander@example.nl", "+31612345678"),
+      o("e", "2026-12-24T10:00:00Z", "nieuw@example.nl"),
+    ];
+    const got = assignSlots({ config: cfg, orders, existing: new Map() });
+    expect(got.get("a")).toEqual(slots[0]);
+    expect(got.get("b")).toEqual(slots[1]);
+    expect(got.get("c")).toEqual(slots[0]);
+    expect(got.get("d")).toEqual(slots[0]);
+    expect(got.get("e")).toEqual(slots[2]);
+  });
+
+  it("volgt een al vastgelegd slot (bv. zelf gekozen)", () => {
+    const slots = slotStarts(cfg);
+    const orders = [o("a", "2026-12-20T10:00:00Z", "jan@example.nl"), o("b", "2026-12-21T10:00:00Z", "jan@example.nl")];
+    const got = assignSlots({ config: cfg, orders, existing: new Map([["a", slots[3].getTime()]]) });
+    expect(got.get("b")).toEqual(slots[3]);
+  });
+
+  it("buyerKeys: e-mail zonder hoofdletters, 06 = +316", () => {
+    expect(buyerKeys({ buyerEmail: " Jan@X.nl ", buyerPhone: "+31 6 1234 5678" })).toEqual([
+      "e:jan@x.nl",
+      "p:0612345678",
+    ]);
+    expect(buyerKeys({ buyerEmail: "", buyerPhone: null })).toEqual([]);
   });
 });

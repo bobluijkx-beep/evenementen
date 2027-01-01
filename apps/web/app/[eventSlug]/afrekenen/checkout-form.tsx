@@ -211,13 +211,15 @@ export function CheckoutForm({
                 <h2 className="font-heading text-base font-medium">Kies een afhaaltijd</h2>
                 {noSlotsLeft ? (
                   <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
-                    Alle afhaaltijden zijn vol.{deliveryEnabled ? " Kies voor thuisbezorgen." : ""}
+                    Alle afhaaltijden zijn vol.{deliveryEnabled ? " Kies voor thuisbezorgen." : ""} Heb je eerder al een
+                    bestelling geplaatst om af te halen? Dan kun je gewoon bestellen: deze komt in hetzelfde tijdslot.
                   </p>
                 ) : (
                   <>
                     <p className="text-sm text-muted-foreground">
                       Afhalen op <span className="font-medium text-foreground">{pickupSlots!.dayLabel}</span>. Kies het
-                      tijdvak waarin je de bestelling ophaalt.
+                      tijdvak waarin je de bestelling ophaalt. Heb je eerder al besteld? Dan komt deze bestelling
+                      automatisch in hetzelfde tijdslot als je eerdere bestelling.
                     </p>
                     <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                       {pickupSlots!.slots.map((s) => (
@@ -373,7 +375,8 @@ export function CheckoutForm({
           )}
           {error === "slot" && (
             <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
-              Het gekozen afhaaltijdslot is inmiddels vol. Kies een ander tijdslot.
+              Het gekozen afhaaltijdslot is niet (meer) beschikbaar. Kies een ander tijdslot
+              {deliveryEnabled ? " of thuisbezorgen" : ""}.
             </p>
           )}
           {error === "unknown" && (
@@ -432,7 +435,11 @@ export function CheckoutForm({
           {slotsShown && slotMissing && !noSlotsLeft && (
             <p className="text-center text-sm text-muted-foreground">Kies eerst een afhaaltijd.</p>
           )}
-          <Button type="submit" size="lg" disabled={outsideArea || belowMinimum || (slotsShown && slotMissing)}>
+          <Button
+            type="submit"
+            size="lg"
+            disabled={outsideArea || belowMinimum || (slotsShown && slotMissing && !noSlotsLeft)}
+          >
             {donationOnly ? "Doneren met iDeal" : "Afrekenen met iDeal"}
           </Button>
           {/* eslint-disable-next-line @next/next/no-img-element */}

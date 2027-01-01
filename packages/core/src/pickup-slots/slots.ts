@@ -63,9 +63,22 @@ export function slotLabel(start: Date, minutes: number): string {
 export interface SlotOrder {
   id: string;
   createdAt: Date;
+  buyerEmail?: string | null;
+  buyerPhone?: string | null;
 }
 
-/** Nieuwe toewijzingen voor bestellingen zonder slot. `existing`: orderId → slotStart (ms). */
+/** Herkenning van dezelfde koper: e-mailadres (hoofdletters maken niet uit) of telefoonnummer (06… = +316…). */
+export function buyerKeys(o: { buyerEmail?: string | null; buyerPhone?: string | null }): string[] {
+  const keys: string[] = [];
+  const email = o.buyerEmail?.trim().toLowerCase();
+  if (email) keys.push(`e:${email}`);
+  const digits = (o.buyerPhone ?? "").replace(/[^\d+]/g, "").replace(/^(\+|00)31/, "0");
+  if (digits.length >= 9) keys.push(`p:${digits}`);
+  return keys;
+}
+
+/** Nieuwe toewijzingen voor bestellingen zonder slot. `existing`: orderId → slotStart (ms). Een extra bestelling
+ * van dezelfde koper (zie buyerKeys) komt in hetzelfde slot als diens eerdere bestelling, ook als dat slot vol is. */
 export function assignSlots(params: {
   config: PickupSlotConfig;
   orders: SlotOrder[];
@@ -87,10 +100,30 @@ export function assignSlots(params: {
   })();
   const laterSince = config.laterSince ? new Date(config.laterSince).getTime() : Infinity;
 
-  const todo = params.orders
-    .filter((o) => !existing.has(o.id))
-    .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id));
+  const sorted = [...params.orders].sort(
+    (a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id),
+  );
+  // Koper → slot van diens eerste bestelling met een slot.
+  const buyerSlot = new Map<string, number>();
+  const remember = (o: SlotOrder, t: number) => {
+    for (const k of buyerKeys(o)) if (!buyerSlot.has(k)) buyerSlot.set(k, t);
+  };
+  for (const o of sorted) {
+    const t = existing.get(o.id);
+    if (t !== undefined && count.has(t)) remember(o, t);
+  }
+
+  const todo = sorted.filter((o) => !existing.has(o.id));
   for (const o of todo) {
+    const same = buyerKeys(o)
+      .map((k) => buyerSlot.get(k))
+      .find((t) => t !== undefined);
+    if (same !== undefined) {
+      count.set(same, (count.get(same) ?? 0) + 1);
+      result.set(o.id, new Date(same));
+      remember(o, same);
+      continue;
+    }
     const from = o.createdAt.getTime() >= laterSince ? laterIdx : 0;
     const candidates = slots.slice(from);
     const free = candidates.find((s) => (count.get(s.getTime()) ?? 0) < config.capacity);
@@ -99,6 +132,7 @@ export function assignSlots(params: {
       candidates.reduce((best, s) => ((count.get(s.getTime()) ?? 0) < (count.get(best.getTime()) ?? 0) ? s : best));
     count.set(pick.getTime(), (count.get(pick.getTime()) ?? 0) + 1);
     result.set(o.id, pick);
+    remember(o, pick.getTime());
   }
   return result;
 }

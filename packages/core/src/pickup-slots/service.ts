@@ -6,6 +6,7 @@ import {
   DEFAULT_PICKUP_SLOT_CONFIG,
   assignSlots,
   bookableSlots,
+  buyerKeys,
   customerChoosesSlot,
   isDate,
   isTime,
@@ -69,7 +70,10 @@ export async function ensurePickupSlots(event: EventRef): Promise<PickupSlotStat
   if (!config.enabled || slots.length === 0) return { config, slots, slotOf: new Map() };
 
   const [orders, assigned] = await Promise.all([
-    prisma.order.findMany({ where: pickupOrderWhere(event.id), select: { id: true, createdAt: true } }),
+    prisma.order.findMany({
+      where: pickupOrderWhere(event.id),
+      select: { id: true, createdAt: true, buyerEmail: true, buyerPhone: true },
+    }),
     prisma.pickupSlotAssignment.findMany({ where: { eventId: event.id }, select: { orderId: true, slotStart: true } }),
   ]);
   const live = new Set(orders.map((o) => o.id));
@@ -119,6 +123,30 @@ export async function takenSlotCounts(db: Db, eventId: string, now = new Date())
     _count: { _all: true },
   });
   return new Map(rows.map((r) => [r.slotStart.getTime(), r._count._all]));
+}
+
+/** Slot van een eerdere afhaalbestelling van dezelfde koper (e-mail of telefoon) die nog meetelt; null = geen. */
+export async function previousSlotForBuyer(
+  db: Db,
+  eventId: string,
+  buyer: { buyerEmail: string; buyerPhone?: string | null },
+  now = new Date(),
+): Promise<Date | null> {
+  const keys = new Set(buyerKeys(buyer));
+  if (keys.size === 0) return null;
+  const rows = await db.pickupSlotAssignment.findMany({
+    where: {
+      eventId,
+      order: {
+        isDelivery: false,
+        isVisible: true,
+        OR: [{ status: "PAID" }, { status: "PENDING", stockHoldExpiresAt: { gt: now } }],
+      },
+    },
+    orderBy: { order: { createdAt: "asc" } },
+    select: { slotStart: true, order: { select: { buyerEmail: true, buyerPhone: true } } },
+  });
+  return rows.find((r) => buyerKeys(r.order).some((k) => keys.has(k)))?.slotStart ?? null;
 }
 
 export interface PickupSlotChoice {
