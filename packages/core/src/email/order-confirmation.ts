@@ -222,6 +222,7 @@ export async function renderOrderEmail(
   // Afhaal-tijdslot (admin → Tijdslots afhalen): wijst zo nodig nu een slot toe. Best-effort: lukt het
   // niet, dan gaat de bevestiging gewoon zonder tijdslot.
   let pickupSlotSection = "";
+  let pickupSlotText = "";
   if (type === "ORDER_CONFIRMATION" && !order.isDelivery && !donationOnly) {
     const slotEvent = { id: order.eventId, organizationId: order.event.organizationId };
     try {
@@ -234,11 +235,9 @@ export async function renderOrderEmail(
           day: "numeric",
           month: "long",
         });
+        pickupSlotText = `${day}, ${slotLabel(start, config.minutes)}`;
         // Zonder omringende <p>: de tekst staat in het template al binnen een alinea.
-        pickupSlotSection = renderSystemPlaceholder(
-          systemTemplates.afhaal_tijdslot,
-          `${day}, ${slotLabel(start, config.minutes)}`,
-        )
+        pickupSlotSection = renderSystemPlaceholder(systemTemplates.afhaal_tijdslot, pickupSlotText)
           .trim()
           .replace(/^<p[^>]*>([\s\S]*)<\/p>$/i, "$1");
       }
@@ -419,6 +418,7 @@ export async function sendOrderConfirmationEmail(orderId: string): Promise<void>
         discountLines: summary.discounts,
         totalCents: order.totalCents,
         pickupInfo: readEventSite(order.event.site).pickupInfo,
+        pickupSlot: pickupSlotText || undefined,
         deliveryAddressLines: order.isDelivery ? deliveryLines(order) : undefined,
         deliveryFeeCents: order.isDelivery ? order.deliveryFeeCents : undefined,
       });

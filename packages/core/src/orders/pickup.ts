@@ -112,6 +112,8 @@ export async function generatePickupPdf(params: {
   discountLines?: { label: string; cents: number }[];
   totalCents: number;
   pickupInfo?: string;
+  /** Afhaal-tijdslot, bv. "vrijdag 31 december, 10:00–10:30" (admin → Tijdslots); leeg = geen. */
+  pickupSlot?: string;
   /** Bezorgen aan huis: het adres staat dan op het bewijs i.p.v. de afhaalinformatie. */
   deliveryAddressLines?: string[];
   /** Bezorgkosten (alleen bij bezorgen; 0 = gratis). */
@@ -225,9 +227,15 @@ export async function generatePickupPdf(params: {
   });
   y -= 34;
 
-  if (pickupLines.length > 0) {
+  const slotText = !isDelivery && params.pickupSlot ? safe(`Afhaaltijd: ${params.pickupSlot}`) : "";
+  if (pickupLines.length > 0 || slotText) {
     page.drawText(isDelivery ? "Bezorgadres" : "Afhalen", { x: MARGIN, y, size: 11, font: bold, color: TEXT });
     y -= 16;
+    if (slotText) {
+      // Het tijdslot opvallend, boven de algemene afhaalinformatie.
+      page.drawText(slotText, { x: MARGIN, y: y - 2, size: 13, font: bold, color: TEXT, maxWidth: contentWidth });
+      y -= 22;
+    }
     for (const l of pickupLines) {
       page.drawText(l, { x: MARGIN, y, size: 11, font, color: TEXT });
       y -= 15;
