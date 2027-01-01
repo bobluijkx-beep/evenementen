@@ -1,6 +1,6 @@
 import "server-only";
 import { prisma } from "../db";
-import { formatDutchName, isValidEmail, normalizeDutchPhone, normalizeEmail } from "../utils/customer-format";
+import { formatDutchName, isValidEmail, normalizeCustomerPhone, normalizeEmail } from "../utils/customer-format";
 
 /** Haalt alle e-mailadressen op die zich hebben afgemeld — nooit als contact in het
  * adresboek, ongeacht bron (zie ook segment.ts, dat dezelfde tabel nogmaals checkt vlak
@@ -105,7 +105,7 @@ export async function syncOrderContactsIntoAddressBook(organizationId: string): 
     const name = formatDutchName(order.buyerName);
     const row: Row = byEmail.get(email) ?? { name };
     row.name = name;
-    if (order.buyerPhone) row.phone = normalizeDutchPhone(order.buyerPhone) ?? order.buyerPhone;
+    if (order.buyerPhone) row.phone = normalizeCustomerPhone(order.buyerPhone) ?? order.buyerPhone;
     if (
       order.isDelivery &&
       order.deliveryStreet &&

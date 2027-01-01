@@ -3,6 +3,7 @@ import {
   formatDutchName,
   formatPhone,
   isValidEmail,
+  normalizeCustomerPhone,
   normalizeDutchPhone,
   normalizeEmail,
   suggestEmailFix,
@@ -73,6 +74,15 @@ describe("telefoon", () => {
     expect(normalizeDutchPhone("+32 470 12 34 56")).toBeNull();
     expect(normalizeDutchPhone("")).toBeNull();
   });
+  it("buitenlandse nummers met + en landcode mogen ook", () => {
+    expect(normalizeCustomerPhone("+32 470 12 34 56")).toBe("+32470123456");
+    expect(normalizeCustomerPhone("0049 151 23456789")).toBe("+4915123456789");
+    expect(normalizeCustomerPhone("+31 6 12345678")).toBe("0612345678");
+    expect(normalizeCustomerPhone("+31 6 1234")).toBeNull();
+    expect(normalizeCustomerPhone("12345")).toBeNull();
+    expect(normalizeCustomerPhone("0612345")).toBeNull();
+  });
+
   it("tonen met een streepje na het netnummer", () => {
     expect(formatPhone("0612345678")).toBe("06-12345678");
     expect(formatPhone("0715123456")).toBe("071-5123456");

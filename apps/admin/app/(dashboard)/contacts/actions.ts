@@ -104,7 +104,10 @@ export async function updateContact(_prevState: ContactActionState, formData: Fo
   // Telefoon en adres zijn optioneel; een adres is alles of niets.
   const phoneRaw = String(formData.get("phone") ?? "").trim();
   const phone = phoneRaw ? normalizePhone(phoneRaw) : null;
-  if (phoneRaw && !phone) return { error: "Telefoonnummer: 10 cijfers die beginnen met 0, bijvoorbeeld 0612345678." };
+  if (phoneRaw && !phone)
+    return {
+      error: "Telefoonnummer: 10 cijfers die beginnen met 0, bijvoorbeeld 0612345678 (buitenlands: met + en landcode).",
+    };
   const postcodeRaw = String(formData.get("postcode") ?? "").trim();
   const houseNumberRaw = String(formData.get("houseNumber") ?? "").trim();
   const street = formatDutchName(String(formData.get("street") ?? "")).slice(0, 100);

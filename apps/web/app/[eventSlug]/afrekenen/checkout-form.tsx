@@ -353,7 +353,8 @@ export function CheckoutForm({
           )}
           {error === "phone" && (
             <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
-              Vul een geldig telefoonnummer in: 10 cijfers die beginnen met 0, bijvoorbeeld 0612345678.
+              Vul een geldig telefoonnummer in: 10 cijfers die beginnen met 0, bijvoorbeeld 0612345678 (een buitenlands
+              nummer met + en de landcode).
             </p>
           )}
           {error === "email" && (

@@ -17,6 +17,10 @@ export function normalizeEventDomain(input: string): string | null {
 
 /** Zelfde site, met of zonder "www." (oliebollenlions.nl en www.oliebollenlions.nl tellen als één). */
 export function isSameSiteHost(a: string, b: string): boolean {
-  const strip = (h: string) => h.toLowerCase().replace(/:\d+$/, "").replace(/^www\./, "");
+  const strip = (h: string) =>
+    h
+      .toLowerCase()
+      .replace(/:\d+$/, "")
+      .replace(/^www\./, "");
   return strip(a) === strip(b);
 }

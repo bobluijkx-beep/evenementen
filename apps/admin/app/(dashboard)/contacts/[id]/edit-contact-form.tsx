@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 import { AddressFields, Button, Input, Label } from "@lions/ui";
-import { formatDutchName, normalizeDutchPhone, normalizeEmail } from "@lions/core/utils/customer-format";
+import { formatDutchName, normalizeCustomerPhone, normalizeEmail } from "@lions/core/utils/customer-format";
 import { lookupContactAddress, updateContact, type ContactActionState } from "../actions";
 
 const initialState: ContactActionState = {};
@@ -56,7 +56,7 @@ export function EditContactForm({
           placeholder="0612345678"
           defaultValue={contact.phone ?? ""}
           onBlur={(e) => {
-            const n = normalizeDutchPhone(e.currentTarget.value);
+            const n = normalizeCustomerPhone(e.currentTarget.value);
             if (n) e.currentTarget.value = n;
           }}
           className="w-56"

@@ -160,6 +160,19 @@ export function normalizeDutchPhone(input: string): string | null {
   return /^0[1-9][0-9]{8}$/.test(digits) ? digits : null;
 }
 
+/**
+ * Telefoonnummer van een klant: een Nederlands nummer als 10 cijfers met een 0 vooraan (zie normalizeDutchPhone), of
+ * een buitenlands nummer met + en landcode ("+32 470 12 34 56" of "0032…" → "+32470123456"). Null als het geen van
+ * beide is.
+ */
+export function normalizeCustomerPhone(input: string): string | null {
+  const dutch = normalizeDutchPhone(input);
+  if (dutch) return dutch;
+  let digits = input.trim().replace(/[\s\-().\/]/g, "");
+  if (digits.startsWith("00")) digits = "+" + digits.slice(2);
+  return /^\+(?!31)[1-9][0-9]{7,14}$/.test(digits) ? digits : null;
+}
+
 /** Netnummers van 3 cijfers (incl. de 0); alle andere vaste nummers hebben een netnummer van 4 cijfers. */
 const THREE_DIGIT_AREA_CODES = new Set(
   "010 013 015 020 023 024 026 030 033 035 036 038 040 043 045 046 050 053 055 058 070 071 072 073 074 075 076 077 078 079 085 088 091 097".split(

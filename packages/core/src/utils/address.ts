@@ -2,7 +2,7 @@
  * "server-only", zodat ook de afrekenpagina en de admin (client) dit gebruiken. Het opzoeken van
  * straat en plaats gebeurt server-side in address/lookup.ts. */
 
-import { normalizeDutchPhone } from "./customer-format";
+import { normalizeCustomerPhone } from "./customer-format";
 
 export interface AddressParts {
   street?: string | null;
@@ -40,10 +40,10 @@ export function normalizeHouseNumberAddition(input: string): string {
   return /^[a-z]{1,2}$/i.test(v) ? v.toUpperCase() : v;
 }
 
-/** Nederlands telefoonnummer als 10 cijfers die met 0 beginnen ("0612345678"); +31/0031 wordt 0. Null als
- * het geen geldig Nederlands nummer is. Tonen met streepje: formatPhone (customer-format.ts). */
+/** Telefoonnummer: Nederlands als 10 cijfers die met 0 beginnen ("0612345678", +31/0031 wordt 0), buitenlands met
+ * + en landcode. Null als het geen van beide is. Tonen met streepje: formatPhone (customer-format.ts). */
 export function normalizePhone(input: string): string | null {
-  return normalizeDutchPhone(input);
+  return normalizeCustomerPhone(input);
 }
 
 /** ["Dorpsstraat 12A", "2252 AB Voorschoten"]; leeg als er geen adres is. */

@@ -9,7 +9,7 @@ import { Input } from "@lions/ui";
 import {
   formatDutchName,
   isValidEmail,
-  normalizeDutchPhone,
+  normalizeCustomerPhone,
   normalizeEmail,
   suggestEmailFix,
 } from "@lions/core/utils/customer-format";
@@ -100,9 +100,10 @@ export function PhoneInput({ id, name, required, defaultValue = "", className }:
   const [value, setValue] = useState(defaultValue);
   const [touched, setTouched] = useState(false);
   const ref = useRef<HTMLInputElement>(null);
-  const invalid = touched && value !== "" && !normalizeDutchPhone(value);
-  const message = "Vul 10 cijfers in die beginnen met 0, bijvoorbeeld 0612345678.";
-  const check = (v: string) => ref.current?.setCustomValidity(v && !normalizeDutchPhone(v) ? message : "");
+  const invalid = touched && value !== "" && !normalizeCustomerPhone(value);
+  const message =
+    "Vul 10 cijfers in die beginnen met 0, bijvoorbeeld 0612345678 (een buitenlands nummer met + en de landcode).";
+  const check = (v: string) => ref.current?.setCustomValidity(v && !normalizeCustomerPhone(v) ? message : "");
   return (
     <div>
       <Input
@@ -124,7 +125,7 @@ export function PhoneInput({ id, name, required, defaultValue = "", className }:
           check(v);
         }}
         onBlur={() => {
-          const n = normalizeDutchPhone(value);
+          const n = normalizeCustomerPhone(value);
           if (n) setValue(n);
           setTouched(true);
           check(n ?? value);
