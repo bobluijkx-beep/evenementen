@@ -73,6 +73,17 @@ export async function processMolliePaymentWebhook(molliePaymentId: string): Prom
   if (becamePaid) {
     await sendOrderConfirmationEmail(order.id);
   } else if (becameTerminalFailure) {
-    await sendPaymentFailedEmail(order.id);
+    // Heeft de koper intussen opnieuw besteld (betaald of nog bezig met betalen)? Dan geen "niet gelukt"-mail over
+    // de oude poging: die werd gelezen alsof de nieuwe bestelling mislukt was.
+    const newer = await prisma.order.count({
+      where: {
+        eventId: order.eventId,
+        id: { not: order.id },
+        buyerEmail: { equals: order.buyerEmail, mode: "insensitive" },
+        createdAt: { gt: order.createdAt },
+        status: { in: ["PAID", "PENDING"] },
+      },
+    });
+    if (newer === 0) await sendPaymentFailedEmail(order.id);
   }
 }

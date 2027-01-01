@@ -28,14 +28,16 @@ export const defaultEmailTemplates: Record<EmailTemplateType, RenderableTemplate
     `.trim(),
   },
   PAYMENT_FAILED: {
-    subject: "Betaling voor {{event_naam}} niet gelukt",
+    subject: "Betaling niet gelukt: bestelling van {{besteltijd}}",
     bodyHtml: `
       <p>Beste {{voornaam}},</p>
-      <p>Helaas is de betaling voor jouw bestelling voor <strong>{{event_naam}}</strong>
-      niet gelukt, geannuleerd of verlopen. Er is niets afgeschreven en jouw tickets zijn
-      niet gereserveerd.</p>
-      <p>Wil je het nog eens proberen? Ga terug naar de website en start een nieuwe
-      bestelling.</p>
+      <p>De betaling van jouw bestelling voor <strong>{{event_naam}}</strong> van <strong>{{besteltijd}}</strong>
+      (bestelnummer {{bestelnummer}}) is niet gelukt, geannuleerd of verlopen. Voor deze bestelling is niets
+      afgeschreven en de tickets zijn niet gereserveerd.</p>
+      <p><strong>Heb je daarna al opnieuw besteld en betaald?</strong> Dan is die nieuwe bestelling gewoon in orde;
+      daarvoor krijg je een aparte bevestiging met de tickets. Deze e-mail gaat alleen over de bestelling
+      hierboven.</p>
+      <p>Nog niet opnieuw besteld? Ga terug naar de website en start een nieuwe bestelling.</p>
       <p>Lionsclub Voorschoten</p>
       <p style="margin-top:24px;font-size:12px;color:#8a8a8d;">Wil je geen e-mails meer van ons ontvangen? {{afmeldlink}}.</p>
     `.trim(),
@@ -115,12 +117,17 @@ const productEmailTemplates: Partial<Record<EmailTemplateType, RenderableTemplat
     `.trim(),
   },
   PAYMENT_FAILED: {
-    subject: "Betaling voor {{event_naam}} niet gelukt",
+    subject: "Betaling niet gelukt: bestelling van {{besteltijd}}",
     bodyHtml: `
       <p>Beste {{voornaam}},</p>
-      <p>Helaas is de betaling voor jouw bestelling bij <strong>{{event_naam}}</strong> niet gelukt,
-      geannuleerd of verlopen. Er is niets afgeschreven en jouw bestelling is niet gereserveerd.</p>
-      <p>Wil je het nog eens proberen? Ga terug naar de website en plaats een nieuwe bestelling.</p>
+      <p>De betaling van jouw bestelling bij <strong>{{event_naam}}</strong> van <strong>{{besteltijd}}</strong>
+      (bestelnummer {{bestelnummer}}) is niet gelukt, geannuleerd of verlopen. Voor deze bestelling is niets
+      afgeschreven en hij is niet gereserveerd. Het ging om:</p>
+      {{bestelling}}
+      <p><strong>Heb je daarna al opnieuw besteld en betaald?</strong> Dan is die nieuwe bestelling gewoon in orde;
+      daarvoor krijg je een aparte bevestiging met het afhaalbewijs. Deze e-mail gaat alleen over de bestelling
+      hierboven.</p>
+      <p>Nog niet opnieuw besteld? Ga terug naar de website en plaats een nieuwe bestelling.</p>
       <p>Lionsclub Voorschoten</p>
       <p style="margin-top:24px;font-size:12px;color:#8a8a8d;">Wil je geen e-mails meer van ons ontvangen? {{afmeldlink}}.</p>
     `.trim(),

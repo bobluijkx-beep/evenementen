@@ -9,6 +9,7 @@ export const ORDER_TEMPLATE_PLACEHOLDERS = [
   "bestelling",
   "totaalbedrag",
   "bestelnummer",
+  "besteltijd",
   "afhaalinfo",
   "afhaal_titel",
   "afhaal_instructie",

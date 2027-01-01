@@ -28,6 +28,7 @@ export type OrderWithRelations = {
   buyerName: string;
   buyerEmail: string;
   buyerPhone: string | null;
+  createdAt: Date;
   isDelivery: boolean;
   deliveryStreet: string | null;
   deliveryHouseNumber: string | null;
@@ -269,6 +270,8 @@ export async function renderOrderEmail(
       // Gedoneerd bedrag (bv. "€25,00"), vooral voor de bedankmail bij alleen een donatie.
       donatie_bedrag: `€${(donationCents / 100).toFixed(2).replace(".", ",")}`,
       bestelnummer: shortOrderNumber(order.id),
+      // "28 december om 11:03": wanneer de bestelling geplaatst is (o.a. in de mail "betaling niet gelukt").
+      besteltijd: `${order.createdAt.toLocaleDateString("nl-NL", { timeZone: "Europe/Amsterdam", day: "numeric", month: "long" })} om ${order.createdAt.toLocaleTimeString("nl-NL", { timeZone: "Europe/Amsterdam", hour: "2-digit", minute: "2-digit" })}`,
       // Bij bezorgen staat hier het bezorgadres i.p.v. de afhaalinformatie, zodat bestaande templates
       // met {{afhaalinfo}} vanzelf kloppen. Witregel tussen de kop en het adres.
       afhaalinfo: donationOnly
