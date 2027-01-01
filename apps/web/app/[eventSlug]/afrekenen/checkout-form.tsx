@@ -81,13 +81,16 @@ export function CheckoutForm({
   const freeFromApplies = deliveryFeeCents > 0 && deliveryFreeFromCents != null;
   const missingForFree = freeFromApplies ? Math.max(0, deliveryFreeFromCents! - productsCents) : 0;
 
-  // Poedersuiker: 1 zakje per x oliebollen (naar boven afgerond); de server rekent dit bij het bestellen na.
-  const [wantsSugar, setWantsSugar] = useState(false);
+  // Poedersuiker: "nee" of een aantal zakjes, maximaal 1 per x oliebollen (naar boven afgerond); de server
+  // begrenst het bij het bestellen opnieuw.
+  const [sugarChoice, setSugarChoice] = useState(0);
   const sugarUnits = powderedSugar
     ? items.reduce((sum, item) => sum + (powderedSugar.units[item.productId] ?? 0) * item.quantity, 0)
     : 0;
-  const sugarBags = powderedSugar && sugarUnits > 0 ? Math.ceil(sugarUnits / powderedSugar.perUnits) : 0;
-  const sugarCents = wantsSugar ? sugarBags * (powderedSugar?.priceCents ?? 0) : 0;
+  const maxSugarBags = powderedSugar && sugarUnits > 0 ? Math.ceil(sugarUnits / powderedSugar.perUnits) : 0;
+  // Minder oliebollen in de winkelwagen dan bij het kiezen: nooit boven het maximum.
+  const sugarBags = Math.min(sugarChoice, maxSugarBags);
+  const sugarCents = sugarBags * (powderedSugar?.priceCents ?? 0);
 
   // Afhaaltijdslot: bij afhalen kiest de klant zelf; volle slots komen niet in de lijst.
   // Alleen voor iets om op te halen (producten); tickets en donaties hebben geen afhaaltijd.
@@ -248,28 +251,32 @@ export function CheckoutForm({
             </Card>
           )}
 
-          {powderedSugar && sugarBags > 0 && (
+          {powderedSugar && maxSugarBags > 0 && (
             <Card>
-              <CardContent>
-                <label className="flex cursor-pointer items-start gap-3 text-sm">
-                  <input
-                    type="checkbox"
-                    name="powderedSugar"
-                    checked={wantsSugar}
-                    onChange={(e) => setWantsSugar(e.target.checked)}
-                    className="mt-0.5 size-4 shrink-0 accent-[var(--primary)]"
-                  />
-                  <span>
-                    <span className="block font-medium">
-                      Poedersuiker erbij ({sugarBags} {sugarBags === 1 ? "zakje" : "zakjes"},{" "}
-                      {powderedSugar.priceCents === 0 ? "gratis" : euro(sugarBags * powderedSugar.priceCents)})
-                    </span>
-                    <span className="block text-muted-foreground">
-                      1 zakje per {powderedSugar.perUnits} oliebollen
-                      {powderedSugar.priceCents > 0 ? `, ${euro(powderedSugar.priceCents)} per zakje` : ""}.
-                    </span>
-                  </span>
-                </label>
+              <CardContent className="flex flex-col gap-3 text-sm">
+                <div>
+                  <h2 className="font-heading text-base font-medium">Poedersuiker erbij?</h2>
+                  <p className="text-muted-foreground">
+                    {powderedSugar.priceCents === 0 ? "Gratis" : `${euro(powderedSugar.priceCents)} per zakje`},
+                    maximaal 1 zakje per {powderedSugar.perUnits} oliebollen.
+                  </p>
+                </div>
+                <input type="hidden" name="powderedSugarBags" value={sugarBags} />
+                <div className="flex flex-wrap gap-2">
+                  {Array.from({ length: maxSugarBags + 1 }, (_, n) => n).map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      onClick={() => setSugarChoice(n)}
+                      aria-pressed={sugarBags === n}
+                      className={`min-w-12 rounded-xl border px-3 py-2 font-medium tabular-nums transition ${
+                        sugarBags === n ? "border-primary bg-primary/10" : "border-border"
+                      }`}
+                    >
+                      {n === 0 ? "Nee" : `${n} ${n === 1 ? "zakje" : "zakjes"}`}
+                    </button>
+                  ))}
+                </div>
               </CardContent>
             </Card>
           )}
@@ -303,7 +310,7 @@ export function CheckoutForm({
                   Bestel nog voor {euro(missingForFree)} en we bezorgen gratis.
                 </p>
               )}
-              {wantsSugar && sugarBags > 0 && (
+              {sugarBags > 0 && (
                 <div className="flex items-center justify-between text-sm">
                   <span>{sugarBags}x Zakje poedersuiker</span>
                   <span>{sugarCents > 0 ? `€${(sugarCents / 100).toFixed(2)}` : "gratis"}</span>

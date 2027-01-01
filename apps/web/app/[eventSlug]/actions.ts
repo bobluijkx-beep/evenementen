@@ -51,7 +51,7 @@ export async function startCheckout(formData: FormData): Promise<void> {
   const phoneRaw = String(formData.get("buyerPhone") ?? "").trim();
   const buyerPhone = phoneRaw ? normalizePhone(phoneRaw) : null;
   const wantsDelivery = formData.get("deliveryMethod") === "delivery";
-  const powderedSugar = formData.get("powderedSugar") === "on";
+  const powderedSugarBags = Math.max(0, Math.floor(Number(formData.get("powderedSugarBags") ?? 0)) || 0);
   const pickupSlotStart = wantsDelivery ? null : String(formData.get("pickupSlot") ?? "") || null;
 
   // Een combi-regel in de winkelwagen heeft als productId de synthetische sleutel
@@ -158,7 +158,7 @@ export async function startCheckout(formData: FormData): Promise<void> {
       mailingCampaignId,
       campaignLinkId,
       referrerHost,
-      powderedSugar,
+      powderedSugarBags,
       pickupSlotStart,
     });
     checkoutUrl = result.checkoutUrl;

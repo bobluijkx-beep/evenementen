@@ -24,11 +24,11 @@ function EventSugarForm({ event }: { event: PowderedSugarEvent }) {
       <p className="text-sm font-semibold">{event.name}</p>
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" name="enabled" defaultChecked={event.enabled} className="size-4" />
-        Vinkje &ldquo;poedersuiker erbij&rdquo; tonen bij online bestellen
+        &ldquo;Poedersuiker erbij?&rdquo; tonen bij online bestellen
       </label>
       <div className="flex flex-wrap gap-3">
         <div className="flex flex-col gap-1">
-          <Label htmlFor={`perUnits-${event.id}`}>1 zakje per … oliebollen</Label>
+          <Label htmlFor={`perUnits-${event.id}`}>Maximaal 1 zakje per … oliebollen</Label>
           <Input
             id={`perUnits-${event.id}`}
             name="perUnits"
@@ -53,7 +53,9 @@ function EventSugarForm({ event }: { event: PowderedSugarEvent }) {
           />
         </div>
       </div>
-      <p className="text-xs text-muted-foreground">0,00 = gratis. Het aantal zakjes wordt naar boven afgerond.</p>
+      <p className="text-xs text-muted-foreground">
+        0,00 = gratis. De klant kiest &ldquo;Nee&rdquo; of 1 tot het maximum aantal zakjes (naar boven afgerond).
+      </p>
       {event.products.length > 0 && (
         <fieldset className="flex flex-col gap-1">
           <legend className="text-sm font-medium">Telt mee als oliebol</legend>
@@ -84,8 +86,8 @@ export function PowderedSugarForm({ events }: { events: PowderedSugarEvent[] }) 
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
         <p className="text-xs text-muted-foreground">
-          Bij het afrekenen kan de klant aanvinken dat hij poedersuiker wil. Het aantal zakjes staat in de bevestiging,
-          op het afhaalbewijs, op de pakbon en in de scanner.
+          Bij het afrekenen kiest de klant &ldquo;Nee&rdquo; of een aantal zakjes poedersuiker. Het aantal zakjes staat
+          in de bevestiging, op het afhaalbewijs, op de pakbon en in de scanner.
         </p>
         {events.length === 0 ? (
           <p className="text-sm text-muted-foreground">Geen evenement met producten in het werkjaar.</p>

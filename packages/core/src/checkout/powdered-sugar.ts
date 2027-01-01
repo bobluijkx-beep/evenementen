@@ -1,6 +1,5 @@
-/* Poedersuiker bij online bestellingen (admin → Instellingen → Poedersuiker): de koper vinkt aan dat hij
- * poedersuiker wil, en krijgt dan 1 zakje per `perUnits` oliebollen (naar boven afgerond) tegen `priceCents`
- * per zakje (0 = gratis). Puur, getest in powdered-sugar.test.ts. Zonder imports: ook de afrekenpagina gebruikt dit. */
+/* Poedersuiker bij online bestellingen (admin → Instellingen → Poedersuiker): de koper kiest "nee" of een aantal
+ * zakjes, maximaal 1 zakje per `perUnits` oliebollen (naar boven afgerond), tegen `priceCents` per zakje (0 = gratis). Puur, getest in powdered-sugar.test.ts. Zonder imports: ook de afrekenpagina gebruikt dit. */
 
 export interface PowderedSugarConfig {
   enabled: boolean;
@@ -49,10 +48,16 @@ export function countsForPowderedSugar(
   return config.productIds.length > 0 ? config.productIds.includes(product.id) : /oliebol/i.test(product.name);
 }
 
-/** Aantal zakjes bij `units` meetellende stuks (0 als het uit staat of er geen oliebollen zijn). */
+/** Maximaal aantal zakjes bij `units` meetellende stuks (0 als het uit staat of er geen oliebollen zijn). */
 export function powderedSugarBagsFor(config: PowderedSugarConfig, units: number): number {
   if (!config.enabled || units <= 0) return 0;
   return Math.ceil(units / config.perUnits);
+}
+
+/** Het gevraagde aantal zakjes, begrensd op 0 … het maximum (ongeldige invoer = 0). */
+export function clampPowderedSugarBags(config: PowderedSugarConfig, units: number, requested: unknown): number {
+  const n = Math.floor(Number(requested));
+  return Number.isFinite(n) && n > 0 ? Math.min(n, powderedSugarBagsFor(config, units)) : 0;
 }
 
 /** "gratis" of "€ 0,50 per zakje". */

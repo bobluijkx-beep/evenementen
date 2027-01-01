@@ -10,7 +10,7 @@ import {
   OnlineOrdersClosedError,
   PickupSlotUnavailableError,
 } from "./errors";
-import { countsForPowderedSugar, powderedSugarBagsFor } from "./powdered-sugar";
+import { clampPowderedSugarBags, countsForPowderedSugar } from "./powdered-sugar";
 import { loadPowderedSugarConfig } from "./powdered-sugar-settings";
 import { loadPickupSlotConfig, takenSlotCounts } from "../pickup-slots/service";
 import { bookableSlots, customerChoosesSlot } from "../pickup-slots/slots";
@@ -92,8 +92,9 @@ export async function createOrder(params: {
   campaignLinkId?: string;
   /** Website waar de koper vandaan kwam (lions_src-cookie, publieke input): alleen een geldige hostnaam. */
   referrerHost?: string;
-  /** Koper vinkte poedersuiker aan (admin → Instellingen → Poedersuiker); aantal en prijs bepaalt de server. */
-  powderedSugar?: boolean;
+  /** Gekozen aantal zakjes poedersuiker (admin → Instellingen → Poedersuiker); de server begrenst het op het
+   * maximum (1 per x oliebollen) en bepaalt de prijs. */
+  powderedSugarBags?: number;
   /** Gekozen afhaaltijdslot (ISO-begintijd); verplicht bij afhalen als de tijdslots aanstaan. */
   pickupSlotStart?: string | null;
 }): Promise<{ orderId: string; checkoutUrl: string }> {
@@ -120,7 +121,7 @@ export async function createOrder(params: {
   }
 
   const [sugarConfig, slotConfig] = await Promise.all([
-    params.powderedSugar ? loadPowderedSugarConfig(event) : null,
+    params.powderedSugarBags && params.powderedSugarBags > 0 ? loadPowderedSugarConfig(event) : null,
     loadPickupSlotConfig(event),
   ]);
 
@@ -332,14 +333,16 @@ export async function createOrder(params: {
     const deliveryFeeCents = delivery ? deliveryFeeFor(productsCents, event) : 0;
     totalCents += deliveryFeeCents;
 
-    // Poedersuiker: 1 zakje per x oliebollen (ook uit combi's), tegen de ingestelde prijs (0 = gratis).
+    // Poedersuiker: het gekozen aantal, hoogstens 1 zakje per x oliebollen (ook uit combi's), tegen de ingestelde
+    // prijs (0 = gratis).
     const powderedSugarBags =
       sugarConfig && !donationOnly
-        ? powderedSugarBagsFor(
+        ? clampPowderedSugarBags(
             sugarConfig,
             resolvedLines
               .filter((line) => countsForPowderedSugar(sugarConfig, byId.get(line.productId)!))
               .reduce((sum, line) => sum + line.quantity, 0),
+            params.powderedSugarBags,
           )
         : 0;
     const powderedSugarCents = powderedSugarBags * (sugarConfig?.priceCents ?? 0);

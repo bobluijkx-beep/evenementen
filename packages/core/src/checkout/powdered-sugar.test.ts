@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  clampPowderedSugarBags,
   countsForPowderedSugar,
   powderedSugarBagsFor,
   powderedSugarPriceText,
@@ -33,6 +34,16 @@ describe("Poedersuiker", () => {
     const chosen = { ...c, productIds: ["b"] };
     expect(countsForPowderedSugar(chosen, { id: "a", name: "Oliebol met krenten" })).toBe(false);
     expect(countsForPowderedSugar(chosen, { id: "b", name: "Appelbeignet" })).toBe(true);
+  });
+
+  it("de klant kiest nee of een aantal tot het maximum", () => {
+    const c = readPowderedSugarConfig({ enabled: true, perUnits: 10 });
+    expect(clampPowderedSugarBags(c, 25, 2)).toBe(2);
+    expect(clampPowderedSugarBags(c, 25, 9)).toBe(3);
+    expect(clampPowderedSugarBags(c, 25, 0)).toBe(0);
+    expect(clampPowderedSugarBags(c, 25, "abc")).toBe(0);
+    expect(clampPowderedSugarBags(c, 25, -1)).toBe(0);
+    expect(clampPowderedSugarBags({ ...c, enabled: false }, 25, 2)).toBe(0);
   });
 
   it("prijs: 0 = gratis", () => {
