@@ -8,7 +8,9 @@ import { getSetting, setSetting } from "../settings/settings";
 import { drawBrandBand, embedClubLogo } from "../brand/pdf-brand-band";
 import { getWebBaseUrl } from "../utils/base-url";
 import { eventSender, sendEmail } from "../email/resend";
-import { wrapEmailHtml } from "../email/layout";
+import { renderWithLayout } from "../email/layout";
+import { getEmailLayoutHtml } from "../email/get-layout";
+import { eventBrandingVars } from "../email/event-branding";
 import {
   formatInvoiceNumber,
   invoiceLinesFromSale,
@@ -60,14 +62,22 @@ export function verifyInvoiceToken(token: string): { invoiceId: string } | null 
   return { invoiceId };
 }
 
-/** Publieke link naar de pdf (hoofddomein, werkt zonder inloggen). */
-export function stallInvoiceUrl(invoiceId: string): string {
-  return `${getWebBaseUrl()}/factuur/${signInvoiceToken(invoiceId)}`;
+/** Adres van de website voor dit evenement: het eigen domein (bv. https://www.oliebollenlions.nl) als dat er
+ * is, anders het hoofddomein. Op het eigen domein werken /factuur/... en /brand/... net zo goed, en het hangt
+ * dan niet af van NEXT_PUBLIC_WEB_URL in de kraam-app. Lokaal (development) altijd het hoofddomein. */
+export function invoiceWebOrigin(event: { domain: string | null } | null | undefined): string {
+  if (event?.domain && process.env.NODE_ENV === "production") return `https://${event.domain}`;
+  return getWebBaseUrl().replace(/\/$/, "");
+}
+
+/** Publieke link naar de pdf (werkt zonder inloggen). */
+export function stallInvoiceUrl(invoiceId: string, event?: { domain: string | null } | null): string {
+  return `${invoiceWebOrigin(event)}/factuur/${signInvoiceToken(invoiceId)}`;
 }
 
 /** QR-code met de downloadlink, als data-URL voor een <img>. */
-export function stallInvoiceQrDataUrl(invoiceId: string): Promise<string> {
-  return QRCode.toDataURL(stallInvoiceUrl(invoiceId), { margin: 1, width: 480 });
+export function stallInvoiceQrDataUrl(invoiceId: string, event?: { domain: string | null } | null): Promise<string> {
+  return QRCode.toDataURL(stallInvoiceUrl(invoiceId, event), { margin: 1, width: 480 });
 }
 
 /* ------------------------------------------------------------------------------------------------ */
@@ -219,13 +229,16 @@ const dateNl = (d: Date, time = false) =>
 
 export type StallInvoiceWithSale = StallInvoice & {
   sale: { soldAt: Date; paymentMethod: "CASH" | "CARD" };
-  event: { name: string };
+  event: { name: string; domain: string | null };
 };
 
 export async function loadStallInvoice(invoiceId: string): Promise<StallInvoiceWithSale | null> {
   return prisma.stallInvoice.findUnique({
     where: { id: invoiceId },
-    include: { sale: { select: { soldAt: true, paymentMethod: true } }, event: { select: { name: true } } },
+    include: {
+      sale: { select: { soldAt: true, paymentMethod: true } },
+      event: { select: { name: true, domain: true } },
+    },
   });
 }
 
@@ -412,8 +425,13 @@ export async function sendStallInvoiceEmail(invoiceId: string, to: string): Prom
   if (!invoice) return { ok: false, error: "Factuur niet gevonden." };
   const event = await prisma.event.findUniqueOrThrow({
     where: { id: invoice.eventId },
-    select: { senderName: true, senderEmail: true, replyToEmail: true },
+    select: { senderName: true, senderEmail: true, replyToEmail: true, theme: true, domain: true },
   });
+  // Zelfde opmaak als de bestelbevestiging: standaardlay-out van de organisatie met het logo in de kop.
+  const [layoutHtml, brandingVars] = await Promise.all([
+    getEmailLayoutHtml({ organizationId: invoice.organizationId, layoutId: null }),
+    eventBrandingVars(event.theme, { logoBaseUrl: invoiceWebOrigin(event) }),
+  ]);
   const seller = readInvoiceSettings(JSON.stringify(invoice.seller));
   const pdfBytes = await generateStallInvoicePdf(invoice);
   const subject = `Factuur ${invoice.number} - ${seller.name}`;
@@ -427,7 +445,7 @@ export async function sendStallInvoiceEmail(invoiceId: string, to: string): Prom
   const result = await sendEmail({
     to,
     subject,
-    html: wrapEmailHtml({ subject, bodyHtml }),
+    html: renderWithLayout({ layoutHtml, content: { subject, bodyHtml }, vars: brandingVars }).bodyHtml,
     attachments: [{ filename: stallInvoiceFilename(invoice), content: Buffer.from(pdfBytes).toString("base64") }],
     from: eventSender(event),
     ...(seller.email ? { replyTo: seller.email } : {}),

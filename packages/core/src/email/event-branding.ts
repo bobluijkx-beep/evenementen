@@ -23,7 +23,10 @@ const HERO_TARGET_WIDTH = 680;
  * niet (netwerkfout, onbekend formaat), dan valt de afbeelding terug op alleen CSS-sizing
  * — werkt nog steeds in vrijwel alle mailclients, alleen Outlook desktop kan 'm dan
  * verkeerd schalen. */
-export async function eventBrandingVars(theme: unknown): Promise<Record<string, string>> {
+export async function eventBrandingVars(
+  theme: unknown,
+  options: { logoBaseUrl?: string } = {},
+): Promise<Record<string, string>> {
   const { logoUrl, heroImageUrl } = readEventThemeAssets(theme);
 
   const [logoDimensions, heroDimensions] = await Promise.all([
@@ -32,7 +35,7 @@ export async function eventBrandingVars(theme: unknown): Promise<Record<string, 
   ]);
 
   // Zonder eigen eventlogo: het Lions-logo (boven "Lionsclub Voorschoten" in de kopbalk).
-  let event_logo_html = clubLogoEmailHtml();
+  let event_logo_html = clubLogoEmailHtml(64, options.logoBaseUrl);
   if (logoUrl) {
     const width = logoDimensions
       ? Math.round((logoDimensions.width / logoDimensions.height) * LOGO_TARGET_HEIGHT)

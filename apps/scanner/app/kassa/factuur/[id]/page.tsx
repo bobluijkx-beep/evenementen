@@ -24,8 +24,8 @@ export default async function InvoiceDetailPage({
   const { gemaild, gegevens } = await searchParams;
   const invoice = await loadStallInvoice(id);
   if (!invoice || invoice.eventId !== actor.staff.eventId) notFound();
-  const qr = await stallInvoiceQrDataUrl(invoice.id);
-  const url = stallInvoiceUrl(invoice.id);
+  const qr = await stallInvoiceQrDataUrl(invoice.id, invoice.event);
+  const url = stallInvoiceUrl(invoice.id, invoice.event);
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-lg flex-col gap-4 p-3">
