@@ -1,6 +1,7 @@
 import "server-only";
 import { prisma } from "../db";
-import { getPosPayment } from "../mollie/pos";
+import { cancelPosPayment, getPosPayment } from "../mollie/pos";
+import { posShouldAutoCancel } from "./pos-flow";
 
 export const POS_FINAL_STATUSES = ["paid", "mismatch", "failed", "canceled", "expired", "error"] as const;
 
@@ -15,7 +16,16 @@ export async function syncPosPayment(posId: string) {
   if (!pos) return null;
   if (!pos.molliePaymentId || pos.saleId || pos.status === "error" || pos.status === "mismatch") return pos;
 
-  const state = await getPosPayment(pos.event.organizationId, pos.molliePaymentId);
+  let state = await getPosPayment(pos.event.organizationId, pos.molliePaymentId);
+  // Staat het bedrag al 90 s klaar zonder dat de klant begonnen is, dan zelf afbreken: anders houdt Mollie hem 2 tot
+  // 15 minuten open en blijft de terminal bezet. Afbreken kan alleen zolang de klant niet betaalt (Mollie weigert
+  // het anders); daarna opnieuw de echte stand ophalen.
+  // updatedAt = het moment van versturen naar Mollie (bij "open" verandert de rij daarna niet meer); createdAt kan
+  // eerder liggen als de betaling in de wachtrij van een gedeelde terminal stond.
+  if (posShouldAutoCancel(state.status, pos.updatedAt)) {
+    await cancelPosPayment(pos.event.organizationId, pos.molliePaymentId);
+    state = await getPosPayment(pos.event.organizationId, pos.molliePaymentId);
+  }
   let saleId: string | null = pos.saleId;
   if (state.status === "paid" && !saleId) {
     if (state.amountCents !== pos.amountCents) {

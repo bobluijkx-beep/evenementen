@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ScanLine, ShoppingBasket, Wallet } from "lucide-react";
+import { CreditCard, ScanLine, ShoppingBasket, Wallet } from "lucide-react";
 import { Button } from "@lions/ui";
 import { getScannerActor } from "@/lib/actor";
 import { signOut, staffSignOut } from "./actions/auth";
@@ -59,6 +59,18 @@ export default async function StartPage() {
         Scanner
         <span className="text-sm font-normal opacity-90">Tickets en afhaalbewijzen</span>
       </Link>
+      {actor.kind === "staff" && (
+        <Link
+          href="/pinnen"
+          className="flex items-center justify-center gap-3 rounded-3xl border-2 border-foreground/25 p-3 text-lg font-bold active:scale-[0.99]"
+        >
+          <CreditCard aria-hidden className="size-7" />
+          Pinnen instellen
+          <span className="text-sm font-normal text-muted-foreground">
+            {actor.staff.usePosTerminal && actor.staff.posTerminalId ? "telefoon gekoppeld" : "telefoon koppelen"}
+          </span>
+        </Link>
+      )}
       <InstallButton staffCode={actor.kind === "staff" ? actor.staff.token : null} />
     </main>
   );

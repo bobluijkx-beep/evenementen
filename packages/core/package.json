@@ -12,6 +12,7 @@
     "./email/placeholders": "./src/email/placeholders.ts",
     "./pricing/tiers": "./src/pricing/tiers.ts",
     "./stall/cash-summary": "./src/stall/cash-summary.ts",
+    "./stall/pos-flow": "./src/stall/pos-flow.ts",
     "./utils/event-domain": "./src/utils/event-domain.ts",
     "./utils/event-site": "./src/utils/event-site.ts",
     "./utils/image-dimensions": "./src/utils/image-dimensions.ts",
