@@ -64,12 +64,16 @@ export function verifyInvoiceToken(token: string): { invoiceId: string } | null 
   return { invoiceId };
 }
 
-/** Adres van de website voor dit evenement: het eigen domein (bv. https://www.oliebollenlions.nl) als dat er
- * is, anders het hoofddomein. Op het eigen domein werken /factuur/... en /brand/... net zo goed, en het hangt
- * dan niet af van NEXT_PUBLIC_WEB_URL in de kraam-app. Lokaal (development) altijd het hoofddomein. */
+/** Hoofddomein van de website (zie de aliassen van het Vercel-project "evenementen"). */
+const MAIN_WEB_ORIGIN = "https://www.lionsfeest.nl";
+
+/** Adres van de website voor de factuurlink en het logo: het eigen domein van het evenement (bv.
+ * https://www.oliebollenlions.nl) als dat er is, anders het hoofddomein. /factuur/... en /brand/... werken op
+ * elk domein. Bewust niet NEXT_PUBLIC_WEB_URL: die kan per Vercel-project verschillen (in de kraam-app stond
+ * nog een oud adres). Lokaal (development) wel NEXT_PUBLIC_WEB_URL, anders springt een test naar live. */
 export function invoiceWebOrigin(event: { domain: string | null } | null | undefined): string {
-  if (event?.domain && process.env.NODE_ENV === "production") return `https://${event.domain}`;
-  return getWebBaseUrl().replace(/\/$/, "");
+  if (process.env.NODE_ENV !== "production") return getWebBaseUrl().replace(/\/$/, "");
+  return event?.domain ? `https://${event.domain}` : MAIN_WEB_ORIGIN;
 }
 
 /** Publieke link naar de pdf (werkt zonder inloggen). */
