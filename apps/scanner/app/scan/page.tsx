@@ -19,10 +19,10 @@ export default async function ScanPage() {
         </Link>
         <div className="flex items-center gap-2">
           <Link
-            href="/scan/opgehaald"
+            href="/scan/bestellingen"
             className="rounded-lg border border-border px-3 py-1.5 text-sm font-semibold shadow-sm"
           >
-            Opgehaald
+            Bestellingen
           </Link>
           <span className="max-w-32 truncate text-sm text-muted-foreground">{actor.label}</span>
         </div>

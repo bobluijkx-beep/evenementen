@@ -470,7 +470,7 @@ function PickupResultPage({ feedback, onClose }: { feedback: NonNullable<Feedbac
           Volgende scan
         </button>
         <Link
-          href="/scan/opgehaald"
+          href="/scan/bestellingen?filter=opgehaald"
           className="flex min-h-12 items-center justify-center rounded-2xl border-2 border-foreground/25 bg-card px-3 text-center text-lg leading-tight font-bold text-foreground shadow-sm active:scale-[0.98]"
         >
           Lijst opgehaalde bestellingen
