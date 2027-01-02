@@ -1,5 +1,13 @@
 import { NextResponse } from "next/server";
-import { prisma, priceCart, getTierGroupConfigs, parseAmsterdamDatetimeLocal } from "@lions/core";
+import {
+  amsterdamYear,
+  findStaffByToken,
+  getTierGroupConfigs,
+  parseAmsterdamDatetimeLocal,
+  priceCart,
+  prisma,
+  staffYearProblem,
+} from "@lions/core";
 import { getScannerActor } from "@/lib/actor";
 
 export const dynamic = "force-dynamic";
@@ -88,7 +96,7 @@ export async function POST(request: Request) {
   const actor = await getScannerActor();
   if (!actor || actor.kind !== "staff")
     return NextResponse.json({ ok: false, error: "Geen verkoper." }, { status: 401 });
-  const staff = actor.staff;
+  const loggedIn = actor.staff;
 
   const body = (await request.json().catch(() => null)) as {
     clientId?: unknown;
@@ -131,6 +139,17 @@ export async function POST(request: Request) {
 
   const existing = await prisma.stallSale.findUnique({ where: { clientId }, select: { id: true } });
   if (existing) return NextResponse.json({ ok: true, duplicate: true });
+
+  // Afspraak: een verkoop hoort bij het evenement van het jaar waarin hij plaatsvond. Een offline verkoop van
+  // 31 december die pas in januari binnenkomt, gaat dus nog naar het oude jaar. Bestaat dat jaar niet, dan 503:
+  // de kassa bewaart de verkoop en probeert het later opnieuw (een 4xx zou hem weggooien).
+  let staff = loggedIn;
+  if (staffYearProblem(staff, soldAt)) {
+    const forYear = await findStaffByToken(loggedIn.token, amsterdamYear(soldAt));
+    const problem = forYear ? staffYearProblem(forYear, soldAt) : staffYearProblem(loggedIn, soldAt);
+    if (!forYear || problem) return NextResponse.json({ ok: false, error: problem }, { status: 503 });
+    staff = forYear;
+  }
 
   const products = await prisma.product.findMany({
     where: { eventId: staff.eventId, kind: "MERCHANDISE", availableInStall: true },

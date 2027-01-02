@@ -148,6 +148,7 @@ export function KassaClient({
   posLinked = false,
   posDevice = "phone",
   posTerminalName = null,
+  yearProblem = null,
 }: {
   staffName: string;
   eventName: string;
@@ -161,6 +162,8 @@ export function KassaClient({
   posDevice?: "terminal" | "phone";
   /** Naam van de gekoppelde terminal (zoals in Mollie), voor in de kop; null = geen pinkoppeling. */
   posTerminalName?: string | null;
+  /** Dit evenement is niet van het huidige jaar (volgend jaar nog niet klaargezet): niets nieuws vastleggen. */
+  yearProblem?: string | null;
 }) {
   const [screen, setScreen] = useState<Screen>("products");
   const [basket, setBasket] = useState<Record<string, number>>({});
@@ -339,6 +342,7 @@ export function KassaClient({
 
   async function paymentDone() {
     if (!method || !hasSale) return;
+    if (yearProblem) return setMessage(yearProblem);
     const sale: QueuedSale = {
       clientId: newId(),
       method,
@@ -382,6 +386,7 @@ export function KassaClient({
 
   async function startPos() {
     if (!hasSale || posBusy) return;
+    if (yearProblem) return setMessage(yearProblem);
     setPosBusy(true);
     setMessage(null);
     const clientId = newId();
@@ -541,6 +546,11 @@ export function KassaClient({
     // Precies één scherm hoog (h-dvh): de knoppen verdelen de beschikbare ruimte, zodat er niet gescrold
     // hoeft te worden (alleen bij heel veel producten scrolt de lijst).
     <main className="mx-auto flex h-dvh max-w-lg flex-col gap-3 overflow-y-auto p-3">
+      {yearProblem && (
+        <p className="shrink-0 rounded-xl bg-red-600 px-3 py-2 text-center text-sm font-semibold text-white">
+          {yearProblem}
+        </p>
+      )}
       <div className="flex shrink-0 items-center justify-between gap-2 text-sm">
         {locked ? (
           <button

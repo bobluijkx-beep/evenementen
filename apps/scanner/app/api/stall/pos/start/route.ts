@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { claimTerminal, prisma, terminalQueueFor } from "@lions/core";
+import { claimTerminal, prisma, staffYearProblem, terminalQueueFor } from "@lions/core";
 import { sendPosToMollie } from "@/lib/pos-send";
 import { getPosActor, posView } from "@/lib/pos-actor";
 import { priceStallSale } from "@/lib/stall-cart";
@@ -11,6 +11,8 @@ export const dynamic = "force-dynamic";
 export async function POST(request: Request) {
   const staff = await getPosActor();
   if (!staff) return NextResponse.json({ ok: false, error: "Pinkoppeling staat niet aan voor jou." }, { status: 403 });
+  const yearProblem = staffYearProblem(staff);
+  if (yearProblem) return NextResponse.json({ ok: false, error: yearProblem }, { status: 409 });
   const priced = await priceStallSale(staff.eventId, await request.json().catch(() => null));
   if (!priced.ok) return NextResponse.json(priced, { status: 400 });
 

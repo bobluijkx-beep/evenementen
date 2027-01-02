@@ -20,6 +20,7 @@ export * from "./stall/pos-reconcile";
 export * from "./stall/pos-mollie";
 export * from "./stall/pos-sale";
 export * from "./stall/pos-flow";
+export * from "./stall/staff-year";
 export * from "./stall/pos-queue";
 export * from "./mollie/pos";
 export * from "./pricing/cart";

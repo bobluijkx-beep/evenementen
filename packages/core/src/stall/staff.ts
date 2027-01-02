@@ -2,6 +2,8 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 import QRCode from "qrcode";
 import { prisma } from "../db";
+import { amsterdamYear } from "../events/next-year-shift";
+import { pickStaffForYear } from "./staff-year";
 
 /* Verkopers zonder account (StallStaff): een persoonlijke QR-code met een geheime code opent de
  * scanner-app (scannen + kraamverkoop) op hun naam. */
@@ -22,31 +24,43 @@ const STAFF_EVENT_SELECT = {
   endsAt: true,
 } as const;
 
-/** Verkoper bij een QR-/inlogcode. Een code van een eerder jaar schuift door naar dezelfde verkoper in het
- * werkjaar: "Zet <jaar> klaar" kopieert de verkopers met previousStaffId, en zodra dat jaar het werkjaar is
- * (Event.isVisible) geldt de oude code voor de kopie. Zo werken de QR-kaartjes en de telefoons elk jaar door
- * (2028, 2029, …). Staat de verkoper in het werkjaar uit, dan werkt de code niet. Is het nieuwe jaar nog niet
- * actief, dan blijft de code bij het eigen jaar. */
-export async function findStaffByToken(token: string | undefined | null) {
+/** Verkoper bij een QR-/inlogcode, voor het evenement van het gevraagde kalenderjaar (standaard nu). Een code van
+ * een eerder of later jaar werkt ook: "Zet <jaar> klaar" kopieert de verkopers met previousStaffId, en hier wordt
+ * uit die reeks de verkoper van het goede jaar gekozen (pickStaffForYear). Zo werken de QR-kaartjes en telefoons
+ * elk jaar door (2028, 2029, …) en komt een verkoop nooit op een ander jaar terecht. Is het jaar nog niet
+ * klaargezet, dan het laatste jaar ervóór (de app opent, maar legt niets vast: staffYearProblem). Staat de
+ * verkoper in dat jaar uit, dan werkt de code niet. */
+export async function findStaffByToken(token: string | undefined | null, year: number = amsterdamYear(new Date())) {
   if (!token || token.length < 20 || token.length > 100) return null;
   const found = await prisma.stallStaff.findUnique({
     where: { token },
     include: { event: { select: STAFF_EVENT_SELECT } },
   });
   if (!found) return null;
-  let staff = found;
-  let current = found;
-  for (let hop = 0; hop < 10; hop++) {
+  const chain = [found];
+  // Eerdere jaren
+  for (let cur = found, hop = 0; cur.previousStaffId && hop < 10; hop++) {
+    const prev = await prisma.stallStaff.findUnique({
+      where: { id: cur.previousStaffId },
+      include: { event: { select: STAFF_EVENT_SELECT } },
+    });
+    if (!prev) break;
+    chain.push(prev);
+    cur = prev;
+  }
+  // Latere jaren
+  for (let cur = found, hop = 0; hop < 10; hop++) {
     const next = await prisma.stallStaff.findFirst({
-      where: { previousStaffId: current.id },
+      where: { previousStaffId: cur.id },
       orderBy: { createdAt: "desc" },
       include: { event: { select: STAFF_EVENT_SELECT } },
     });
     if (!next) break;
-    current = next;
-    if (next.event.isVisible) staff = next;
+    chain.push(next);
+    cur = next;
   }
-  if (!staff.isActive) return null;
+  const staff = pickStaffForYear(chain, year);
+  if (!staff || !staff.isActive) return null;
   return staff;
 }
 

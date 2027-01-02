@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { prisma, getTierGroupConfigs, getMollieTerminal } from "@lions/core";
+import { prisma, getTierGroupConfigs, getMollieTerminal, staffYearProblem } from "@lions/core";
 import { getScannerActor } from "@/lib/actor";
 import { KassaClient } from "./kassa-client";
 
@@ -59,6 +59,7 @@ export default async function KassaPage() {
       posLinked={posLinked}
       posDevice={terminal?.brand === "Tap" ? "terminal" : "phone"}
       posTerminalName={terminal?.description ?? null}
+      yearProblem={staffYearProblem(actor.staff)}
       donation={donation ? { id: donation.id, name: donation.name, presetsCents: donation.donationPresetsCents } : null}
     />
   );
