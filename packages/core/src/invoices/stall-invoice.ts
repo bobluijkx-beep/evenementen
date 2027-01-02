@@ -6,6 +6,8 @@ import type { StallInvoice } from "@lions/db";
 import { prisma } from "../db";
 import { getSetting, setSetting } from "../settings/settings";
 import { drawBrandBand, embedClubLogo } from "../brand/pdf-brand-band";
+import { CLUB_LOGO_PNG_BASE64 } from "../brand/club-logo-png";
+import { CLUB_LOGO_HEIGHT, CLUB_LOGO_WIDTH } from "../brand/club-logo";
 import { getWebBaseUrl } from "../utils/base-url";
 import { eventSender, sendEmail } from "../email/resend";
 import { renderWithLayout } from "../email/layout";
@@ -419,6 +421,8 @@ export function stallInvoiceFilename(invoice: Pick<StallInvoice, "number">): str
 const escapeHtml = (text: string) =>
   text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
+const INVOICE_LOGO_CID = "lions-logo";
+
 /** Mailt de factuur als pdf-bijlage naar het opgegeven adres en legt vast naar wie en wanneer. */
 export async function sendStallInvoiceEmail(invoiceId: string, to: string): Promise<{ ok: boolean; error?: string }> {
   const invoice = await loadStallInvoice(invoiceId);
@@ -434,6 +438,16 @@ export async function sendStallInvoiceEmail(invoiceId: string, to: string): Prom
   ]);
   const seller = readInvoiceSettings(JSON.stringify(invoice.seller));
   const pdfBytes = await generateStallInvoicePdf(invoice);
+  // Zonder eigen eventlogo: het Lions-logo ín de mail meesturen (cid), zodat het ook zichtbaar is in
+  // mailclients die afbeeldingen van internet blokkeren.
+  const hasEventLogo = !brandingVars.event_logo_html.includes("/brand/lions-voorschoten.png");
+  const logoHeight = 64;
+  const logoWidth = Math.round((CLUB_LOGO_WIDTH / CLUB_LOGO_HEIGHT) * logoHeight);
+  const logoVars: { event_logo_html?: string } = hasEventLogo
+    ? {}
+    : {
+        event_logo_html: `<img src="cid:${INVOICE_LOGO_CID}" alt="Lionsclub Voorschoten" width="${logoWidth}" height="${logoHeight}" style="display:block;width:${logoWidth}px;height:${logoHeight}px;margin:0 auto 14px auto;border:0;" />`,
+      };
   const subject = `Factuur ${invoice.number} - ${seller.name}`;
   const greeting = invoice.contactName || invoice.customerName || "klant";
   const bodyHtml = `<p>Beste ${escapeHtml(greeting)},</p>
@@ -445,8 +459,14 @@ export async function sendStallInvoiceEmail(invoiceId: string, to: string): Prom
   const result = await sendEmail({
     to,
     subject,
-    html: renderWithLayout({ layoutHtml, content: { subject, bodyHtml }, vars: brandingVars }).bodyHtml,
-    attachments: [{ filename: stallInvoiceFilename(invoice), content: Buffer.from(pdfBytes).toString("base64") }],
+    html: renderWithLayout({ layoutHtml, content: { subject, bodyHtml }, vars: { ...brandingVars, ...logoVars } })
+      .bodyHtml,
+    attachments: [
+      { filename: stallInvoiceFilename(invoice), content: Buffer.from(pdfBytes).toString("base64") },
+      ...(logoVars.event_logo_html
+        ? [{ filename: "lions-voorschoten.png", content: CLUB_LOGO_PNG_BASE64, contentId: INVOICE_LOGO_CID }]
+        : []),
+    ],
     from: eventSender(event),
     ...(seller.email ? { replyTo: seller.email } : {}),
   });

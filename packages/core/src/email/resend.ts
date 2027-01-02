@@ -6,6 +6,9 @@ export interface EmailAttachment {
   filename: string;
   /** Base64-encoded content, zoals Resend verwacht. */
   content: string;
+  /** Voor een afbeelding in de mail zelf (inline): verwijs ernaar met <img src="cid:<contentId>">. Zo hoeft
+   * de mailclient niets van internet te laden (veel clients blokkeren dat bij een nieuwe afzender). */
+  contentId?: string;
 }
 
 export type SendEmailResult =
@@ -77,7 +80,9 @@ async function postToResend(
         to: params.to,
         subject: params.subject,
         html: params.html,
-        attachments: params.attachments,
+        attachments: params.attachments?.map(({ contentId, ...a }) =>
+          contentId ? { ...a, content_id: contentId } : a,
+        ),
         reply_to: replyTo,
         headers: params.headers,
       }),
