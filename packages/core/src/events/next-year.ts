@@ -286,12 +286,14 @@ async function copyEvent(
           },
         });
       }
-      // Verkopers met een nieuwe inloglink (de QR-kaartjes van vorig jaar werken dan niet meer voor het nieuwe jaar).
+      // Verkopers met een nieuwe inloglink. De QR-code van vorig jaar schuift via previousStaffId door naar deze
+      // kopie zodra het nieuwe jaar het werkjaar is (findStaffByToken).
       for (const s of full.stallStaff) {
         await tx.stallStaff.create({
           data: {
             eventId: ev.id,
             name: s.name,
+            previousStaffId: s.id,
             token: generateStaffToken(),
             isActive: s.isActive,
             days: s.days.map((d) => shiftText(d)),

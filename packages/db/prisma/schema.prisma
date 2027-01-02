@@ -833,26 +833,30 @@ model AuditLog {
 // kraamverkoop) via een persoonlijke QR-code met `token` (apps/scanner/app/m/[token]). Uitzetten
 // (isActive) of een nieuwe code maken trekt de oude code direct in.
 model StallStaff {
-  id             String            @id @default(cuid())
-  eventId        String
-  event          Event             @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  name           String
-  token          String            @unique
-  isActive       Boolean           @default(true)
+  id              String            @id @default(cuid())
+  eventId         String
+  event           Event             @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  name            String
+  token           String            @unique
+  isActive        Boolean           @default(true)
   /// Dagen in de kraam, als "YYYY-MM-DD" (admin → Verkopers); leeg = nog niet ingedeeld.
-  days           String[]          @default([])
+  days            String[]          @default([])
   /// Mag in de kraam-app de kas bijhouden (wisselgeld, afromen, eindtelling); alleen admin zet dit aan.
-  canManageCash  Boolean           @default(false)
+  canManageCash   Boolean           @default(false)
   /// Pinnen via de Mollie-koppeling: de kassa stuurt het bedrag naar deze terminal (Tap to Pay-telefoon).
-  usePosTerminal Boolean           @default(false)
+  usePosTerminal  Boolean           @default(false)
   /// Mollie terminal-id (term_…) van de telefoon van deze verkoper.
-  posTerminalId  String?
-  sales          StallSale[]
-  cashEntries    CashEntry[]
-  posPayments    StallPosPayment[]
-  createdAt      DateTime          @default(now())
+  posTerminalId   String?
+  sales           StallSale[]
+  cashEntries     CashEntry[]
+  posPayments     StallPosPayment[]
+  /// Dezelfde verkoper in het vorige jaar (gezet door "Zet <jaar> klaar"): zo schuift een oude QR-code door
+  /// naar het werkjaar (findStaffByToken).
+  previousStaffId String?
+  createdAt       DateTime          @default(now())
 
   @@index([eventId])
+  @@index([previousStaffId])
   @@map("stall_staff")
 }
 

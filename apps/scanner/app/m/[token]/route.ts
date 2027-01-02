@@ -14,7 +14,8 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     );
   }
   const response = NextResponse.redirect(new URL("/", request.url));
-  response.cookies.set(STAFF_COOKIE, token, {
+  // De code van het werkjaar bewaren (een oude QR-code schuift door naar de verkoper van dit jaar).
+  response.cookies.set(STAFF_COOKIE, staff.token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
