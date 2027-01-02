@@ -47,5 +47,8 @@ describe("facturen kraamverkoop", () => {
     expect(invoiceSettingsComplete(s)).toBe(true);
     expect(invoiceSettingsComplete(readInvoiceSettings(null))).toBe(false);
     expect(readInvoiceSettings("geen json").vatMode).toBe("none");
+    // Gegevens van de koper standaard niet verplicht: meteen QR-code en e-mailveld.
+    expect(readInvoiceSettings(null).requireCustomerDetails).toBe(false);
+    expect(readInvoiceSettings(JSON.stringify({ requireCustomerDetails: true })).requireCustomerDetails).toBe(true);
   });
 });

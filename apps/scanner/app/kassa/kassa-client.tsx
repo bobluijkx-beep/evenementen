@@ -566,6 +566,7 @@ export function KassaClient({
               <span className="flex shrink-0 gap-2">
                 {invoiceSale && (
                   <Link
+                    prefetch={false}
                     href={`/kassa/factuur?verkoop=${encodeURIComponent(invoiceSale)}`}
                     className="rounded-lg border border-green-700 px-2 py-1 font-medium"
                   >
@@ -1041,6 +1042,7 @@ export function KassaClient({
                     </p>
                     {!s.voided && (
                       <Link
+                        prefetch={false}
                         href={`/kassa/factuur?verkoop=${encodeURIComponent(s.clientId)}`}
                         className="mt-1 inline-flex items-center gap-1 text-sm font-medium text-primary underline underline-offset-2"
                       >

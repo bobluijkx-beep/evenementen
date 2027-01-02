@@ -11,6 +11,7 @@ const initialState: SettingsFormState = {};
 export function InvoiceSettingsForm({ settings }: { settings: InvoiceSettings }) {
   const [state, formAction, pending] = useActionState(updateInvoiceSettings, initialState);
   const [vatMode, setVatMode] = useState(settings.vatMode);
+  const [requireDetails, setRequireDetails] = useState(settings.requireCustomerDetails);
   const field = (name: keyof InvoiceSettings, label: string, props: React.ComponentProps<typeof Input> = {}) => (
     <div className="flex flex-col gap-1">
       <Label htmlFor={`inv-${name}`}>{label}</Label>
@@ -29,6 +30,30 @@ export function InvoiceSettingsForm({ settings }: { settings: InvoiceSettings })
             club staan op elke factuur. Facturen worden doorlopend genummerd per jaar, bijvoorbeeld{" "}
             <strong>{settings.prefix}-2027-0001</strong>.
           </p>
+          <label className="flex cursor-pointer items-start justify-between gap-4 rounded-lg border p-3">
+            <span className="flex flex-col gap-0.5">
+              <span className="text-sm font-semibold">Gegevens van de koper verplicht</span>
+              <span className="text-sm text-muted-foreground">
+                {requireDetails
+                  ? "Aan: de verkoper vult eerst naam of bedrijf van de koper in, daarna verschijnt de QR-code."
+                  : "Uit: na een tik op Factuur staat meteen een QR-code in beeld en een vak voor het e-mailadres. Naam of bedrijf kan daarna nog worden toegevoegd."}
+              </span>
+            </span>
+            <input
+              type="checkbox"
+              name="requireCustomerDetails"
+              role="switch"
+              aria-checked={requireDetails}
+              checked={requireDetails}
+              onChange={(e) => setRequireDetails(e.target.checked)}
+              className="peer sr-only"
+            />
+            <span
+              aria-hidden
+              className="relative mt-0.5 inline-flex h-6 w-11 shrink-0 items-center rounded-full bg-muted-foreground/30 transition-colors peer-checked:bg-primary peer-focus-visible:ring-3 peer-focus-visible:ring-ring/50 after:absolute after:left-0.5 after:size-5 after:rounded-full after:bg-white after:shadow after:transition-transform peer-checked:after:translate-x-5"
+            />
+          </label>
+
           <div className="grid gap-3 sm:grid-cols-2">
             {field("name", "Naam", { required: true, maxLength: 100 })}
             {field("email", "E-mailadres (voor vragen en antwoorden op de mail)", { type: "email", maxLength: 200 })}

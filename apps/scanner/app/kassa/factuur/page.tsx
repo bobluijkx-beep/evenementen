@@ -1,6 +1,12 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { prisma, loadInvoiceSettings, invoiceSettingsComplete, parseAmsterdamDatetimeLocal } from "@lions/core";
+import {
+  prisma,
+  loadInvoiceSettings,
+  invoiceSettingsComplete,
+  parseAmsterdamDatetimeLocal,
+  createStallInvoice,
+} from "@lions/core";
 import { getScannerActor } from "@/lib/actor";
 import { CreateInvoiceForm } from "./invoice-forms";
 
@@ -64,6 +70,7 @@ export default async function InvoicePage({ searchParams }: { searchParams: Prom
             zodra er weer verbinding is.
           </p>
           <Link
+            prefetch={false}
             href={`/kassa/factuur?verkoop=${encodeURIComponent(verkoop)}`}
             className="flex min-h-14 items-center justify-center rounded-2xl border border-border text-lg font-semibold"
           >
@@ -80,6 +87,16 @@ export default async function InvoicePage({ searchParams }: { searchParams: Prom
           </p>
         </Shell>
       );
+    }
+    // Gegevens van de koper niet verplicht (standaard): meteen de factuur maken en de QR-code tonen. Veilig bij
+    // herhalen: één factuur per verkoop. (De links hierheen prefetchen niet, zodat er nooit vanzelf een ontstaat.)
+    if (!settings.requireCustomerDetails) {
+      const invoice = await createStallInvoice({
+        saleId: sale.id,
+        createdBy: staff.name,
+        customer: { customerName: "" },
+      });
+      redirect(`/kassa/factuur/${invoice.id}`);
     }
     const lines = new Map<string, { label: string; quantity: number; cents: number }>();
     for (const i of sale.items) {
@@ -139,6 +156,7 @@ export default async function InvoicePage({ searchParams }: { searchParams: Prom
         {sales.map((s) => (
           <li key={s.id}>
             <Link
+              prefetch={false}
               href={
                 s.invoice
                   ? `/kassa/factuur/${s.invoice.id}`
@@ -163,7 +181,8 @@ export default async function InvoicePage({ searchParams }: { searchParams: Prom
               </span>
               {s.invoice && (
                 <span className="text-sm font-semibold text-green-700">
-                  Factuur {s.invoice.number} · {s.invoice.customerName}
+                  Factuur {s.invoice.number}
+                  {s.invoice.customerName ? ` · ${s.invoice.customerName}` : ""}
                 </span>
               )}
             </Link>

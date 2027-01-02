@@ -88,6 +88,25 @@ export class InvoiceSettingsIncompleteError extends Error {
   }
 }
 
+/** Zet naam/bedrijf van de koper op een factuur die nog zonder klantgegevens is gemaakt (instelling "gegevens koper
+ * verplicht" uit). Kan maar één keer: daarna staat de factuur vast. Nummer en bedragen veranderen niet. */
+export async function addStallInvoiceCustomer(invoiceId: string, customer: StallInvoiceCustomer): Promise<boolean> {
+  const clean = (v: string | null | undefined, max: number) => (v ?? "").trim().slice(0, max) || null;
+  const name = customer.customerName.trim().slice(0, 150);
+  if (!name) return false;
+  const result = await prisma.stallInvoice.updateMany({
+    where: { id: invoiceId, customerName: "" },
+    data: {
+      customerName: name,
+      contactName: clean(customer.contactName, 150),
+      customerAddress: clean(customer.customerAddress, 300),
+      vatNumber: clean(customer.vatNumber, 30),
+      reference: clean(customer.reference, 100),
+    },
+  });
+  return result.count === 1;
+}
+
 /** Maakt de factuur bij een kraamverkoop, of geeft de bestaande terug (één factuur per verkoop). Nummering per
  * organisatie en jaar, onder een transactie-slot zodat twee kramen tegelijk nooit hetzelfde nummer krijgen. */
 export async function createStallInvoice(params: {
@@ -254,15 +273,17 @@ export async function generateStallInvoicePdf(invoice: StallInvoiceWithSale): Pr
   });
   y -= 60;
 
-  // Klant
-  page.drawText("Aan", { x: MARGIN, y, size: 9, font: bold, color: MUTED });
-  y -= 15;
+  // Klant (alleen als er gegevens zijn ingevuld)
   const customerLines = [
     invoice.customerName,
     invoice.contactName ? `t.a.v. ${invoice.contactName}` : "",
     ...(invoice.customerAddress ?? "").split("\n"),
     invoice.vatNumber ? `Btw-nr. ${invoice.vatNumber}` : "",
   ].filter((l) => l.trim());
+  if (customerLines.length > 0) {
+    page.drawText("Aan", { x: MARGIN, y, size: 9, font: bold, color: MUTED });
+    y -= 15;
+  }
   customerLines.forEach((l, i) => {
     for (const w of wrap(l, i === 0 ? bold : font, 11, contentWidth / 2)) {
       page.drawText(w, { x: MARGIN, y, size: 11, font: i === 0 ? bold : font, color: TEXT });
@@ -396,7 +417,7 @@ export async function sendStallInvoiceEmail(invoiceId: string, to: string): Prom
   const seller = readInvoiceSettings(JSON.stringify(invoice.seller));
   const pdfBytes = await generateStallInvoicePdf(invoice);
   const subject = `Factuur ${invoice.number} - ${seller.name}`;
-  const greeting = invoice.contactName || invoice.customerName;
+  const greeting = invoice.contactName || invoice.customerName || "klant";
   const bodyHtml = `<p>Beste ${escapeHtml(greeting)},</p>
 <p>In de bijlage vind je de factuur <strong>${escapeHtml(invoice.number)}</strong> voor je aankoop bij onze kraam
 (${escapeHtml(invoice.event.name)}) op ${escapeHtml(dateNl(invoice.sale.soldAt, true))}. Het bedrag van

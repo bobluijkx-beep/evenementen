@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import {
   prisma,
   createStallInvoice,
+  addStallInvoiceCustomer,
   sendStallInvoiceEmail,
   InvoiceSettingsIncompleteError,
   isValidEmail,
@@ -63,6 +64,27 @@ export async function createInvoiceAction(_prev: InvoiceFormState, formData: For
     mailed = result.ok ? "?gemaild=1" : "?gemaild=0";
   }
   redirect(`/kassa/factuur/${invoiceId}${mailed}`);
+}
+
+/** Zet naam/bedrijf van de koper op een factuur die zonder klantgegevens is gemaakt (kan één keer). */
+export async function addCustomerAction(_prev: InvoiceFormState, formData: FormData): Promise<InvoiceFormState> {
+  const staff = await requireStaff();
+  const invoiceId = String(formData.get("invoiceId") ?? "");
+  const invoice = await prisma.stallInvoice.findUnique({ where: { id: invoiceId }, select: { eventId: true } });
+  if (!invoice || invoice.eventId !== staff.eventId) return { error: "Factuur niet gevonden." };
+  const customerName = String(formData.get("customerName") ?? "").trim();
+  if (!customerName) return { error: "Vul de naam van het bedrijf of de koper in." };
+  const ok = await addStallInvoiceCustomer(invoiceId, {
+    customerName,
+    contactName: String(formData.get("contactName") ?? ""),
+    customerAddress: String(formData.get("customerAddress") ?? "").replace(/\r\n/g, "\n"),
+    vatNumber: String(formData.get("vatNumber") ?? "")
+      .replace(/\s/g, "")
+      .toUpperCase(),
+    reference: String(formData.get("reference") ?? ""),
+  });
+  if (!ok) return { error: "Op deze factuur staan al gegevens van de koper." };
+  redirect(`/kassa/factuur/${invoiceId}?gegevens=1`);
 }
 
 /** Mailt een bestaande factuur (naar het ingevulde adres). */

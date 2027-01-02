@@ -20,6 +20,9 @@ export interface InvoiceSettings {
   vatNote: string;
   /** Optionele regel onderaan, bv. "De opbrengst gaat naar de goede doelen van de club." */
   footer: string;
+  /** Aan: eerst naam/bedrijf van de koper invullen. Uit (standaard): na "Factuur" meteen de QR-code en het
+   * e-mailveld; naam of bedrijf kan daarna nog optioneel worden toegevoegd. */
+  requireCustomerDetails: boolean;
 }
 
 export const DEFAULT_INVOICE_SETTINGS: InvoiceSettings = {
@@ -34,6 +37,7 @@ export const DEFAULT_INVOICE_SETTINGS: InvoiceSettings = {
   vatRatePercent: 9,
   vatNote: "Er is geen btw in rekening gebracht.",
   footer: "",
+  requireCustomerDetails: false,
 };
 
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
@@ -60,6 +64,7 @@ export function readInvoiceSettings(raw: string | null): InvoiceSettings {
     vatRatePercent: [0, 9, 21].includes(rate) ? rate : d.vatRatePercent,
     vatNote: typeof parsed.vatNote === "string" ? str(parsed.vatNote, 200) : d.vatNote,
     footer: str(parsed.footer, 300),
+    requireCustomerDetails: parsed.requireCustomerDetails === true,
   };
 }
 

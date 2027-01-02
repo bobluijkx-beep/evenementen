@@ -298,6 +298,7 @@ export async function updateInvoiceSettings(_prev: SettingsFormState, formData: 
       vatRatePercent: Number(get("vatRatePercent")),
       vatNote: get("vatNote"),
       footer: get("footer"),
+      requireCustomerDetails: formData.get("requireCustomerDetails") === "on",
     }),
   );
   if (!settings.address) return { error: "Vul het adres van de club in: dat is verplicht op een factuur." };

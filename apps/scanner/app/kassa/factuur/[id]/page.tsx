@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { loadStallInvoice, stallInvoiceQrDataUrl, stallInvoiceUrl } from "@lions/core";
 import { getScannerActor } from "@/lib/actor";
-import { EmailInvoiceForm } from "../invoice-forms";
+import { AddCustomerForm, EmailInvoiceForm } from "../invoice-forms";
 
 export const metadata = { title: "Factuur" };
 export const dynamic = "force-dynamic";
@@ -15,13 +15,13 @@ export default async function InvoiceDetailPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ gemaild?: string }>;
+  searchParams: Promise<{ gemaild?: string; gegevens?: string }>;
 }) {
   const actor = await getScannerActor();
   if (!actor) redirect("/login");
   if (actor.kind !== "staff") redirect("/");
   const { id } = await params;
-  const { gemaild } = await searchParams;
+  const { gemaild, gegevens } = await searchParams;
   const invoice = await loadStallInvoice(id);
   if (!invoice || invoice.eventId !== actor.staff.eventId) notFound();
   const qr = await stallInvoiceQrDataUrl(invoice.id);
@@ -45,11 +45,17 @@ export default async function InvoiceDetailPage({
         <p className="text-sm font-semibold uppercase">Factuur</p>
         <p className="text-3xl font-bold">{invoice.number}</p>
         <p className="text-lg">
-          {invoice.customerName} · {euro(invoice.totalCents)}
+          {invoice.customerName ? `${invoice.customerName} · ` : ""}
+          {euro(invoice.totalCents)}
         </p>
       </div>
       {gemaild === "1" && invoice.emailedTo && (
         <p className="rounded-xl bg-green-100 px-3 py-2 text-sm text-green-900">Gemaild naar {invoice.emailedTo}.</p>
+      )}
+      {gegevens === "1" && (
+        <p className="rounded-xl bg-green-100 px-3 py-2 text-sm text-green-900">
+          Gegevens van de koper staan op de factuur. De QR-code en de mail geven nu deze versie.
+        </p>
       )}
       {gemaild === "0" && (
         <p className="rounded-xl bg-red-100 px-3 py-2 text-sm text-red-900">
@@ -65,6 +71,8 @@ export default async function InvoiceDetailPage({
         </p>
       </div>
 
+      <EmailInvoiceForm invoiceId={invoice.id} defaultEmail={invoice.emailedTo ?? invoice.email ?? ""} />
+
       <a
         href={url}
         target="_blank"
@@ -73,8 +81,7 @@ export default async function InvoiceDetailPage({
       >
         Factuur openen / downloaden
       </a>
-
-      <EmailInvoiceForm invoiceId={invoice.id} defaultEmail={invoice.emailedTo ?? invoice.email ?? ""} />
+      {!invoice.customerName && <AddCustomerForm invoiceId={invoice.id} />}
       {invoice.emailedTo && invoice.emailedAt && (
         <p className="text-center text-xs text-muted-foreground">
           Laatst gemaild naar {invoice.emailedTo} op{" "}
