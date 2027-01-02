@@ -465,11 +465,14 @@ function PickupResultPage({ feedback, onClose }: { feedback: NonNullable<Feedbac
         <button
           type="button"
           onClick={onClose}
-          className="flex min-h-16 items-center justify-center rounded-2xl bg-primary text-2xl font-bold text-primary-foreground shadow-sm active:scale-[0.98]"
+          className="flex min-h-14 items-center justify-center rounded-2xl bg-primary text-2xl font-bold text-primary-foreground shadow-sm active:scale-[0.98]"
         >
           Volgende scan
         </button>
-        <Link href="/scan/opgehaald" className="text-center text-sm text-muted-foreground underline">
+        <Link
+          href="/scan/opgehaald"
+          className="flex min-h-12 items-center justify-center rounded-2xl border-2 border-foreground/25 bg-card px-3 text-center text-lg leading-tight font-bold text-foreground shadow-sm active:scale-[0.98]"
+        >
           Lijst opgehaalde bestellingen
         </Link>
       </div>

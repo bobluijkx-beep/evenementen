@@ -115,6 +115,8 @@ async function sendSale(sale: QueuedSale): Promise<"ok" | "retry" | "rejected"> 
 const bigBase =
   "flex items-center rounded-2xl text-2xl font-bold shadow-sm active:scale-[0.98] disabled:opacity-40 select-none";
 const big = `${bigBase} justify-center`;
+/** Tweede keus (bv. "Andere betaalmethode"): duidelijk een knop, maar rustiger dan de hoofdknoppen. */
+const secondaryBtn = `${big} min-h-12 shrink-0 border-2 border-foreground/25 bg-card px-3 text-center text-lg leading-tight text-foreground`;
 const time = (iso: string) =>
   new Date(iso).toLocaleTimeString("nl-NL", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Amsterdam" });
 /** Datum (JJJJ-MM-DD) in Nederlandse tijd. */
@@ -867,7 +869,7 @@ export function KassaClient({
               setMessage(null);
               void paymentDone();
             }}
-            className={`${big} min-h-20 flex-1 bg-green-600 text-3xl text-white`}
+            className={`${big} min-h-16 flex-1 bg-green-600 text-3xl text-white`}
           >
             Betaling gelukt
           </button>
@@ -881,11 +883,11 @@ export function KassaClient({
               )
                 reset();
             }}
-            className={`${big} min-h-14 shrink-0 bg-red-600 text-xl text-white`}
+            className={`${big} min-h-12 shrink-0 bg-red-600 text-xl text-white`}
           >
             Annuleren
           </button>
-          <button type="button" onClick={() => setScreen("pay")} className="text-sm text-muted-foreground underline">
+          <button type="button" onClick={() => setScreen("pay")} className={secondaryBtn}>
             Andere betaalmethode
           </button>
         </>
@@ -1234,7 +1236,7 @@ function PosConfirm({
           type="button"
           onClick={onStart}
           disabled={busy}
-          className={`${big} min-h-20 flex-1 bg-green-600 text-3xl text-white disabled:opacity-60`}
+          className={`${big} min-h-16 flex-1 bg-green-600 text-3xl text-white disabled:opacity-60`}
         >
           {busy ? "Versturen…" : device === "terminal" ? "Stuur naar de Tap-terminal" : "Stuur naar Tap to Pay"}
         </button>
@@ -1254,7 +1256,7 @@ function PosConfirm({
           type="button"
           onClick={onRetry}
           disabled={cooldown > 0}
-          className={`${big} min-h-20 flex-1 bg-green-600 text-2xl text-white disabled:opacity-60`}
+          className={`${big} min-h-16 flex-1 bg-green-600 text-2xl text-white disabled:opacity-60`}
         >
           {cooldown > 0
             ? `Even wachten… ${cooldown}`
@@ -1274,14 +1276,14 @@ function PosConfirm({
       )}
       {!waiting && !paidProblem && (
         <>
-          <button type="button" onClick={onAbort} className={`${big} min-h-14 shrink-0 bg-red-600 text-xl text-white`}>
+          <button type="button" onClick={onAbort} className={`${big} min-h-12 shrink-0 bg-red-600 text-xl text-white`}>
             Annuleren
           </button>
-          <div className="flex justify-center gap-4 text-sm text-muted-foreground">
-            <button type="button" onClick={onOtherMethod} className="underline">
+          <div className="grid shrink-0 grid-cols-2 gap-2">
+            <button type="button" onClick={onOtherMethod} className={secondaryBtn}>
               Andere betaalmethode
             </button>
-            <button type="button" onClick={onManual} className="underline">
+            <button type="button" onClick={onManual} className={secondaryBtn}>
               Kaart zonder koppeling
             </button>
           </div>
