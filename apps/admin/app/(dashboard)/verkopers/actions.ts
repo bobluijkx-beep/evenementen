@@ -246,3 +246,77 @@ export async function bulkUpdateStaff(
   revalidatePath("/verkopers");
   return { message };
 }
+
+export interface StaffSettingsChoice {
+  /** Aan of uit (kan de app openen of niet); weglaten = niet wijzigen. */
+  isActive?: boolean;
+  /** "default" = standaard terminal van het evenement, "none" = geen terminal, of een term_-id. */
+  terminal?: string;
+  /** "linked" = kassa stuurt het bedrag naar de terminal, "manual" = bedrag zelf intikken op de terminal. */
+  payMode?: "linked" | "manual";
+}
+
+/** Selectie van verkopers in één keer instellen: status, terminal en manier van pinnen (Verkopers → selectie). */
+export async function applyStaffSettings(
+  eventId: string,
+  ids: string[],
+  choice: StaffSettingsChoice,
+): Promise<{ error?: string; message?: string }> {
+  const actor = await requireStaffRole(["ADMIN"]);
+  if (!(await editableEvent(actor, eventId))) return { error: "Evenement niet gevonden." };
+  const staff = await prisma.stallStaff.findMany({
+    where: { eventId, id: { in: ids.slice(0, 500) } },
+    select: { id: true, name: true, posTerminalId: true },
+  });
+  if (staff.length === 0) return { error: "Geen verkopers geselecteerd." };
+  if (choice.isActive === undefined && choice.terminal === undefined && choice.payMode === undefined)
+    return { error: "Kies eerst wat je wilt wijzigen." };
+
+  let terminalId: string | null | undefined = undefined;
+  if (choice.terminal === "default") {
+    terminalId = await loadDefaultTerminal(actor.organizationId, eventId);
+    if (!terminalId) return { error: "Er is nog geen standaard terminal ingesteld (onderaan deze pagina)." };
+  } else if (choice.terminal === "none") terminalId = null;
+  else if (choice.terminal !== undefined) {
+    if (!TERMINAL_ID_PATTERN.test(choice.terminal)) return { error: "Onbekende terminal." };
+    terminalId = choice.terminal;
+  }
+
+  let linked = 0;
+  let skipped = 0;
+  for (const s of staff) {
+    const finalTerminal = terminalId === undefined ? s.posTerminalId : terminalId;
+    const data: { isActive?: boolean; posTerminalId?: string | null; usePosTerminal?: boolean } = {};
+    if (choice.isActive !== undefined) data.isActive = choice.isActive;
+    if (terminalId !== undefined) data.posTerminalId = terminalId;
+    // Zonder terminal kan er niet via de koppeling gepind worden: dan handmatig.
+    if (choice.payMode === "manual" || !finalTerminal) data.usePosTerminal = false;
+    else if (choice.payMode === "linked") {
+      data.usePosTerminal = true;
+      linked++;
+    }
+    if (choice.payMode === "linked" && !finalTerminal) skipped++;
+    await prisma.stallStaff.update({ where: { id: s.id }, data });
+  }
+
+  const n = staff.length;
+  const parts = [
+    choice.isActive !== undefined ? (choice.isActive ? "actief" : "inactief") : null,
+    terminalId !== undefined ? (terminalId ? "terminal ingesteld" : "terminal weggehaald") : null,
+    choice.payMode === "linked" ? `koppeling met de app aan bij ${linked}` : null,
+    choice.payMode === "manual" ? "bedrag handmatig invoeren" : null,
+  ].filter(Boolean);
+  const message =
+    `${n} verkoper${n === 1 ? "" : "s"}: ${parts.join(", ")}.` +
+    (skipped > 0 ? ` ${skipped} zonder terminal: die pinnen handmatig tot er een terminal is gekozen.` : "");
+  await logAudit({
+    organizationId: actor.organizationId,
+    actorUserId: actor.id,
+    action: "stall_staff_bulk_settings",
+    entityType: "event",
+    entityId: eventId,
+    metadata: { ...choice, terminalId: terminalId ?? null, names: staff.map((s) => s.name) },
+  });
+  revalidatePath("/verkopers");
+  return { message };
+}

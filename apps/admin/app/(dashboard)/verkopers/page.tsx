@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { listMollieTerminals, prisma, staffLoginUrl } from "@lions/core";
+import { amsterdamYear, getMollieMode, listMollieTerminals, prisma, staffLoginUrl } from "@lions/core";
 import { Button, Card, CardContent, CardHeader, CardTitle, Textarea, buttonVariants } from "@lions/ui";
 import { requireStaffRole } from "@/lib/require-role";
 import { getSelectedEvent } from "@/lib/selected-event";
@@ -33,6 +33,9 @@ export default async function SellersPage({ searchParams }: { searchParams: Prom
   // Soort terminal per id: de Tap-terminal (merk Tap) of een eigen telefoon met de app Tap to Pay.
   const terminalKind = new Map(mollieTerminals.map((t) => [t.id, t.brand === "Tap" ? "tap" : "phone"] as const));
   const defaultTerminal = await loadDefaultTerminal(event.organizationId, event.id);
+  const mollieMode = await getMollieMode(event.organizationId).catch(() => null);
+  const eventYear = amsterdamYear(event.startsAt);
+  const thisYear = amsterdamYear(new Date());
   const withoutTerminal = staff.filter((s) => !s.posTerminalId).length;
   const usedBy = new Map<string, string[]>();
   for (const s of staff)
@@ -55,6 +58,13 @@ export default async function SellersPage({ searchParams }: { searchParams: Prom
   return (
     <div className="flex flex-col gap-4">
       <EventTabs events={events} selectedId={event.id} basePath="/verkopers" />
+      {eventYear !== thisYear && (
+        <p className="rounded-md bg-amber-100 px-3 py-2 text-sm text-amber-900">
+          Let op: dit zijn de verkopers van {eventYear}. De kraam-app gebruikt in {thisYear} de verkopers van het
+          evenement van {thisYear}
+          {eventYear < thisYear ? ` (zet het werkjaar op ${thisYear} om die te wijzigen)` : ""}.
+        </p>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">
           Verkopers van {event.name}. Iedere verkoper opent de app met zijn eigen QR-code; elke verkoop en scan staat op
@@ -113,6 +123,24 @@ export default async function SellersPage({ searchParams }: { searchParams: Prom
             terminals={terminals}
             terminalsError={terminalsError}
             qrBase={qrBase}
+            defaultTerminal={
+              defaultTerminal
+                ? {
+                    id: defaultTerminal,
+                    label:
+                      terminals.find((t) => t.id === defaultTerminal)?.label.split(" (")[0] ?? "niet meer bij Mollie",
+                  }
+                : null
+            }
+            terminalsNote={
+              terminalsError
+                ? `Terminals ophalen bij Mollie lukte niet: ${terminalsError}`
+                : terminals.length === 0
+                  ? mollieMode === "test"
+                    ? "Mollie staat in testmodus: daarin zijn geen terminals te kiezen. Zet Mollie op live om terminals toe te wijzen."
+                    : "Er zijn nog geen terminals of telefoons bij Mollie gekoppeld."
+                  : null
+            }
           />
         </CardContent>
       </Card>

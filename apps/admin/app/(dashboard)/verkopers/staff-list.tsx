@@ -6,7 +6,7 @@ import type { EventDay } from "@/lib/event-days";
 import { useBulkSelection } from "@/lib/use-bulk-selection";
 import { BulkActionsBar, type BulkAction } from "@/lib/bulk-actions-bar";
 import { CopyButton } from "../campagnes/link-forms";
-import { bulkUpdateStaff, type BulkStaffOp } from "./actions";
+import { applyStaffSettings, bulkUpdateStaff, type BulkStaffOp, type StaffSettingsChoice } from "./actions";
 import { StaffSettingsDialog, type TerminalOption } from "./staff-settings-dialog";
 
 export interface StaffRow {
@@ -23,7 +23,7 @@ export interface StaffRow {
   loginUrl: string;
 }
 
-const select = "h-8 rounded-md border border-input bg-background px-2 text-sm";
+const select = "h-8 max-w-full rounded-md border border-input bg-background px-2 text-sm";
 
 /** Verkoperslijst met selectievakjes: snelkeuzes om te selecteren en bulkopdrachten voor de selectie. */
 export function StaffList({
@@ -33,6 +33,8 @@ export function StaffList({
   terminals,
   terminalsError,
   qrBase,
+  defaultTerminal,
+  terminalsNote,
 }: {
   eventId: string;
   staff: StaffRow[];
@@ -40,10 +42,18 @@ export function StaffList({
   terminals: TerminalOption[];
   terminalsError: string | null;
   qrBase: string;
+  /** Standaard terminal van het evenement (onderaan de pagina ingesteld), of null. */
+  defaultTerminal: { id: string; label: string } | null;
+  /** Uitleg als er geen terminals te kiezen zijn (bv. Mollie in testmodus). */
+  terminalsNote: string | null;
 }) {
   const ids = staff.map((s) => s.id);
   const { selected, selectedIds, toggle, toggleAll, selectOnly, allSelected, count } = useBulkSelection(ids);
-  const [terminalId, setTerminalId] = useState(terminals.find((t) => t.label.startsWith("Lions Tap"))?.id ?? "");
+  // Instellen voor de selectie: "" = niet wijzigen.
+  const [statusChoice, setStatusChoice] = useState<"" | "active" | "inactive">("");
+  const [terminalChoice, setTerminalChoice] = useState("");
+  const [payChoice, setPayChoice] = useState<"" | "linked" | "manual">("");
+  const [applying, setApplying] = useState(false);
   const [day, setDay] = useState(days[0]?.value ?? "");
   const [message, setMessage] = useState<string | null>(null);
 
@@ -55,18 +65,43 @@ export function StaffList({
   };
   const n = `${count} verkoper${count === 1 ? "" : "s"}`;
   const dayLabel = days.find((d) => d.value === day)?.label ?? "";
-  const terminalLabel = terminals.find((t) => t.id === terminalId)?.label.split(" (")[0] ?? "geen terminal";
+  const actions: BulkAction[] = [];
+  const terminalName = (id: string) => terminals.find((t) => t.id === id)?.label.split(" (")[0] ?? "terminal";
+  const chosen = statusChoice !== "" || terminalChoice !== "" || payChoice !== "";
 
-  const actions: BulkAction[] = [
-    { label: "Aanzetten", onRun: run("activate") },
-    {
-      label: "Uitzetten",
-      confirm: `${n} uitzetten? Ze kunnen de app dan niet meer openen.`,
-      onRun: run("deactivate"),
-    },
-    { label: "Pinkoppeling aan", onRun: run("posOn") },
-    { label: "Pinkoppeling uit", onRun: run("posOff") },
-  ];
+  async function applySettings() {
+    const choice: StaffSettingsChoice = {
+      ...(statusChoice ? { isActive: statusChoice === "active" } : {}),
+      ...(terminalChoice ? { terminal: terminalChoice } : {}),
+      ...(payChoice ? { payMode: payChoice } : {}),
+    };
+    const summary = [
+      statusChoice === "active"
+        ? "actief zetten"
+        : statusChoice === "inactive"
+          ? "inactief zetten (app werkt dan niet meer)"
+          : null,
+      terminalChoice === "default"
+        ? `standaard terminal (${defaultTerminal?.label ?? "?"})`
+        : terminalChoice === "none"
+          ? "terminal weghalen (dan handmatig pinnen)"
+          : terminalChoice
+            ? `terminal ${terminalName(terminalChoice)}`
+            : null,
+      payChoice === "linked" ? "koppeling met de app aan" : payChoice === "manual" ? "bedrag handmatig invoeren" : null,
+    ].filter(Boolean);
+    if (!window.confirm(`${n}: ${summary.join(", ")}?`)) return;
+    setApplying(true);
+    setMessage(null);
+    const result = await applyStaffSettings(eventId, selectedIds, choice);
+    setMessage(result.error ?? result.message ?? null);
+    if (!result.error) {
+      setStatusChoice("");
+      setTerminalChoice("");
+      setPayChoice("");
+    }
+    setApplying(false);
+  }
 
   // Snelkeuzes: selecteer in één klik een groep (vervangt de huidige selectie).
   const quick: { label: string; ids: string[] }[] = [
@@ -74,8 +109,8 @@ export function StaffList({
     { label: "Uitgezet", ids: staff.filter((s) => !s.isActive).map((s) => s.id) },
     { label: "Tap-terminal", ids: staff.filter((s) => s.terminalKind === "tap").map((s) => s.id) },
     { label: "Eigen telefoon", ids: staff.filter((s) => s.terminalKind === "phone").map((s) => s.id) },
-    { label: "Pin gekoppeld", ids: staff.filter((s) => s.usePosTerminal && s.posTerminalId).map((s) => s.id) },
-    { label: "Pin niet gekoppeld", ids: staff.filter((s) => !(s.usePosTerminal && s.posTerminalId)).map((s) => s.id) },
+    { label: "Pinnen via koppeling", ids: staff.filter((s) => s.usePosTerminal && s.posTerminalId).map((s) => s.id) },
+    { label: "Pinnen handmatig", ids: staff.filter((s) => !(s.usePosTerminal && s.posTerminalId)).map((s) => s.id) },
     ...days.map((d) => ({ label: d.short, ids: staff.filter((s) => s.days.includes(d.value)).map((s) => s.id) })),
     {
       label: "Nog geen dag",
@@ -104,25 +139,67 @@ export function StaffList({
           ))}
         </div>
         <BulkActionsBar count={count} allSelected={allSelected} onToggleAll={toggleAll} actions={actions} />
+        <div className="flex flex-col gap-2 rounded-md border border-primary/30 bg-background p-3 text-sm">
+          <p className="font-semibold">
+            {count > 0 ? `Instellen voor ${n}` : "Instellen voor de selectie"}
+            {count === 0 && (
+              <span className="ml-2 font-normal text-muted-foreground">vink eerst verkopers aan of kies een groep</span>
+            )}
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="w-28 text-muted-foreground">Status</span>
+            <select
+              value={statusChoice}
+              onChange={(e) => setStatusChoice(e.target.value as typeof statusChoice)}
+              className={select}
+            >
+              <option value="">— niet wijzigen —</option>
+              <option value="active">Actief (kan de app openen)</option>
+              <option value="inactive">Inactief (app werkt niet)</option>
+            </select>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="w-28 text-muted-foreground">Terminal</span>
+            <select value={terminalChoice} onChange={(e) => setTerminalChoice(e.target.value)} className={select}>
+              <option value="">— niet wijzigen —</option>
+              <option value="default" disabled={!defaultTerminal}>
+                {defaultTerminal
+                  ? `Standaard terminal: ${defaultTerminal.label}`
+                  : "Standaard terminal (nog niet ingesteld)"}
+              </option>
+              {terminals.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.label.split(" — ")[0]}
+                </option>
+              ))}
+              <option value="none">Geen terminal</option>
+            </select>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="w-28 text-muted-foreground">Pinnen</span>
+            <select
+              value={payChoice}
+              onChange={(e) => setPayChoice(e.target.value as typeof payChoice)}
+              className={select}
+            >
+              <option value="">— niet wijzigen —</option>
+              <option value="linked">Koppeling met de app (bedrag gaat vanzelf)</option>
+              <option value="manual">Bedrag handmatig invoeren</option>
+            </select>
+          </div>
+          {terminalsNote && <p className="text-xs text-amber-700">{terminalsNote}</p>}
+          <Button
+            type="button"
+            size="sm"
+            className="w-fit"
+            disabled={count === 0 || !chosen || applying}
+            onClick={() => void applySettings()}
+          >
+            {applying ? "Bezig…" : count > 0 ? `Toepassen op ${n}` : "Toepassen"}
+          </Button>
+        </div>
         {count > 0 && (
           <div className="flex flex-col gap-2 text-sm">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="w-28 text-muted-foreground">Terminal</span>
-              <select value={terminalId} onChange={(e) => setTerminalId(e.target.value)} className={select}>
-                <option value="">— geen terminal —</option>
-                {terminals.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.label.split(" — ")[0]}
-                  </option>
-                ))}
-              </select>
-              <BulkActionsBarButton
-                label="Toewijzen"
-                confirm={`${terminalLabel} instellen bij ${n}?${terminalId ? "" : " De pinkoppeling gaat dan ook uit."}`}
-                onRun={run("setTerminal", terminalId)}
-                onMessage={setMessage}
-              />
-            </div>
             {days.length > 0 && (
               <div className="flex flex-wrap items-center gap-2">
                 <span className="w-28 text-muted-foreground">Dag in de kraam</span>
@@ -195,7 +272,11 @@ export function StaffList({
                   <Badge className="border-transparent bg-violet-600 text-white">Eigen telefoon</Badge>
                 )}
                 {s.terminalKind === "unknown" && <Badge variant="outline">Terminal onbekend</Badge>}
-                {s.usePosTerminal && s.posTerminalId && <Badge variant="secondary">Pin gekoppeld</Badge>}
+                {s.usePosTerminal && s.posTerminalId ? (
+                  <Badge variant="secondary">Pinnen: koppeling</Badge>
+                ) : (
+                  <Badge variant="outline">Pinnen: handmatig</Badge>
+                )}
                 {s.days
                   .filter((d) => days.some((x) => x.value === d))
                   .map((d) => (
